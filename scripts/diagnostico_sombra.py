@@ -1,0 +1,121 @@
+"""Read-only projection of the shadow engine output for the web viewer."""
+
+from entrega_v2.reglas.motor_sombra import ShadowRuleUpdate, ShadowRuleEngine
+
+
+def serializar_diagnostico(
+    update: ShadowRuleUpdate,
+    detections,
+    *,
+    confidence_threshold: float,
+    event_ns: int = 0,
+    session_id: str = "diagnostic",
+    engine: ShadowRuleEngine | None = None,
+) -> dict:
+    """Expose engine outputs and detector inputs without inventing track IDs."""
+    serialized_detections = [
+        {
+            "bbox": [float(value) for value in detection.bbox],
+            "confidence": float(detection.confidence),
+            "keypoints": [
+                {
+                    "x": float(point.x),
+                    "y": float(point.y),
+                    "confidence": float(point.confidence),
+                }
+                for point in detection.keypoints
+            ],
+        }
+        for detection in detections
+    ]
+    raw = update.raw_posture
+    features = raw.features if raw is not None else None
+    geometry = None
+    motion = None
+    if features is not None:
+        geometry = {
+            "left": _side(features.left),
+            "right": _side(features.right),
+            "bbox_aspect_ratio": features.bbox_aspect_ratio,
+            "bbox_height_px": features.bbox_height_px,
+        }
+        detection = update.tracking.detection
+        if detection is not None:
+            sample = ShadowRuleEngine._motion_sample(
+                detection,
+                raw,
+                event_ns=event_ns,
+                session_id=session_id,
+            )
+            if sample is not None:
+                motion = {
+                    "hip_y": sample.hip_y,
+                    "shoulder_y": sample.shoulder_y,
+                    "trunk_rotation_deg": sample.trunk_angle_deg,
+                    "person_height_px": sample.person_height_px,
+                    "event_ns": sample.event_ns,
+                    "posture": sample.posture.value,
+                }
+
+    return {
+        "event_ns": event_ns,
+        "detections": serialized_detections,
+        "track_id": None,
+        "tracking_continuous": update.tracking.continuous,
+        "tracking_reason": update.tracking.reason,
+        "raw_posture": raw.posture.value if raw is not None else None,
+        "raw_reason": raw.reason if raw is not None else None,
+        "stabilized_posture": update.stabilized_posture.posture.value,
+        "stabilized_reason": update.stabilized_posture.reason,
+        "fall_status": update.fall.status.value,
+        "fall_reason": update.fall.reason,
+        "fall_event": update.fall.event is not None,
+        "confidence_threshold": confidence_threshold,
+        "geometry": geometry,
+        "motion": motion,
+        "thresholds": _thresholds(engine),
+    }
+
+
+def _side(features) -> dict:
+    return {
+        "trunk_angle_deg": features.trunk_angle_deg,
+        "hip_angle_deg": features.hip_angle_deg,
+        "knee_angle_deg": features.knee_angle_deg,
+        "thigh_angle_deg": features.thigh_angle_deg,
+        "shoulder": features.shoulder,
+        "hip": features.hip,
+    }
+
+
+def _thresholds(engine: ShadowRuleEngine | None) -> dict:
+    if engine is None:
+        return {}
+    tracker = engine._tracker
+    stabilizer = engine._stabilizer
+    detector = engine._fall_detector
+    return {
+        **{
+            f"tracking.{name}": getattr(tracker, f"_{name}")
+            for name in ("min_iou", "max_center_shift", "max_gap_ns")
+        },
+        **{
+            f"stabilizer.{name}": getattr(stabilizer, f"_{name}")
+            for name in ("confirmation_ns", "max_gap_ns")
+        },
+        **{
+            f"fall.{name.removeprefix('_')}": getattr(detector, name)
+            for name in (
+                "_min_motion_window_ns",
+                "_max_motion_window_ns",
+                "_max_gap_ns",
+                "_lying_confirmation_ns",
+                "_candidate_timeout_ns",
+                "_recovery_ns",
+                "_min_descent_ratio",
+                "_min_shoulder_speed_ratio_per_s",
+                "_min_trunk_rotation_deg",
+                "_min_compression_ratio",
+            )
+        },
+    }

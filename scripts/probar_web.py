@@ -36,6 +36,8 @@ from visor_comun import (  # el propio directorio está en sys.path
     agregar_argumentos_comunes,
     dibujar_resultado,
 )
+from diagnostico_sombra import serializar_diagnostico
+from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
 
 import cv2
 
@@ -127,6 +129,8 @@ class Reproductor:
         self._suavizador = SuavizadorDibujo()
         self._indice = 0
         self._pausado = False
+        self._paso_pendiente = False
+        self._diagnostico_sombra: dict | None = None
         self._error: str | None = None
         self._captura = None
         self._lector: LectorSinBuffer | None = None
@@ -190,6 +194,9 @@ class Reproductor:
                 "avisos": self._avisos,
                 "fps": round(self._fps_proceso, 1),
                 "pausado": self._pausado,
+                "fotograma": max(0, self._frame_id - 1),
+                "instante_s": round(self._instante_s, 3),
+                "diagnostico_sombra": self._diagnostico_sombra,
                 "umbral_s": self._args.persistencia_s,
                 "ancho": self._ancho,
                 "alto": self._alto,
@@ -257,6 +264,7 @@ class Reproductor:
         self._ancho = ancho
         self._alto = alto
         self._frame = frame
+        self._diagnostico_sombra = None
         self._frame_id = 0
         self._instante_s = 0.0
         self._vueltas = 0
@@ -292,6 +300,7 @@ class Reproductor:
             max_gap_s=self._args.max_gap_s,
             tolerar_huecos=self._args.tolerar_huecos,
         )
+        self._motor_sombra = ShadowRuleEngine(confidence_threshold=self._args.kconf)
 
     def _mensaje_apertura(self) -> str:
         if self._camara:
@@ -319,6 +328,20 @@ class Reproductor:
     def alternar_pausa(self) -> None:
         with self._lock:
             self._pausado = not self._pausado
+            self._paso_pendiente = False
+
+    def avanzar_fotograma(self) -> None:
+        with self._lock:
+            if self._camara:
+                return
+            self._pausado = True
+            self._paso_pendiente = True
+
+    def intervalo_stream(self) -> float:
+        with self._lock:
+            if self._pausado:
+                return 0.15
+            return min(0.5, max(0.005, 1.0 / self._fps_video))
 
     # -- fotogramas -------------------------------------------------------
 
@@ -393,7 +416,9 @@ class Reproductor:
                 self._procesador.reiniciar(
                     f"{self._sesion_base}-vuelta-{self._vueltas}"
                 )
+                self._motor_sombra.reset()
                 self._suavizador.reiniciar()
+                self._diagnostico_sombra = None
                 self._estado = "IDLE"
                 self._motivo = None
                 self._acreditado_s = 0.0
@@ -412,7 +437,7 @@ class Reproductor:
         with self._lock:
             if self._procesador is None:
                 return self._ultimo_jpeg
-            if self._pausado:
+            if self._pausado and not self._paso_pendiente:
                 return self._ultimo_jpeg
 
             if self._camara:
@@ -436,12 +461,25 @@ class Reproductor:
                 resultado = self._procesador.procesar(
                     self._frame, frame_id=self._frame_id, event_ns=event_ns
                 )
+                shadow_update = self._motor_sombra.update(
+                    resultado.detecciones,
+                    event_ns=event_ns,
+                    session_id=self._procesador.sesion,
+                )
             except Exception as error:  # no tumbar el servidor por un frame
                 self._error = f"error al procesar: {error}"
                 return self._ultimo_jpeg
 
             self._frame_id += 1
             self._instante_s += 1.0 / self._fps_video
+            self._diagnostico_sombra = serializar_diagnostico(
+                shadow_update,
+                resultado.detecciones,
+                confidence_threshold=self._args.kconf,
+                event_ns=event_ns,
+                session_id=self._procesador.sesion,
+                engine=self._motor_sombra,
+            )
             self._estado = resultado.actualizacion.status.value
             self._motivo = resultado.observacion.reason
             self._acreditado_s = resultado.actualizacion.credited_ns / 1e9
@@ -480,6 +518,9 @@ class Reproductor:
                 kconf=self._args.kconf,
                 suavizador=self._suavizador,
             )
+            _dibujar_confianzas(
+                anotado, resultado.detecciones, self._args.kconf
+            )
             ok, bufer = cv2.imencode(
                 ".jpg",
                 anotado,
@@ -489,6 +530,7 @@ class Reproductor:
                 self._ultimo_jpeg = bufer.tobytes()
 
             self._leer_siguiente()
+            self._paso_pendiente = False
             return self._ultimo_jpeg
 
 
@@ -557,6 +599,7 @@ def _crear_handler(reproductor: Reproductor):
                     self.wfile.write(jpeg)
                     self.wfile.write(b"\r\n")
                     self.wfile.flush()
+                    time.sleep(reproductor.intervalo_stream())
             except OSError:
                 # Incluye BrokenPipe, ConnectionReset y ConnectionAborted:
                 # el navegador cerró la pestaña o cambió de página.
@@ -570,6 +613,8 @@ def _crear_handler(reproductor: Reproductor):
                 reproductor.cambiar(-1)
             elif partes.path == "/pausa":
                 reproductor.alternar_pausa()
+            elif partes.path == "/paso":
+                reproductor.avanzar_fotograma()
             elif partes.path == "/veredicto":
                 valores = parse_qs(partes.query)
                 identificadores = valores.get("id")
@@ -601,6 +646,23 @@ def _crear_handler(reproductor: Reproductor):
             self._json(reproductor.estado())
 
     return Handler
+
+
+def _dibujar_confianzas(imagen, detecciones, umbral: float) -> None:
+    """Etiqueta la confianza en el visor web, sin cambiar otros visores."""
+    for detection in detecciones:
+        for point in detection.keypoints:
+            color = (0, 200, 0) if point.confidence >= umbral else (0, 0, 255)
+            cv2.putText(
+                imagen,
+                f"{point.confidence:.2f}",
+                (int(point.x) + 5, int(point.y) - 5),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.4,
+                color,
+                1,
+                cv2.LINE_AA,
+            )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -350,6 +350,7 @@ def crear_pipeline(
     max_gap_s=0.2,
     max_frame_age_ns=200 * MS,
     target_decisions_per_s=None,
+    enable_shadow_rules=False,
 ):
     fuente = FrameSource(
         lambda: backend,
@@ -370,6 +371,7 @@ def crear_pipeline(
         clock_ns=reloj,
         session_id="prueba",
         target_decisions_per_s=target_decisions_per_s,
+        enable_shadow_rules=enable_shadow_rules,
     )
 
 
@@ -402,6 +404,79 @@ class FuenteSiempre:
 
 
 class PipelineTest(unittest.TestCase):
+    def test_shadow_rules_are_opt_in_and_do_not_change_floor_timer_output(self):
+        imagenes = [CapturedImage(image=object()) for _ in range(2)]
+        disabled = crear_pipeline(
+            BackendFalso(imagenes),
+            RelojFalso(),
+        )
+        enabled = crear_pipeline(
+            BackendFalso(imagenes),
+            RelojFalso(),
+            enable_shadow_rules=True,
+        )
+
+        ordinary_update = disabled.step()
+        shadow_update = enabled.step()
+
+        self.assertIsNone(ordinary_update.shadow_rules)
+        self.assertEqual(shadow_update.shadow_rules.raw_posture.posture.value, "LYING")
+        self.assertEqual(shadow_update.shadow_rules.fall.status.value, "NORMAL")
+        self.assertEqual(shadow_update.observation, ordinary_update.observation)
+        self.assertEqual(shadow_update.timer, ordinary_update.timer)
+
+    def test_shadow_rules_reset_after_capture_failure(self):
+        imagen = CapturedImage(image=object())
+        backend = BackendFalso([imagen, None, imagen])
+        pipeline = crear_pipeline(
+            backend,
+            RelojFalso(),
+            enable_shadow_rules=True,
+        )
+
+        first = pipeline.step()
+        failed = pipeline.step()
+        recovered = pipeline.step()
+
+        self.assertEqual(first.shadow_rules.raw_posture.posture.value, "LYING")
+        self.assertEqual(failed.status, FrameStatus.NO_FRAME)
+        self.assertEqual(failed.shadow_rules.stabilized_posture.reason, "lectura fallida: el backend no devolvió imagen")
+        self.assertEqual(recovered.shadow_rules.stabilized_posture.posture.value, "UNKNOWN")
+        self.assertEqual(recovered.shadow_rules.fall.status.value, "NORMAL")
+
+    def test_shadow_rules_reset_after_source_generation_changes(self):
+        reloj = RelojFalso()
+        backends = [
+            BackendFalso([CapturedImage(image=object())]),
+            BackendFalso([CapturedImage(image=object())]),
+        ]
+        fuente = FrameSource(
+            lambda: backends.pop(0),
+            clock_ns=reloj,
+            max_frame_age_ns=200 * MS,
+            session_id="prueba",
+        )
+        pipeline = Pipeline(
+            source=fuente,
+            pose=PoseAdapter(ModeloPoseFalso([deteccion_tumbado()])),
+            geometry=GeometryEvaluator(criterios_sinteticos()),
+            timer=FloorTimer(persistence_s=1.0, rearm_s=2.0, max_gap_s=0.2),
+            conf=0.25,
+            imgsz=1280,
+            device="cpu",
+            clock_ns=reloj,
+            session_id="prueba",
+            enable_shadow_rules=True,
+        )
+
+        pipeline.step()
+        fuente.restart()
+        update = pipeline.step()
+
+        self.assertEqual(update.shadow_rules.raw_posture.posture.value, "LYING")
+        self.assertFalse(update.shadow_rules.tracking.continuous)
+        self.assertEqual(update.shadow_rules.stabilized_posture.posture.value, "UNKNOWN")
+
     """Cadena fuente -> pose -> geometría -> temporizador con dobles."""
 
     def test_conecta_fuente_pose_geometria_y_temporizador(self):

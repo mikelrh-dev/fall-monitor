@@ -1,0 +1,95 @@
+import unittest
+
+from entrega_v2.contracts import Detection, Keypoint
+from entrega_v2.reglas.clasificador_postura import Posture, classify_posture
+
+
+def pose_detection(
+    left_points,
+    *,
+    right_points=None,
+    bbox=(0.0, 0.0, 100.0, 180.0),
+):
+    points = [(50.0, 10.0, 0.9) for _ in range(17)]
+    for indices, side_points in (
+        ((5, 11, 13, 15), left_points),
+        ((6, 12, 14, 16), right_points or left_points),
+    ):
+        for index, (x, y) in zip(indices, side_points):
+            points[index] = (x, y, 0.9)
+    return Detection(
+        bbox=bbox,
+        confidence=0.9,
+        keypoints=tuple(Keypoint(*point) for point in points),
+    )
+
+
+STANDING_POINTS = ((50, 20), (50, 70), (50, 120), (50, 170))
+SITTING_POINTS = ((50, 20), (50, 80), (90, 85), (90, 140))
+LYING_POINTS = ((20, 50), (70, 50), (110, 50), (150, 50))
+
+
+class StaticPostureClassifierTest(unittest.TestCase):
+    def test_classifies_clear_standing_pose(self):
+        detection = pose_detection(STANDING_POINTS)
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.STANDING)
+
+    def test_classifies_clear_sitting_pose(self):
+        detection = pose_detection(SITTING_POINTS)
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.SITTING)
+
+    def test_classifies_horizontal_pose_as_lying_not_floor_state(self):
+        detection = pose_detection(
+            LYING_POINTS,
+            bbox=(0.0, 0.0, 180.0, 80.0),
+        )
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.LYING)
+        self.assertNotEqual(result.posture.value, "FLOOR")
+
+    def test_uses_one_complete_side_when_the_other_is_occluded(self):
+        detection = pose_detection(STANDING_POINTS)
+        points = list(detection.keypoints)
+        for index in (6, 12, 14, 16):
+            point = points[index]
+            points[index] = Keypoint(point.x, point.y, 0.1)
+        detection = Detection(
+            bbox=detection.bbox,
+            confidence=detection.confidence,
+            keypoints=tuple(points),
+        )
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.STANDING)
+
+    def test_returns_unknown_when_reliable_sides_conflict(self):
+        detection = pose_detection(
+            STANDING_POINTS,
+            right_points=SITTING_POINTS,
+        )
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.UNKNOWN)
+        self.assertIsNotNone(result.reason)
+
+    def test_returns_unknown_for_front_facing_ambiguous_pose(self):
+        front_facing = ((20, 30), (20, 30), (20, 30), (20, 30))
+        detection = pose_detection(front_facing)
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()

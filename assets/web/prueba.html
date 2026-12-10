@@ -114,6 +114,9 @@
   .pastilla.CLEAR_OTHER { background: var(--amarillo); }
   .pastilla.UNKNOWN { background: var(--gris); }
   .pastilla.ALERTED { background: var(--rojo); color: #fff; }
+  .pastilla.CANDIDATE { background: var(--verde); }
+  .pastilla.CONFIRMED { background: var(--rojo); color: #fff; }
+  .pastilla.NORMAL { background: var(--amarillo); }
   .dato { color: var(--suave); }
   .dato b { color: var(--texto); font-weight: 600; }
   aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 16px 16px 8px; }
@@ -187,6 +190,49 @@
   }
   .registro { list-style: none; margin: 0; padding: 0 8px 8px; font-size: 12px; color: var(--suave); }
   .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; }
+  .diagnostico {
+    margin: 0 16px 16px;
+    padding: 12px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--panel-2);
+    font: 12px/1.5 ui-monospace, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--suave);
+  }
+  .resumen-diagnostico {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--borde);
+  }
+  .resumen-diagnostico > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--panel-2);
+  }
+  .resumen-diagnostico small {
+    color: var(--suave);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+  .resumen-diagnostico strong { font-size: 16px; }
+  .resumen-diagnostico .razon { color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
+  .nota-diagnostico {
+    margin: 0 16px 16px;
+    padding: 10px 12px;
+    color: var(--suave);
+    font-size: 12px;
+    line-height: 1.5;
+  }
   .marca {
     border-radius: 999px;
     padding: 1px 8px;
@@ -204,7 +250,7 @@
 <body>
 <header>
   <h1>Prueba con vídeos</h1>
-  <span class="nota">pose + estado + temporizador</span>
+  <span class="nota">pose + reglas en sombra + permanencia</span>
   <span class="aviso" id="umbral">umbral provisional</span>
 </header>
 
@@ -216,6 +262,7 @@
     <div class="barra">
       <button id="anterior" title="Vídeo anterior (flecha izquierda)">◀ Anterior</button>
       <button id="pausa" title="Pausar o reanudar (espacio)">Pausar</button>
+      <button id="paso-siguiente" title="Avanzar un fotograma (.)">Fotograma ▶</button>
       <button id="siguiente" class="principal" title="Vídeo siguiente (flecha derecha)">Siguiente ▶</button>
       <span class="dato" id="nombre"></span>
     </div>
@@ -229,6 +276,23 @@
       <span class="dato">proceso: <b id="fps">0.0 fps</b></span>
       <span class="dato" id="motivo"></span>
     </div>
+    <div class="resumen-diagnostico" aria-live="polite">
+      <div>
+        <small>Postura instantánea → estabilizada</small>
+        <strong id="postura-sombra">Esperando detección</strong>
+        <span class="razon" id="motivo-postura-sombra"></span>
+      </div>
+      <div>
+        <small>Detector de caída</small>
+        <strong class="pastilla" id="estado-sombra">—</strong>
+        <span class="razon" id="motivo-sombra">—</span>
+      </div>
+      <div>
+        <small>Seguimiento</small>
+        <strong id="seguimiento-sombra">—</strong>
+        <span class="razon">El motor actual no asigna IDs persistentes.</span>
+      </div>
+    </div>
     <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
       <strong>EN EL SUELO</strong>
       <span id="suelo-texto">confirmando caída…</span>
@@ -241,6 +305,7 @@
       <button class="no" id="alerta-no">Falsa alarma</button>
     </div>
     <div class="error" id="error" hidden></div>
+    <pre class="diagnostico" id="diagnostico-sombra" aria-live="polite">Esperando el primer fotograma de diagnóstico…</pre>
   </section>
 
   <aside class="panel">
@@ -250,15 +315,16 @@
     <ul class="registro" id="registro">
       <li><span>Todavía no hay avisos.</span></li>
     </ul>
-    <div class="error" id="nota">
-      Umbrales provisionales de prueba. No es la decisión calibrada ni una
-      medición de recall.
+    <div class="nota-diagnostico" id="nota">
+      Motor en sombra: no sustituye los avisos de permanencia. Se muestran las
+      evidencias y umbrales de la instancia actual. El motor solo devuelve
+      motivos agregados y no asigna IDs persistentes.
     </div>
   </aside>
 </main>
 
 <footer id="pie">
-  Cada vídeo se repite en bucle. Teclas: ← anterior, → siguiente, espacio pausa.
+  Cada vídeo se repite en bucle. Teclas: ←/→ vídeos, espacio pausa, punto: avanzar fotograma.
   No se graba nada.
 </footer>
 
@@ -301,6 +367,30 @@ function mostrarError(texto) {
 function pintar(datos) {
   $("pastilla").textContent = datos.estado;
   $("pastilla").className = "pastilla " + datos.estado;
+  const estadoSombra = datos.diagnostico_sombra?.fall_status || "—";
+  $("estado-sombra").textContent = etiquetaCaida(estadoSombra);
+  $("estado-sombra").className = "pastilla " + estadoSombra;
+  const diagnostico = datos.diagnostico_sombra;
+  $("postura-sombra").textContent = diagnostico
+    ? `postura: ${etiquetaPostura(diagnostico.raw_posture)} → ${etiquetaPostura(diagnostico.stabilized_posture)}`
+    : "Esperando detección";
+  $("motivo-postura-sombra").textContent = diagnostico
+    ? `Instantánea: ${diagnostico.raw_reason || "sin motivo"} · estabilización: ${diagnostico.stabilized_reason || "sin motivo"}`
+    : "";
+  $("seguimiento-sombra").textContent = diagnostico
+    ? "seguimiento: " +
+      (diagnostico.tracking_reason ||
+        (diagnostico.tracking_continuous ? "continuo" : "sin continuidad previa"))
+    : "seguimiento: —";
+  $("motivo-sombra").textContent = diagnostico
+    ? diagnostico.fall_reason || (
+      diagnostico.fall_status === "CANDIDATE"
+        ? "candidato activo"
+        : diagnostico.fall_status === "CONFIRMED"
+        ? "evento probable confirmado"
+        : "sin candidato"
+    )
+    : "—";
   $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
   $("avisos").textContent = datos.avisos;
   $("fps").textContent = datos.fps.toFixed(1) + " fps";
@@ -315,11 +405,13 @@ function pintar(datos) {
     $("anterior").hidden = true;
     $("siguiente").hidden = true;
     $("pausa").hidden = true;
+    $("paso-siguiente").hidden = true;
     $("pie").textContent =
       "Cámara en directo: no hay lista ni bucle. No se graba nada.";
   }
   $("umbral").textContent = "umbral provisional " + datos.umbral_s + " s";
   $("pausa").textContent = datos.pausado ? "Reanudar" : "Pausar";
+  $("diagnostico-sombra").textContent = textoDiagnostico(datos);
   if (datos.ancho > 0 && datos.alto > 0) {
     $("directo").style.aspectRatio = datos.ancho + " / " + datos.alto;
   }
@@ -346,6 +438,76 @@ function pintar(datos) {
   document.querySelectorAll("#lista li").forEach((elemento, indice) => {
     elemento.classList.toggle("activo", indice === datos.indice);
   });
+}
+
+function textoDiagnostico(datos) {
+  const d = datos.diagnostico_sombra;
+  if (!d) return "Esperando el primer fotograma de diagnóstico…";
+  const motivoCaida = d.fall_reason || (
+    d.fall_status === "CANDIDATE"
+      ? "candidato activo; sin motivo de rechazo"
+      : d.fall_status === "CONFIRMED"
+      ? "evento probable confirmado"
+      : "sin candidato; el motor no aporta otro motivo"
+  );
+  const lineas = [
+    `Vídeo: ${(d.event_ns / 1e9).toFixed(2)} s · fotograma ${datos.fotograma}`,
+    `Seguimiento: ${d.tracking_continuous ? "continuo" : "interrumpido"} · motivo: ${d.tracking_reason || "sin incidencia"}`,
+    `Postura instantánea: ${etiquetaPostura(d.raw_posture)} · motivo: ${d.raw_reason || "—"}`,
+    `Postura estabilizada: ${etiquetaPostura(d.stabilized_posture)} · motivo: ${d.stabilized_reason || "—"}`,
+    `Detector de caída: ${etiquetaCaida(d.fall_status)} · motivo: ${motivoCaida} · evento: ${d.fall_event ? "sí" : "no"}`,
+    `Confianza mínima de articulación: ${d.confidence_threshold}`,
+  ];
+  (d.detections || []).forEach((persona, indice) => {
+    lineas.push(
+      `Detección ${indice + 1}: caja ${persona.bbox.map((n) => n.toFixed(1)).join(", ")} · confianza ${persona.confidence.toFixed(3)} · ID: no disponible`
+    );
+  });
+  if (d.geometry) {
+    lineas.push(
+      `Geometría: ratio caja ${formatear(d.geometry.bbox_aspect_ratio)} · altura ${formatear(d.geometry.bbox_height_px)} px`
+    );
+    for (const lado of ["left", "right"]) {
+      const g = d.geometry[lado];
+      lineas.push(
+        `${lado}: tronco ${formatear(g.trunk_angle_deg)}° · cadera ${formatear(g.hip_angle_deg)}° · rodilla ${formatear(g.knee_angle_deg)}° · muslo ${formatear(g.thigh_angle_deg)}°`
+      );
+    }
+  }
+  if (d.motion) {
+    const m = d.motion;
+    lineas.push(
+      `Evidencia FallDetector: postura=${etiquetaPostura(m.posture)} · cadera y=${formatear(m.hip_y)} px · hombro y=${formatear(m.shoulder_y)} px · tronco=${formatear(m.trunk_rotation_deg)}° · altura=${formatear(m.person_height_px)} px`
+    );
+  }
+  if (d.thresholds && Object.keys(d.thresholds).length) {
+    lineas.push(
+      "Umbrales del detector: " +
+      Object.entries(d.thresholds).map(([nombre, valor]) => `${nombre}=${valor}`).join(" · ")
+    );
+  }
+  return lineas.join("\n");
+}
+
+function formatear(valor) {
+  return valor == null ? "—" : Number(valor).toFixed(2);
+}
+
+function etiquetaPostura(postura) {
+  return ({
+    STANDING: "De pie",
+    SITTING: "Sentada",
+    LYING: "Tumbada",
+    UNKNOWN: "Desconocida",
+  })[postura] || "No disponible";
+}
+
+function etiquetaCaida(estado) {
+  return ({
+    NORMAL: "Sin candidato",
+    CANDIDATE: "Candidata",
+    CONFIRMED: "Evento probable confirmado",
+  })[estado] || "No disponible";
 }
 
 function pintarSuelo(datos) {
@@ -461,12 +623,14 @@ $("directo").addEventListener("error", () => {
 $("anterior").addEventListener("click", () => accion("/anterior"));
 $("siguiente").addEventListener("click", () => accion("/siguiente"));
 $("pausa").addEventListener("click", () => accion("/pausa"));
+$("paso-siguiente").addEventListener("click", () => accion("/paso"));
 
 document.addEventListener("keydown", (evento) => {
   if (evento.target.tagName === "INPUT" || evento.target.tagName === "TEXTAREA") return;
   if (evento.key === "ArrowRight") { evento.preventDefault(); accion("/siguiente"); }
   if (evento.key === "ArrowLeft") { evento.preventDefault(); accion("/anterior"); }
   if (evento.key === " ") { evento.preventDefault(); accion("/pausa"); }
+  if (evento.key === ".") { evento.preventDefault(); accion("/paso"); }
 });
 
 if (ES_ARCHIVO) {

@@ -1,0 +1,278 @@
+"""Causal fall-event detection from posture and geometric motion samples."""
+
+from collections import deque
+from dataclasses import dataclass
+from enum import Enum
+import math
+
+from entrega_v2.reglas.clasificador_postura import Posture
+
+
+@dataclass(frozen=True)
+class MotionSample:
+    event_ns: int
+    session_id: str
+    posture: Posture
+    hip_y: float
+    shoulder_y: float
+    trunk_angle_deg: float
+    person_height_px: float
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.event_ns, bool)
+            or not isinstance(self.event_ns, int)
+            or self.event_ns < 0
+        ):
+            raise ValueError("event_ns debe ser un entero no negativo")
+        if not self.session_id:
+            raise ValueError("session_id no puede estar vacío")
+        if not isinstance(self.posture, Posture):
+            raise ValueError("posture debe ser Posture")
+        for value, name in (
+            (self.hip_y, "hip_y"),
+            (self.shoulder_y, "shoulder_y"),
+            (self.trunk_angle_deg, "trunk_angle_deg"),
+            (self.person_height_px, "person_height_px"),
+        ):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} debe ser finito")
+        if self.person_height_px <= 0.0:
+            raise ValueError("person_height_px debe ser positivo")
+
+
+class FallStatus(str, Enum):
+    NORMAL = "NORMAL"
+    CANDIDATE = "CANDIDATE"
+    CONFIRMED = "CONFIRMED"
+
+
+@dataclass(frozen=True)
+class FallEvent:
+    """Confirmed event time and approximate onset from prior observed sample."""
+
+    event_ns: int
+    onset_estimate_ns: int
+    session_id: str
+
+
+@dataclass(frozen=True)
+class FallUpdate:
+    status: FallStatus
+    event: FallEvent | None
+    reason: str | None
+
+
+class FallDetector:
+    """Emit one probable-fall event after motion and sustained lying evidence.
+
+    The seed thresholds are hypotheses, not calibrated values. The reported
+    event time is when confirmation becomes observable; onset is approximate.
+    """
+
+    def __init__(
+        self,
+        *,
+        min_motion_window_ns: int = 200_000_000,
+        max_motion_window_ns: int = 1_200_000_000,
+        max_gap_ns: int = 350_000_000,
+        lying_confirmation_ns: int = 500_000_000,
+        candidate_timeout_ns: int = 2_000_000_000,
+        recovery_ns: int = 300_000_000,
+        min_descent_ratio: float = 0.18,
+        min_shoulder_speed_ratio_per_s: float = 0.35,
+        min_trunk_rotation_deg: float = 30.0,
+        min_compression_ratio: float = 0.30,
+    ) -> None:
+        for value, name in (
+            (min_motion_window_ns, "min_motion_window_ns"),
+            (max_motion_window_ns, "max_motion_window_ns"),
+            (max_gap_ns, "max_gap_ns"),
+            (lying_confirmation_ns, "lying_confirmation_ns"),
+            (candidate_timeout_ns, "candidate_timeout_ns"),
+            (recovery_ns, "recovery_ns"),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"{name} debe ser un entero positivo")
+        if min_motion_window_ns >= max_motion_window_ns:
+            raise ValueError(
+                "min_motion_window_ns debe ser menor que max_motion_window_ns"
+            )
+        for value, name in (
+            (min_descent_ratio, "min_descent_ratio"),
+            (min_shoulder_speed_ratio_per_s, "min_shoulder_speed_ratio_per_s"),
+            (min_trunk_rotation_deg, "min_trunk_rotation_deg"),
+            (min_compression_ratio, "min_compression_ratio"),
+        ):
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"{name} debe ser finito y positivo")
+
+        self._min_motion_window_ns = min_motion_window_ns
+        self._max_motion_window_ns = max_motion_window_ns
+        self._max_gap_ns = max_gap_ns
+        self._lying_confirmation_ns = lying_confirmation_ns
+        self._candidate_timeout_ns = candidate_timeout_ns
+        self._recovery_ns = recovery_ns
+        self._min_descent_ratio = min_descent_ratio
+        self._min_shoulder_speed_ratio_per_s = min_shoulder_speed_ratio_per_s
+        self._min_trunk_rotation_deg = min_trunk_rotation_deg
+        self._min_compression_ratio = min_compression_ratio
+        self._samples: deque[MotionSample] = deque()
+        self._last_event_ns: int | None = None
+        self._session_id: str | None = None
+        self._candidate_onset_ns: int | None = None
+        self._candidate_start_ns: int | None = None
+        self._lying_since_ns: int | None = None
+        self._latched = False
+        self._recovery_start_ns: int | None = None
+
+    def reset(self) -> None:
+        self._samples.clear()
+        self._last_event_ns = None
+        self._session_id = None
+        self._clear_candidate()
+        self._latched = False
+        self._recovery_start_ns = None
+
+    def update(self, sample: MotionSample) -> FallUpdate:
+        if not isinstance(sample, MotionSample):
+            raise ValueError("sample debe ser MotionSample")
+
+        if self._session_id is not None and sample.session_id != self._session_id:
+            self.reset()
+            self._session_id = sample.session_id
+            self._last_event_ns = sample.event_ns
+            if sample.posture is not Posture.UNKNOWN:
+                self._samples.append(sample)
+            return FallUpdate(FallStatus.NORMAL, None, "sesion_nueva")
+
+        if self._last_event_ns is not None:
+            if sample.event_ns <= self._last_event_ns:
+                self._samples.clear()
+                self._clear_candidate()
+                self._recovery_start_ns = None
+                self._last_event_ns = None
+                self._session_id = sample.session_id
+                return FallUpdate(FallStatus.NORMAL, None, "timestamp_no_monotono")
+            if sample.event_ns - self._last_event_ns > self._max_gap_ns:
+                self._samples.clear()
+                self._clear_candidate()
+                self._recovery_start_ns = None
+                self._last_event_ns = sample.event_ns
+                self._session_id = sample.session_id
+                if sample.posture is not Posture.UNKNOWN:
+                    self._samples.append(sample)
+                return FallUpdate(FallStatus.NORMAL, None, "hueco_temporal")
+
+        self._session_id = sample.session_id
+        self._last_event_ns = sample.event_ns
+        if sample.posture is Posture.UNKNOWN:
+            self._samples.clear()
+            self._clear_candidate()
+            self._recovery_start_ns = None
+            if self._latched:
+                return FallUpdate(FallStatus.CONFIRMED, None, "pose_no_fiable")
+            return FallUpdate(FallStatus.NORMAL, None, "pose_no_fiable")
+
+        if self._latched:
+            return self._update_recovery(sample)
+
+        if self._candidate_start_ns is not None:
+            if sample.event_ns - self._candidate_start_ns > self._candidate_timeout_ns:
+                self._clear_candidate()
+                self._samples.clear()
+                self._remember(sample)
+                return FallUpdate(FallStatus.NORMAL, None, "candidato_caducado")
+            if sample.posture in (Posture.STANDING, Posture.SITTING):
+                self._clear_candidate()
+                self._remember(sample)
+                return FallUpdate(FallStatus.NORMAL, None, "recuperacion_observada")
+            if sample.posture is Posture.LYING:
+                if self._lying_since_ns is None:
+                    self._lying_since_ns = sample.event_ns
+                if sample.event_ns - self._lying_since_ns >= self._lying_confirmation_ns:
+                    onset_ns = self._candidate_onset_ns
+                    assert onset_ns is not None
+                    self._latched = True
+                    self._clear_candidate()
+                    self._samples.clear()
+                    event = FallEvent(
+                        event_ns=sample.event_ns,
+                        onset_estimate_ns=onset_ns,
+                        session_id=sample.session_id,
+                    )
+                    return FallUpdate(FallStatus.CONFIRMED, event, None)
+
+        if self._candidate_start_ns is None:
+            onset_ns = self._motion_candidate_onset(sample)
+            if onset_ns is not None:
+                self._candidate_onset_ns = onset_ns
+                self._candidate_start_ns = sample.event_ns
+                if sample.posture is Posture.LYING:
+                    self._lying_since_ns = sample.event_ns
+                self._remember(sample)
+                return FallUpdate(FallStatus.CANDIDATE, None, None)
+
+        self._remember(sample)
+        if self._candidate_start_ns is not None:
+            return FallUpdate(FallStatus.CANDIDATE, None, None)
+        return FallUpdate(FallStatus.NORMAL, None, None)
+
+    def _motion_candidate_onset(self, current: MotionSample) -> int | None:
+        if current.posture not in (Posture.LYING, Posture.SITTING, Posture.STANDING):
+            return None
+        for previous in reversed(self._samples):
+            duration_ns = current.event_ns - previous.event_ns
+            if duration_ns > self._max_motion_window_ns:
+                break
+            if not self._min_motion_window_ns <= duration_ns <= self._max_motion_window_ns:
+                continue
+            if previous.posture not in (Posture.STANDING, Posture.SITTING):
+                continue
+
+            scale = previous.person_height_px
+            duration_s = duration_ns / 1_000_000_000
+            descent_ratio = (current.hip_y - previous.hip_y) / scale
+            shoulder_speed_ratio = (
+                (current.shoulder_y - previous.shoulder_y) / scale / duration_s
+            )
+            rotation_deg = current.trunk_angle_deg - previous.trunk_angle_deg
+            compression_ratio = 1.0 - current.person_height_px / scale
+            if (
+                descent_ratio >= self._min_descent_ratio
+                and shoulder_speed_ratio
+                >= self._min_shoulder_speed_ratio_per_s
+                and (
+                    rotation_deg >= self._min_trunk_rotation_deg
+                    or compression_ratio >= self._min_compression_ratio
+                )
+            ):
+                return previous.event_ns
+        return None
+
+    def _update_recovery(self, sample: MotionSample) -> FallUpdate:
+        if sample.posture not in (Posture.STANDING, Posture.SITTING):
+            self._recovery_start_ns = None
+            self._remember(sample)
+            return FallUpdate(FallStatus.CONFIRMED, None, "recuperacion_no_observada")
+        if self._recovery_start_ns is None:
+            self._recovery_start_ns = sample.event_ns
+            return FallUpdate(FallStatus.CONFIRMED, None, "rearme_pendiente")
+        if sample.event_ns - self._recovery_start_ns < self._recovery_ns:
+            return FallUpdate(FallStatus.CONFIRMED, None, "rearme_pendiente")
+        self._latched = False
+        self._recovery_start_ns = None
+        self._samples.clear()
+        self._remember(sample)
+        return FallUpdate(FallStatus.NORMAL, None, "rearme_observado")
+
+    def _remember(self, sample: MotionSample) -> None:
+        self._samples.append(sample)
+        cutoff = sample.event_ns - self._max_motion_window_ns
+        while self._samples and self._samples[0].event_ns < cutoff:
+            self._samples.popleft()
+
+    def _clear_candidate(self) -> None:
+        self._candidate_onset_ns = None
+        self._candidate_start_ns = None
+        self._lying_since_ns = None

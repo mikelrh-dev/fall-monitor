@@ -26,6 +26,7 @@ from entrega_v2.reglas import (
     TimerStatus,
     TimerUpdate,
 )
+from entrega_v2.reglas.motor_sombra import ShadowRuleEngine, ShadowRuleUpdate
 from entrega_v2.source import FrameSource, FrameStatus
 from entrega_v2.telemetry import Telemetry, TelemetrySummary
 
@@ -107,6 +108,7 @@ class PipelineUpdate:
     observation: Observation
     timer: TimerUpdate
     packet: FramePacket | None
+    shadow_rules: ShadowRuleUpdate | None = None
 
 
 class Pipeline:
@@ -132,6 +134,7 @@ class Pipeline:
         telemetry: Telemetry | None = None,
         session_id: str = "live",
         target_decisions_per_s: float | None = None,
+        enable_shadow_rules: bool = False,
     ) -> None:
         if target_decisions_per_s is not None and target_decisions_per_s <= 0:
             raise ValueError("target_decisions_per_s debe ser positivo")
@@ -145,6 +148,8 @@ class Pipeline:
         self._device = device
         self._clock_ns = clock_ns
         self._session_id = session_id
+        self._shadow_rules = ShadowRuleEngine() if enable_shadow_rules else None
+        self._source_generation = getattr(source, "generation", None)
         self._descartes_vistos = source.discarded_frames
         self._ultima_clave = "sin-asociacion"
         # Cadencia de decisiones. Con 0 no se limita y `step_if_due` se
@@ -161,6 +166,8 @@ class Pipeline:
 
     def close(self) -> None:
         """Libera la fuente; idempotente."""
+        if self._shadow_rules is not None:
+            self._shadow_rules.reset()
         self.source.close()
 
     def seconds_until_due(self) -> float:
@@ -186,6 +193,11 @@ class Pipeline:
     def step(self) -> PipelineUpdate:
         self.source.poll()
         lectura = self.source.next_frame()
+        source_generation = getattr(self.source, "generation", None)
+        if source_generation != self._source_generation:
+            self._source_generation = source_generation
+            if self._shadow_rules is not None:
+                self._shadow_rules.reset()
 
         nuevos_descartes = self.source.discarded_frames - self._descartes_vistos
         if nuevos_descartes > 0:
@@ -207,7 +219,20 @@ class Pipeline:
                 reason=lectura.reason or lectura.status.value,
             )
             actualizacion = self.timer.update(observacion)
-            return PipelineUpdate(lectura.status, observacion, actualizacion, None)
+            shadow = (
+                self._shadow_rules.interrupt(
+                    lectura.reason or lectura.status.value
+                )
+                if self._shadow_rules is not None
+                else None
+            )
+            return PipelineUpdate(
+                lectura.status,
+                observacion,
+                actualizacion,
+                None,
+                shadow,
+            )
 
         paquete = lectura.packet
         if paquete is None:  # defensa: OK siempre entrega paquete
@@ -230,7 +255,22 @@ class Pipeline:
         self._ultima_clave = observacion.episode_key
         actualizacion = self.timer.update(observacion)
         self.telemetry.note_published(paquete.frame_id, int(self._clock_ns()))
-        return PipelineUpdate(FrameStatus.OK, observacion, actualizacion, paquete)
+        shadow = (
+            self._shadow_rules.update(
+                detecciones,
+                event_ns=paquete.event_ns,
+                session_id=self._session_id,
+            )
+            if self._shadow_rules is not None
+            else None
+        )
+        return PipelineUpdate(
+            FrameStatus.OK,
+            observacion,
+            actualizacion,
+            paquete,
+            shadow,
+        )
 
 
 # -- sesión de cámara y banco de prueba ------------------------------------
