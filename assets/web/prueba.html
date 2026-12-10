@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>entrega_v2 · prueba con vídeos</title>
+<style>
+  :root {
+    --fondo: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --borde: #2b3140;
+    --texto: #e8eaf0;
+    --suave: #98a2b3;
+    --verde: #37d67a;
+    --rojo: #ff5c5c;
+    --amarillo: #f5c542;
+    --gris: #8b95a7;
+    --acento: #4c8dff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--borde);
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header .nota { color: var(--suave); font-size: 13px; }
+  .aviso {
+    margin-left: auto;
+    border: 1px solid var(--borde);
+    border-radius: 999px;
+    padding: 4px 12px;
+    color: var(--amarillo);
+    font-size: 12px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+    padding: 16px 24px;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .pantalla {
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+  }
+  /* La relación de aspecto la fija el JS con el tamaño real del clip:
+     el stream MJPEG no siempre comunica su tamaño intrínseco al navegador. */
+  #directo {
+    width: 100%;
+    height: auto;
+    display: block;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: #000;
+  }
+  .barra {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-top: 1px solid var(--borde);
+    flex-wrap: wrap;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--texto);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--acento); }
+  button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .estado {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--borde);
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .pastilla {
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-weight: 600;
+    font-size: 12px;
+    background: var(--gris);
+    color: #0b0d11;
+  }
+  .pastilla.FLOOR { background: var(--rojo); color: #fff; }
+  .pastilla.CLEAR_UPRIGHT { background: var(--verde); }
+  .pastilla.CLEAR_OTHER { background: var(--amarillo); }
+  .pastilla.UNKNOWN { background: var(--gris); }
+  .pastilla.ALERTED { background: var(--rojo); color: #fff; }
+  .dato { color: var(--suave); }
+  .dato b { color: var(--texto); font-weight: 600; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 16px 16px 8px; }
+  #lista { list-style: none; margin: 0; padding: 0 8px 8px; }
+  #lista li {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--suave);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  #lista li:hover { background: var(--panel-2); color: var(--texto); }
+  #lista li.activo { background: var(--panel-2); color: var(--texto); border-left: 3px solid var(--acento); }
+  .num { color: var(--gris); font-variant-numeric: tabular-nums; }
+  .error { color: var(--rojo); padding: 0 16px 16px; font-size: 13px; }
+  .tarjeta-alerta {
+    margin: 0 16px 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--rojo);
+    background: rgba(255, 92, 92, 0.08);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .tarjeta-alerta strong { color: var(--rojo); }
+  .tarjeta-alerta button {
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 7px 12px;
+    border: 1px solid var(--borde);
+    background: var(--panel-2);
+    color: var(--texto);
+    font-size: 13px;
+  }
+  .tarjeta-alerta button.si { border-color: var(--verde); color: var(--verde); }
+  .tarjeta-alerta button.no { border-color: var(--rojo); color: var(--rojo); }
+  /* Aviso inmediato de suelo: no es una caída, solo informa de que la
+     persona está en el suelo y cuánto falta para confirmarla. */
+  .tarjeta-suelo {
+    margin: 0 16px 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--amarillo);
+    background: rgba(245, 197, 66, 0.10);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--texto);
+  }
+  .tarjeta-suelo strong { color: var(--amarillo); }
+  .tarjeta-suelo .barra-progreso {
+    flex: 1 1 120px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    overflow: hidden;
+  }
+  .tarjeta-suelo .barra-progreso span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--amarillo);
+  }
+  .registro { list-style: none; margin: 0; padding: 0 8px 8px; font-size: 12px; color: var(--suave); }
+  .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; }
+  .marca {
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    border: 1px solid var(--borde);
+  }
+  .marca.caida { color: var(--verde); border-color: var(--verde); }
+  .marca.falsa { color: var(--rojo); border-color: var(--rojo); }
+  footer { color: var(--suave); font-size: 12px; padding: 0 24px 24px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prueba con vídeos</h1>
+  <span class="nota">pose + estado + temporizador</span>
+  <span class="aviso" id="umbral">umbral provisional</span>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="pantalla">
+      <img id="directo" src="/video_feed" alt="Aún no llega el vídeo: recarga con Ctrl+F5 y asegúrate de que la dirección empieza por http://">
+    </div>
+    <div class="barra">
+      <button id="anterior" title="Vídeo anterior (flecha izquierda)">◀ Anterior</button>
+      <button id="pausa" title="Pausar o reanudar (espacio)">Pausar</button>
+      <button id="siguiente" class="principal" title="Vídeo siguiente (flecha derecha)">Siguiente ▶</button>
+      <span class="dato" id="nombre"></span>
+    </div>
+    <div class="estado" aria-live="polite">
+      <span class="pastilla" id="pastilla">—</span>
+      <span class="dato">acreditado: <b id="acreditado">0.0 s</b></span>
+      <span class="dato">avisos: <b id="avisos">0</b></span>
+      <span class="dato">confirmadas: <b id="confirmadas">0</b></span>
+      <span class="dato">falsas: <b id="falsas">0</b></span>
+      <span class="dato">sin juzgar: <b id="pendientes">0</b></span>
+      <span class="dato">proceso: <b id="fps">0.0 fps</b></span>
+      <span class="dato" id="motivo"></span>
+    </div>
+    <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
+      <strong>EN EL SUELO</strong>
+      <span id="suelo-texto">confirmando caída…</span>
+      <span class="barra-progreso"><span id="suelo-barra"></span></span>
+    </div>
+    <div class="tarjeta-alerta" id="alerta" hidden>
+      <strong id="alerta-texto">ALERTA</strong>
+      <span>¿es una caída real?</span>
+      <button class="si" id="alerta-si">Sí, es caída</button>
+      <button class="no" id="alerta-no">Falsa alarma</button>
+    </div>
+    <div class="error" id="error" hidden></div>
+  </section>
+
+  <aside class="panel">
+    <h2 id="titulo-videos">Vídeos</h2>
+    <ul id="lista"></ul>
+    <h2>Registro de avisos</h2>
+    <ul class="registro" id="registro">
+      <li><span>Todavía no hay avisos.</span></li>
+    </ul>
+    <div class="error" id="nota">
+      Umbrales provisionales de prueba. No es la decisión calibrada ni una
+      medición de recall.
+    </div>
+  </aside>
+</main>
+
+<footer id="pie">
+  Cada vídeo se repite en bucle. Teclas: ← anterior, → siguiente, espacio pausa.
+  No se graba nada.
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// Si el HTML se abre con doble clic (file://), no puede hablar con el
+// servidor: las rutas /estado y /video_feed no existen en el disco.
+const ES_ARCHIVO = location.protocol === "file:";
+let reintentoStream = null;
+// Aviso que el operador está juzgando ahora mismo (el último sin veredicto).
+let alertaActual = null;
+
+function conectarStream() {
+  if (reintentoStream) {
+    clearTimeout(reintentoStream);
+    reintentoStream = null;
+  }
+  if (ES_ARCHIVO) return;
+  // El parámetro evita que el navegador reutilice una conexión rota.
+  $("directo").src = "/video_feed?t=" + Date.now();
+}
+
+
+async function accion(ruta) {
+  try {
+    const respuesta = await fetch(ruta, { method: "POST" });
+    if (!respuesta.ok) throw new Error("respuesta " + respuesta.status);
+    pintar(await respuesta.json());
+  } catch (error) {
+    mostrarError("No se pudo ejecutar la acción: " + error.message);
+  }
+}
+
+function mostrarError(texto) {
+  const caja = $("error");
+  caja.textContent = texto;
+  caja.hidden = !texto;
+}
+
+function pintar(datos) {
+  $("pastilla").textContent = datos.estado;
+  $("pastilla").className = "pastilla " + datos.estado;
+  $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
+  $("avisos").textContent = datos.avisos;
+  $("fps").textContent = datos.fps.toFixed(1) + " fps";
+  $("nombre").textContent = datos.nombre;
+  $("motivo").textContent = datos.motivo ? "(" + datos.motivo + ")" : "";
+  // Con cámara no hay lista ni navegación entre vídeos: se ocultan para no
+  // ofrecer botones que no hacen nada.
+  if (datos.camara) {
+    document.querySelector("header h1").textContent = "Prueba con cámara en directo";
+    $("titulo-videos").hidden = true;
+    $("lista").hidden = true;
+    $("anterior").hidden = true;
+    $("siguiente").hidden = true;
+    $("pausa").hidden = true;
+    $("pie").textContent =
+      "Cámara en directo: no hay lista ni bucle. No se graba nada.";
+  }
+  $("umbral").textContent = "umbral provisional " + datos.umbral_s + " s";
+  $("pausa").textContent = datos.pausado ? "Reanudar" : "Pausar";
+  if (datos.ancho > 0 && datos.alto > 0) {
+    $("directo").style.aspectRatio = datos.ancho + " / " + datos.alto;
+  }
+  // fps = 0 con el servidor vivo significa que nadie esta consumiendo el
+  // stream: el modelo ha arrancado, pero no le ha llegado ni un fotograma.
+  // Sin este aviso parece que la red no carga cuando el fallo es del cliente.
+  if (datos.fps === 0 && !datos.pausado && !datos.error) {
+    mostrarError(
+      "El servidor está en marcha, pero aún no le ha llegado el vídeo. " +
+      "Recarga con Ctrl+F5" + (ES_ARCHIVO ? " y abre la dirección http://" : " (" + location.origin + "/)") + "."
+    );
+  } else {
+    mostrarError(datos.error || "");
+  }
+
+  if (datos.veredictos) {
+    $("confirmadas").textContent = datos.veredictos.caida;
+    $("falsas").textContent = datos.veredictos.falsa;
+    $("pendientes").textContent = datos.veredictos.pendientes;
+  }
+  pintarSuelo(datos);
+  pintarAlertas(datos.alertas || []);
+
+  document.querySelectorAll("#lista li").forEach((elemento, indice) => {
+    elemento.classList.toggle("activo", indice === datos.indice);
+  });
+}
+
+function pintarSuelo(datos) {
+  // Se pinta nada más detectar suelo y se retira si la persona se levanta
+  // antes del umbral: el servidor deja de mandar suelo y el estado vuelve.
+  const tarjeta = $("suelo");
+  if (!datos.suelo || datos.estado === "ALERTED") {
+    tarjeta.hidden = true;
+    return;
+  }
+  $("suelo-texto").textContent =
+    "confirmando caída: " + datos.acreditado_s.toFixed(1) + " / " +
+    datos.umbral_s + " s";
+  const fraccion = datos.umbral_s > 0
+    ? Math.min(1, datos.acreditado_s / datos.umbral_s)
+    : 1;
+  $("suelo-barra").style.width = Math.round(fraccion * 100) + "%";
+  tarjeta.hidden = false;
+}
+
+function pintarAlertas(alertas) {
+  const pendientes = alertas.filter((alerta) => alerta.veredicto === null);
+  alertaActual = pendientes.length ? pendientes[pendientes.length - 1] : null;
+
+  const tarjeta = $("alerta");
+  if (alertaActual) {
+    $("alerta-texto").textContent =
+      "ALERTA a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
+    tarjeta.hidden = false;
+  } else {
+    tarjeta.hidden = true;
+  }
+
+  const registro = $("registro");
+  registro.innerHTML = "";
+  if (!alertas.length) {
+    const vacio = document.createElement("li");
+    vacio.innerHTML = "<span>Todavía no hay avisos.</span>";
+    registro.appendChild(vacio);
+    return;
+  }
+  // El más reciente arriba: es el que se está mirando en directo.
+  alertas.slice().reverse().forEach((alerta) => {
+    const fila = document.createElement("li");
+    const texto = document.createElement("span");
+    texto.textContent = alerta.segundo.toFixed(1) + " s · " + alerta.estado;
+    const marca = document.createElement("span");
+    marca.className = "marca" + (alerta.veredicto ? " " + alerta.veredicto : "");
+    marca.textContent =
+      alerta.veredicto === "caida"
+        ? "caída"
+        : alerta.veredicto === "falsa"
+        ? "falsa"
+        : "sin juzgar";
+    fila.append(texto, marca);
+    registro.appendChild(fila);
+  });
+}
+
+function juzgar(valor) {
+  if (!alertaActual) return;
+  accion("/veredicto?id=" + alertaActual.id + "&valor=" + valor);
+}
+
+$("alerta-si").addEventListener("click", () => juzgar("caida"));
+$("alerta-no").addEventListener("click", () => juzgar("falsa"));
+
+async function cargarLista() {
+  try {
+    const respuesta = await fetch("/lista");
+    const datos = await respuesta.json();
+    const lista = $("lista");
+    lista.innerHTML = "";
+    datos.nombres.forEach((nombre, indice) => {
+      const elemento = document.createElement("li");
+      elemento.innerHTML = '<span class="num">' + (indice + 1) + "</span><span></span>";
+      elemento.lastElementChild.textContent = nombre;
+      elemento.addEventListener("click", () => accion("/seleccionar?i=" + indice));
+      lista.appendChild(elemento);
+    });
+  } catch (error) {
+    mostrarError("No se pudo cargar la lista: " + error.message);
+  }
+}
+
+async function refrescar() {
+  try {
+    const respuesta = await fetch("/estado");
+    pintar(await respuesta.json());
+  } catch (error) {
+    mostrarError("Sin conexión con el servidor local.");
+  }
+}
+
+$("directo").addEventListener("error", () => {
+  if (ES_ARCHIVO) {
+    mostrarError(
+      "Este archivo se ha abierto suelto y no puede conectar con el " +
+      "servidor. Abre la dirección que imprime el lanzador (por ejemplo " +
+      "http://127.0.0.1:8080/)."
+    );
+    return;
+  }
+  mostrarError("Sin stream todavía; reintentando cada 2 s...");
+  if (!reintentoStream) {
+    reintentoStream = setTimeout(() => {
+      reintentoStream = null;
+      conectarStream();
+    }, 2000);
+  }
+});
+
+$("anterior").addEventListener("click", () => accion("/anterior"));
+$("siguiente").addEventListener("click", () => accion("/siguiente"));
+$("pausa").addEventListener("click", () => accion("/pausa"));
+
+document.addEventListener("keydown", (evento) => {
+  if (evento.target.tagName === "INPUT" || evento.target.tagName === "TEXTAREA") return;
+  if (evento.key === "ArrowRight") { evento.preventDefault(); accion("/siguiente"); }
+  if (evento.key === "ArrowLeft") { evento.preventDefault(); accion("/anterior"); }
+  if (evento.key === " ") { evento.preventDefault(); accion("/pausa"); }
+});
+
+if (ES_ARCHIVO) {
+  mostrarError(
+    "Este archivo se ha abierto suelto y no puede conectar con el servidor. " +
+    "Abre la dirección que imprime el lanzador (por ejemplo " +
+    "http://127.0.0.1:8080/)."
+  );
+} else {
+  cargarLista();
+  refrescar();
+  setInterval(refrescar, 600);
+}
+</script>
+</body>
+</html>

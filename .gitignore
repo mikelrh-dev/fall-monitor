@@ -1,0 +1,31 @@
+# Python environments and generated files
+.venv/
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local indexes and notebook state
+/.codegraph/
+.ipynb_checkpoints/
+
+# Large, local or non-redistributable data
+/frozen/
+/data/pose_split_v4/images/
+/data/pose_split_v4/labels/
+/data/pose_split_v4/data.yaml
+/data/pose_split_v4/data_uniforme.yaml
+/assets/videos/*.mp4
+
+# Generated training outputs
+/runs/pose_split_v4/
+/models/best_pose_split_v4_*.pt
+
+# Local secrets
+.env
+.env.*
+!.env.example

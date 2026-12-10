@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "alerts": [
+    {
+      "alert_id": "a-1",
+      "session_id": "sesion-a",
+      "episode_id": "a-tp",
+      "event_ns": 125000000000
+    },
+    {
+      "alert_id": "a-2",
+      "session_id": "sesion-a",
+      "episode_id": "a-fa",
+      "event_ns": 500000000000
+    },
+    {
+      "alert_id": "a-3",
+      "session_id": "sesion-a",
+      "episode_id": "a-fa",
+      "event_ns": 510000000000
+    },
+    {
+      "alert_id": "b-1",
+      "session_id": "sesion-b",
+      "episode_id": "b-tp",
+      "event_ns": 130000000000
+    },
+    {
+      "alert_id": "b-2",
+      "session_id": "sesion-b",
+      "episode_id": "b-anticipado",
+      "event_ns": 319000000000
+    },
+    {
+      "alert_id": "b-3",
+      "session_id": "sesion-b",
+      "episode_id": "b-anticipado",
+      "event_ns": 325000000000
+    },
+    {
+      "alert_id": "b-4",
+      "session_id": "sesion-b",
+      "event_ns": 900000000000
+    }
+  ]
+}

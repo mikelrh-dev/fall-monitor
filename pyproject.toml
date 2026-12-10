@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "entrega-v2"
+version = "0.1.0"
+description = "Detector local de permanencia en el suelo para el TFG (prototipo)"
+readme = "README.md"
+requires-python = ">=3.12"
+# La fase 1 solo usa la biblioteca estándar. Ultralytics y OpenCV entran en
+# la fase 2 con una tarea y justificación propias.
+dependencies = []
+
+[project.scripts]
+entrega-v2 = "entrega_v2.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

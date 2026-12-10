@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "profile_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "sessions": [
+    {
+      "session_id": "sesion-a",
+      "scene_id": "sala-a",
+      "participant_id": "persona-a",
+      "programmed_ns": 3600000000000,
+      "observable_ns": 3600000000000
+    },
+    {
+      "session_id": "sesion-b",
+      "scene_id": "sala-b",
+      "participant_id": "persona-b",
+      "programmed_ns": 3600000000000,
+      "observable_ns": 1800000000000
+    }
+  ]
+}

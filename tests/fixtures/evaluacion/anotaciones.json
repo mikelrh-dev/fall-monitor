@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "episodes": [
+    {
+      "episode_id": "a-tp",
+      "session_id": "sesion-a",
+      "label": "positive",
+      "start_ns": 0,
+      "end_ns": 180000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "a-fn",
+      "session_id": "sesion-a",
+      "label": "positive",
+      "start_ns": 200000000000,
+      "end_ns": 380000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "a-fa",
+      "session_id": "sesion-a",
+      "label": "negative",
+      "start_ns": 400000000000,
+      "end_ns": 600000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "a-censurado",
+      "session_id": "sesion-a",
+      "label": "positive",
+      "start_ns": 700000000000,
+      "end_ns": 750000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "b-tp",
+      "session_id": "sesion-b",
+      "label": "positive",
+      "start_ns": 0,
+      "end_ns": 180000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "b-anticipado",
+      "session_id": "sesion-b",
+      "label": "positive",
+      "start_ns": 200000000000,
+      "end_ns": 380000000000,
+      "complete": true
+    },
+    {
+      "episode_id": "b-negativo",
+      "session_id": "sesion-b",
+      "label": "negative",
+      "start_ns": 400000000000,
+      "end_ns": 600000000000,
+      "complete": true
+    }
+  ]
+}

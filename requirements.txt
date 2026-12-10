@@ -1,0 +1,25 @@
+# Entorno con el que se midio el runtime: Python 3.12.14, CUDA 13.2, RTX 4060.
+# Instalacion:
+#   python -m venv .venv
+#   ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+#
+# torch y torchvision no se publican en PyPI con la build CUDA: salen del indice
+# de PyTorch. Sin la linea siguiente, pip instala la build de CPU y el resultado
+# no se parece al medido (misma API, otra velocidad).
+--extra-index-url https://download.pytorch.org/whl/cu132
+
+ultralytics==8.4.218
+torch==2.14.1+cu132
+torchvision==0.29.2+cu132
+opencv-python==5.1.0.95
+numpy==2.5.2
+PyYAML==6.0.3
+pillow==12.3.0
+
+# El resto de la cadena de ultralytics (matplotlib, pandas, scipy, psutil,
+# requests, tqdm) se instala con ella y no interviene en las cifras del
+# detector, asi que se deja sin fijar.
+#
+# Nada de esto hace falta para `doctor`, `demo`, `evaluate` ni para la suite:
+# esos solo usan la biblioteca estandar. Lo necesitan `camera`, `bench` y el
+# cuaderno de entrenamiento.

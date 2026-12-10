@@ -1,0 +1,611 @@
+"""Utilidades compartidas por los visores de prueba.
+
+Estos visores **no son el runtime evaluado**: usan umbrales provisionales para
+poder ver la pose, la postura y el temporizador sin calibrar nada. El perfil de
+referencia es `configs/s1280.json`.
+
+El suelo es siempre el fotograma completo: cualquier persona tumbada cuenta, no
+hay polígonos ni exclusiones de muebles.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+RAIZ_ENTREGA = Path(__file__).resolve().parents[1]
+if str(RAIZ_ENTREGA / "src") not in sys.path:
+    sys.path.insert(0, str(RAIZ_ENTREGA / "src"))
+
+import cv2  # noqa: E402  (se importa tras ajustar sys.path)
+
+from entrega_v2.contracts import (  # noqa: E402
+    Detection,
+    FramePacket,
+    Observation,
+    State,
+)
+from entrega_v2.pose import PoseAdapter  # noqa: E402
+from entrega_v2.reglas import (  # noqa: E402
+    FloorTimer,
+    GeometryCriteria,
+    GeometryEvaluator,
+    TimerUpdate,
+)
+
+# Colores BGR de OpenCV.
+VERDE = (0, 200, 0)
+ROJO = (0, 0, 255)
+AMARILLO = (0, 220, 255)
+GRIS = (160, 160, 160)
+BLANCO = (255, 255, 255)
+CIAN = (255, 200, 0)
+
+# Conexiones del esqueleto COCO-17 que devuelve yolo*-pose.
+# Se dibujan solo si los dos extremos superan el umbral de keypoints.
+ESQUELETO_COCO = (
+    (5, 6),    # hombros
+    (5, 7), (7, 9),      # brazo izquierdo
+    (6, 8), (8, 10),     # brazo derecho
+    (5, 11), (11, 13), (13, 15),  # pierna izquierda
+    (6, 12), (12, 14), (14, 16),  # pierna derecha
+    (11, 12),  # caderas
+    (0, 1), (0, 2), (1, 3), (2, 4),  # cabeza
+)
+
+COLOR_POR_ESTADO = {
+    State.FLOOR: ROJO,
+    State.CLEAR_UPRIGHT: VERDE,
+    State.CLEAR_OTHER: AMARILLO,
+    State.UNKNOWN: GRIS,
+}
+
+
+def agregar_argumentos_comunes(
+    parser: argparse.ArgumentParser, *, incluir_sin_ventana: bool = True
+) -> None:
+    """Opciones de modelo y de decisión provisional para los visores."""
+    parser.add_argument(
+        "--pesos",
+        type=Path,
+        required=True,
+        help="peso local de pose, por ejemplo models/pesos/yolo26s-pose.pt",
+    )
+    parser.add_argument("--imgsz", type=int, default=1280)
+    parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument(
+        "--dispositivo",
+        default="cuda",
+        help="'cuda', 'cuda:0' o 'cpu'",
+    )
+    parser.add_argument(
+        "--kconf",
+        type=float,
+        default=0.5,
+        help="confianza mínima de keypoints para tronco y pierna",
+    )
+    parser.add_argument(
+        "--aspecto-min",
+        type=float,
+        default=1.1,
+        help="ancho/alto mínimo de la caja tumbada (provisional)",
+    )
+    parser.add_argument(
+        "--angulo-max",
+        type=float,
+        default=60.0,
+        help="ángulo máximo del tronco respecto a la vertical (provisional)",
+    )
+    parser.add_argument(
+        "--extension-min",
+        type=float,
+        default=160.0,
+        help="extensión mínima cadera-rodilla-tobillo (provisional)",
+    )
+    parser.add_argument(
+        "--iou-min",
+        type=float,
+        default=0.3,
+        help="IoU mínimo para mantener la misma persona entre frames",
+    )
+    parser.add_argument(
+        "--persistencia-s",
+        type=float,
+        default=3.0,
+        help=(
+            "segundos en suelo para avisar; 3 s es una demo para clips cortos, "
+            "no el contrato de 120 s"
+        ),
+    )
+    parser.add_argument("--rearme-s", type=float, default=2.0)
+    parser.add_argument(
+        "--max-gap-s",
+        type=float,
+        default=0.5,
+        help="hueco máximo entre observaciones de suelo",
+    )
+    parser.add_argument(
+        "--tolerar-huecos",
+        action="store_true",
+        help=(
+            "no reinicia la acumulación por posturas no concluyentes o "
+            "huecos breves (hasta --max-gap-s) y abona ese hueco; pensado "
+            "para la demo con cámara y confirmación del operador"
+        ),
+    )
+    if incluir_sin_ventana:
+        parser.add_argument(
+            "--sin-ventana",
+            action="store_true",
+            help="no abre ventana; útil para probar sin pantalla",
+        )
+
+
+class LectorSinBuffer:
+    """Lee una cámara en un hilo y conserva solo el fotograma más reciente.
+
+    `CAP_PROP_BUFFERSIZE` no basta: el backend FFMPEG, que es el que usa
+    OpenCV para una URL MJPEG, lo rechaza y sigue acumulando fotogramas. Si
+    se lee uno por cada uno que se procesa, el búfer crece y la imagen se
+    retrasa cada vez más (no solo baja el fps: aumenta la latencia).
+
+    Aquí el hilo lee sin parar y sustituye el frame pendiente, de modo que
+    quien procesa siempre recibe el más nuevo y los viejos se descartan.
+    Es seguro para el temporizador: la decisión usa el reloj real del
+    fotograma, no cuántos frames se hayan podido saltar.
+    """
+
+    def __init__(
+        self,
+        abrir_captura,
+        *,
+        reintentos_para_reabrir: int = 30,
+    ) -> None:
+        self._abrir_captura = abrir_captura
+        self._reintentos_para_reabrir = reintentos_para_reabrir
+        self._condicion = threading.Condition()
+        self._frame = None
+        self._secuencia = 0
+        self._error: str | None = None
+        self._parar = threading.Event()
+        self._captura = None
+        self._hilo = threading.Thread(
+            target=self._bucle, daemon=True, name="lector-camara"
+        )
+        self._hilo.start()
+
+    # -- estado ---------------------------------------------------------
+
+    @property
+    def secuencia(self) -> int:
+        """Número de fotogramas leídos; sirve para detectar uno nuevo."""
+        with self._condicion:
+            return self._secuencia
+
+    @property
+    def error(self) -> str | None:
+        with self._condicion:
+            return self._error
+
+    # -- lectura --------------------------------------------------------
+
+    def _abrir(self) -> bool:
+        try:
+            captura = self._abrir_captura()
+        except Exception as error:  # p. ej. URL mal formada
+            with self._condicion:
+                self._error = f"no se pudo abrir la cámara: {error}"
+            return False
+
+        if captura is None or not captura.isOpened():
+            if captura is not None:
+                captura.release()
+            with self._condicion:
+                self._error = "no se pudo abrir la cámara"
+            return False
+
+        # Se intenta igualmente: si el backend lo admite, ayuda; si no, el
+        # hilo lector ya evita la acumulación.
+        try:
+            captura.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        except cv2.error:
+            pass
+
+        self._captura = captura
+        with self._condicion:
+            self._error = None
+        return True
+
+    def _reiniciar(self) -> None:
+        captura, self._captura = self._captura, None
+        if captura is not None:
+            captura.release()
+
+    def _bucle(self) -> None:
+        fallos = 0
+        while not self._parar.is_set():
+            if self._captura is None and not self._abrir():
+                self._parar.wait(0.5)
+                continue
+
+            try:
+                leida, frame = self._captura.read()
+            except Exception as error:
+                leida, frame = False, None
+                with self._condicion:
+                    self._error = f"lectura fallida: {error}"
+
+            if not leida or frame is None:
+                fallos += 1
+                if fallos >= self._reintentos_para_reabrir:
+                    fallos = 0
+                    self._reiniciar()
+                self._parar.wait(0.02)
+                continue
+
+            fallos = 0
+            with self._condicion:
+                self._frame = frame
+                self._secuencia += 1
+                self._error = None
+                self._condicion.notify_all()
+
+    def esperar_frame(self, timeout_s: float = 8.0):
+        """Bloquea hasta el primer fotograma o hasta agotar el plazo."""
+        limite = time.monotonic() + timeout_s
+        with self._condicion:
+            while self._frame is None:
+                restante = limite - time.monotonic()
+                if restante <= 0:
+                    return None
+                self._condicion.wait(restante)
+            return self._frame
+
+    def nueva(self, secuencia_vista: int):
+        """Devuelve `(frame, secuencia)` solo si llegó uno posterior.
+
+        Si no hay novedad devuelve `(None, secuencia_vista)`: así quien
+        procesa no repite el mismo fotograma y el bucle del visor puede
+        esperar al siguiente en vez de gastar GPU dos veces.
+        """
+        with self._condicion:
+            if self._frame is None or self._secuencia == secuencia_vista:
+                return None, secuencia_vista
+            return self._frame, self._secuencia
+
+    def close(self) -> None:
+        self._parar.set()
+        self._hilo.join(timeout=2.0)
+        captura, self._captura = self._captura, None
+        if captura is not None:
+            captura.release()
+
+
+@dataclass(frozen=True)
+class ResultadoFrame:
+    """Lo que produce un fotograma: detecciones, estado y temporizador."""
+
+    detecciones: tuple[Detection, ...]
+    observacion: Observation
+    actualizacion: TimerUpdate
+
+
+class Procesador:
+    """Pose + geometría + temporizador para una sesión de prueba.
+
+    Comparte el adaptador de modelo entre vídeos, pero crea su propio
+    temporizador: las sesiones no heredan acumulación.
+    """
+
+    def __init__(
+        self,
+        adaptador: PoseAdapter,
+        *,
+        sesion: str,
+        conf: float,
+        imgsz: int,
+        dispositivo: str,
+        kconf: float,
+        aspecto_min: float,
+        angulo_max: float,
+        extension_min: float,
+        iou_min: float,
+        persistencia_s: float,
+        rearme_s: float,
+        max_gap_s: float,
+        tolerar_huecos: bool = False,
+    ) -> None:
+        criterios = GeometryCriteria(
+            min_trunk_keypoint_conf=kconf,
+            min_leg_keypoint_conf=kconf,
+            box_aspect_min=aspecto_min,
+            trunk_angle_max_deg=angulo_max,
+            min_leg_extension_deg=extension_min,
+            min_association_iou=iou_min,
+        )
+        self._adaptador = adaptador
+        self._geometria = GeometryEvaluator(criterios)
+        self._temporizador = FloorTimer(
+            persistence_s=persistencia_s,
+            rearm_s=rearme_s,
+            max_gap_s=max_gap_s,
+            tolerar_huecos=tolerar_huecos,
+        )
+        self.sesion = sesion
+        self._conf = conf
+        self._imgsz = imgsz
+        self._dispositivo = dispositivo
+
+    def procesar(self, imagen: object, *, frame_id: int, event_ns: int) -> ResultadoFrame:
+        paquete = FramePacket(
+            frame_id=frame_id,
+            event_ns=event_ns,
+            received_ns=time.monotonic_ns(),
+            image=imagen,
+        )
+        detecciones = self._adaptador.detect(
+            paquete,
+            conf=self._conf,
+            imgsz=self._imgsz,
+            device=self._dispositivo,
+        )
+        observacion = self._geometria.observe(
+            event_ns=event_ns,
+            session_id=self.sesion,
+            detections=detecciones,
+        )
+        actualizacion = self._temporizador.update(observacion)
+        return ResultadoFrame(detecciones, observacion, actualizacion)
+
+    def reiniciar(self, sesion: str) -> None:
+        """Empieza una vuelta nueva de un vídeo en bucle.
+
+        La repetición no es una continuación de la caída anterior: se
+        descartan la asociación y el temporizador para que el estado vuelva
+        a IDLE y el aviso pueda repetirse en la siguiente vuelta.
+        """
+        self.sesion = sesion
+        self._geometria.reset()
+        self._temporizador.reset("vuelta del vídeo")
+
+
+def _iou(
+    caja_a: tuple[float, float, float, float],
+    caja_b: tuple[float, float, float, float],
+) -> float:
+    """Intersección sobre unión de dos cajas, para no suavizar saltos."""
+    x1 = max(caja_a[0], caja_b[0])
+    y1 = max(caja_a[1], caja_b[1])
+    x2 = min(caja_a[2], caja_b[2])
+    y2 = min(caja_a[3], caja_b[3])
+    interseccion = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    if interseccion <= 0:
+        return 0.0
+    area_a = max(0.0, caja_a[2] - caja_a[0]) * max(0.0, caja_a[3] - caja_a[1])
+    area_b = max(0.0, caja_b[2] - caja_b[0]) * max(0.0, caja_b[3] - caja_b[1])
+    union = area_a + area_b - interseccion
+    return interseccion / union if union > 0 else 0.0
+
+
+class SuavizadorDibujo:
+    """Estabiliza cajas y puntos **solo para dibujar**.
+
+    El detector trabaja fotograma a fotograma, así que la caja oscila unos
+    píxeles aunque la persona esté quieta. Se aplica una media exponencial a
+    lo que se pinta; las reglas siguen recibiendo las detecciones originales.
+    Si la caja salta a otra persona (IoU bajo) se descarta el historial para
+    no arrastrar una caja fantasma.
+    """
+
+    def __init__(self, alfa: float = 0.45) -> None:
+        if not 0.0 < alfa <= 1.0:
+            raise ValueError("alfa debe estar en (0, 1]")
+        self._alfa = alfa
+        self._cajas: list[tuple[float, float, float, float]] = []
+        self._puntos: list[list[tuple[float, float]]] = []
+
+    def reiniciar(self) -> None:
+        self._cajas = []
+        self._puntos = []
+
+    def suavizar(self, detecciones: tuple[Detection, ...]):
+        """Devuelve (caja, [(x, y, confianza)]) listos para pintar."""
+        if len(detecciones) != len(self._cajas):
+            self._cajas = [tuple(float(v) for v in d.bbox) for d in detecciones]
+            self._puntos = [
+                [(punto.x, punto.y) for punto in deteccion.keypoints]
+                for deteccion in detecciones
+            ]
+            return [
+                (
+                    caja,
+                    [
+                        (punto.x, punto.y, punto.confidence)
+                        for punto in deteccion.keypoints
+                    ],
+                )
+                for caja, deteccion in zip(self._cajas, detecciones)
+            ]
+
+        salida = []
+        for indice, deteccion in enumerate(detecciones):
+            nueva = tuple(float(v) for v in deteccion.bbox)
+            anterior = self._cajas[indice]
+            if _iou(anterior, nueva) < 0.2:
+                caja = nueva
+            else:
+                caja = tuple(
+                    (1.0 - self._alfa) * viejo + self._alfa * nuevo
+                    for viejo, nuevo in zip(anterior, nueva)
+                )
+            self._cajas[indice] = caja
+
+            puntos = []
+            for punto_indice, punto in enumerate(deteccion.keypoints):
+                viejo_x, viejo_y = self._puntos[indice][punto_indice]
+                x = (1.0 - self._alfa) * viejo_x + self._alfa * punto.x
+                y = (1.0 - self._alfa) * viejo_y + self._alfa * punto.y
+                self._puntos[indice][punto_indice] = (x, y)
+                puntos.append((x, y, punto.confidence))
+            salida.append((caja, puntos))
+        return salida
+
+
+def _texto_estado(actualizacion: TimerUpdate) -> str:
+    estado = actualizacion.status.value
+    acreditado = actualizacion.credited_ns / 1e9
+    return f"{estado}  {acreditado:5.1f} s en suelo"
+
+
+def dibujar_resultado(
+    imagen,
+    resultado: ResultadoFrame,
+    *,
+    fps: float,
+    fuente: str,
+    avisos: int,
+    persistencia_s: float,
+    kconf: float = 0.5,
+    suavizador: SuavizadorDibujo | None = None,
+):
+    """Dibuja caja, esqueleto y panel de estado sobre una copia del frame.
+
+    Solo se pintan los puntos que la geometría considera fiables (`kconf`):
+    dibujar los de baja confianza llenaba la imagen de puntos fuera del
+    cuerpo. El grosor y el radio se escalan con el ancho para que el
+    esqueleto se vea igual de bien en 320x240 y en 1280x720.
+    """
+    lienzo = imagen.copy()
+    color = COLOR_POR_ESTADO[resultado.observacion.state]
+    alto, ancho = lienzo.shape[:2]
+    escala = max(0.6, min(2.0, ancho / 960))
+    grosor_caja = max(2, round(2 * escala))
+    grosor_hueso = max(2, round(3 * escala))
+    radio = max(3, round(5 * escala))
+
+    if suavizador is not None:
+        dibujos = suavizador.suavizar(resultado.detecciones)
+    else:
+        dibujos = [
+            (
+                deteccion.bbox,
+                [
+                    (punto.x, punto.y, punto.confidence)
+                    for punto in deteccion.keypoints
+                ],
+            )
+            for deteccion in resultado.detecciones
+        ]
+
+    for caja, puntos in dibujos:
+        x1, y1, x2, y2 = (int(valor) for valor in caja)
+        cv2.rectangle(lienzo, (x1, y1), (x2, y2), color, grosor_caja)
+
+        fiables = [confianza >= kconf for _, _, confianza in puntos]
+
+        # Primero los huesos, con un borde oscuro para que se lean sobre
+        # paredes claras y suelos abigarrados.
+        for inicio, fin in ESQUELETO_COCO:
+            if not (fiables[inicio] and fiables[fin]):
+                continue
+            punto_a = (int(puntos[inicio][0]), int(puntos[inicio][1]))
+            punto_b = (int(puntos[fin][0]), int(puntos[fin][1]))
+            cv2.line(
+                lienzo,
+                punto_a,
+                punto_b,
+                (0, 0, 0),
+                grosor_hueso + 2,
+                cv2.LINE_AA,
+            )
+            cv2.line(
+                lienzo, punto_a, punto_b, CIAN, grosor_hueso, cv2.LINE_AA
+            )
+
+        # Después las articulaciones, para que queden por encima.
+        for (x, y, _), fiable in zip(puntos, fiables):
+            if not fiable:
+                continue
+            centro = (int(x), int(y))
+            cv2.circle(
+                lienzo, centro, radio + 1, (0, 0, 0), -1, cv2.LINE_AA
+            )
+            cv2.circle(lienzo, centro, radio, AMARILLO, -1, cv2.LINE_AA)
+
+    cv2.rectangle(lienzo, (0, 0), (min(ancho, 560), 118), (0, 0, 0), -1)
+    cv2.putText(
+        lienzo,
+        f"{fuente}  {fps:4.1f} fps",
+        (10, 24),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        BLANCO,
+        1,
+        cv2.LINE_AA,
+    )
+    cv2.putText(
+        lienzo,
+        _texto_estado(resultado.actualizacion),
+        (10, 52),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        color,
+        2,
+        cv2.LINE_AA,
+    )
+    # Aviso inmediato de suelo: se pinta en cuanto el fotograma actual
+    # clasifica a la persona tumbada, sin esperar a la persistencia. Al
+    # levantarse vuelve a CLEAR/UPRIGHT y el texto desaparece solo.
+    if (
+        resultado.observacion.state is State.FLOOR
+        and not resultado.actualizacion.alerted
+    ):
+        acreditado = resultado.actualizacion.credited_ns / 1e9
+        cv2.putText(
+            lienzo,
+            f"SUELO DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
+            (10, 106),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            AMARILLO,
+            2,
+            cv2.LINE_AA,
+        )
+    motivo = resultado.observacion.reason
+    detalle = f"motivo: {motivo}" if motivo else ""
+    cv2.putText(
+        lienzo,
+        f"avisos: {avisos}   umbral: {persistencia_s:.0f} s   {detalle}",
+        (10, 78),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.55,
+        BLANCO,
+        1,
+        cv2.LINE_AA,
+    )
+
+    if resultado.actualizacion.alert is not None:
+        texto = "PERMANENCIA EN SUELO"
+        (ancho_texto, _), _ = cv2.getTextSize(
+            texto, cv2.FONT_HERSHEY_SIMPLEX, 1.0, 3
+        )
+        cv2.putText(
+            lienzo,
+            texto,
+            ((ancho - ancho_texto) // 2, 150),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.0,
+            ROJO,
+            3,
+            cv2.LINE_AA,
+        )
+    return lienzo
+
+
+def aviso_de_salida(sin_ventana: bool) -> None:
+    if not sin_ventana:
+        print("  pulsa 'q' o ESC en la ventana para terminar")
