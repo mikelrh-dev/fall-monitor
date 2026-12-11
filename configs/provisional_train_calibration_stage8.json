@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "variants": [
+    {
+      "name": "paired_vertical_descent_0_10",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "paired_vertical"
+      }
+    },
+    {
+      "name": "single_vertical_descent_0_10",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    },
+    {
+      "name": "paired_vertical_descent_0_05",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.05,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "paired_vertical"
+      }
+    },
+    {
+      "name": "single_vertical_descent_0_05",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.05,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    }
+  ]
+}

@@ -30,6 +30,7 @@ from entrega_v2.contracts import (  # noqa: E402
     State,
 )
 from entrega_v2.pose import PoseAdapter  # noqa: E402
+from entrega_v2.reglas.clasificador_postura import Posture  # noqa: E402
 from entrega_v2.reglas import (  # noqa: E402
     FloorTimer,
     GeometryCriteria,
@@ -471,6 +472,7 @@ def dibujar_resultado(
     persistencia_s: float,
     kconf: float = 0.5,
     suavizador: SuavizadorDibujo | None = None,
+    shadow_update=None,
 ):
     """Dibuja caja, esqueleto y panel de estado sobre una copia del frame.
 
@@ -535,6 +537,54 @@ def dibujar_resultado(
                 lienzo, centro, radio + 1, (0, 0, 0), -1, cv2.LINE_AA
             )
             cv2.circle(lienzo, centro, radio, AMARILLO, -1, cv2.LINE_AA)
+
+    if shadow_update is not None:
+        tracks_by_detection = {
+            id(track.detection): track for track in shadow_update.tracks
+        }
+        for detection in resultado.detecciones:
+            track = tracks_by_detection.get(id(detection))
+            if track is None:
+                continue
+            posture = track.stabilized_posture.posture
+            if posture is Posture.UNKNOWN:
+                posture = track.raw_posture.posture
+            label = (
+                f"ID {track.track_id} | {posture.value} | "
+                f"{track.fall.status.value}"
+            )
+            reason = track.fall.reason or track.stabilized_posture.reason
+            if reason:
+                label += f" | {reason}"
+            x1, y1, _, _ = (int(value) for value in detection.bbox)
+            origin_y = max(18, y1 - 8)
+            color = (
+                ROJO
+                if track.fall.status.value == "CONFIRMED"
+                else AMARILLO
+                if track.fall.status.value == "CANDIDATE"
+                else VERDE
+            )
+            (label_width, label_height), _ = cv2.getTextSize(
+                label, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1
+            )
+            cv2.rectangle(
+                lienzo,
+                (x1, max(0, origin_y - label_height - 5)),
+                (min(ancho, x1 + label_width + 6), origin_y + 4),
+                (0, 0, 0),
+                -1,
+            )
+            cv2.putText(
+                lienzo,
+                label,
+                (x1 + 3, origin_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                color,
+                1,
+                cv2.LINE_AA,
+            )
 
     cv2.rectangle(lienzo, (0, 0), (min(ancho, 560), 118), (0, 0, 0), -1)
     cv2.putText(

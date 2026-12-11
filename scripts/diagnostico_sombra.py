@@ -13,10 +13,18 @@ def serializar_diagnostico(
     engine: ShadowRuleEngine | None = None,
 ) -> dict:
     """Expose engine outputs and detector inputs without inventing track IDs."""
+    track_by_detection = {
+        id(track.detection): track for track in update.tracks
+    }
     serialized_detections = [
         {
             "bbox": [float(value) for value in detection.bbox],
             "confidence": float(detection.confidence),
+            "track_id": (
+                track_by_detection[id(detection)].track_id
+                if id(detection) in track_by_detection
+                else None
+            ),
             "keypoints": [
                 {
                     "x": float(point.x),
@@ -27,6 +35,30 @@ def serializar_diagnostico(
             ],
         }
         for detection in detections
+    ]
+    serialized_tracks = [
+        {
+            "track_id": track.track_id,
+            "bbox": [float(value) for value in track.detection.bbox],
+            "hits": track.hits,
+            "continuous": track.continuous,
+            "raw_posture": (
+                track.raw_posture.posture.value
+                if track.raw_posture is not None
+                else None
+            ),
+            "raw_reason": (
+                track.raw_posture.reason
+                if track.raw_posture is not None
+                else None
+            ),
+            "stabilized_posture": track.stabilized_posture.posture.value,
+            "stabilized_reason": track.stabilized_posture.reason,
+            "fall_status": track.fall.status.value,
+            "fall_reason": track.fall.reason,
+            "fall_event": track.fall.event is not None,
+        }
+        for track in update.tracks
     ]
     raw = update.raw_posture
     features = raw.features if raw is not None else None
@@ -60,6 +92,7 @@ def serializar_diagnostico(
     return {
         "event_ns": event_ns,
         "detections": serialized_detections,
+        "tracks": serialized_tracks,
         "track_id": None,
         "tracking_continuous": update.tracking.continuous,
         "tracking_reason": update.tracking.reason,

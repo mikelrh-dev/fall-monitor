@@ -105,6 +105,11 @@ def _construir_parser() -> argparse.ArgumentParser:
     )
     camera.add_argument("--weights", required=True, type=Path)
     camera.add_argument(
+        "--shadow-rules",
+        action="store_true",
+        help="activa el motor optativo de posturas y eventos en modo sombra",
+    )
+    camera.add_argument(
         "--session-id",
         type=str,
         default=None,
@@ -357,6 +362,7 @@ def _pipeline_de_camara(perfil: Profile, args: argparse.Namespace) -> Pipeline:
         device=perfil.weights.inference_device,
         session_id=session_id,
         target_decisions_per_s=perfil.timing.target_decisions_per_s,
+        enable_shadow_rules=getattr(args, "shadow_rules", False),
     )
 
 

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "variants": [
+    {
+      "name": "single_vertical_confirmation_375ms",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    },
+    {
+      "name": "single_vertical_confirmation_500ms",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 500000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    },
+    {
+      "name": "single_vertical_confirmation_625ms",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 625000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    },
+    {
+      "name": "single_vertical_confirmation_750ms",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 750000000,
+        "min_descent_ratio": 0.1,
+        "candidate_unknown_tolerance_ns": 250000000,
+        "candidate_recovery_tolerance_ns": 125000000,
+        "motion_activation_mode": "single_vertical_cue"
+      }
+    }
+  ]
+}

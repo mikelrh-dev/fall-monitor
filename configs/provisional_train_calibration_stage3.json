@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "variants": [
+    {
+      "name": "candidate_55_confidence_035_confirmation_375",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000
+      }
+    },
+    {
+      "name": "candidate_descent_0_10",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000,
+        "min_descent_ratio": 0.1
+      }
+    },
+    {
+      "name": "candidate_confirmation_250",
+      "posture": {
+        "lying_trunk_min_deg": 55.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 250000000
+      }
+    },
+    {
+      "name": "candidate_lying_trunk_50",
+      "posture": {
+        "lying_trunk_min_deg": 50.0,
+        "keypoint_confidence_threshold": 0.35
+      },
+      "fall": {
+        "lying_confirmation_ns": 375000000
+      }
+    }
+  ]
+}

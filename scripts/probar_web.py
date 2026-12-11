@@ -18,6 +18,7 @@ Después abre http://127.0.0.1:8765 en el navegador.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import socket
 import sys
@@ -36,8 +37,10 @@ from visor_comun import (  # el propio directorio está en sys.path
     agregar_argumentos_comunes,
     dibujar_resultado,
 )
+from motor_prueba import crear_motor_prueba
 from diagnostico_sombra import serializar_diagnostico
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
+from entrega_v2.contracts import Detection, Keypoint, Observation, State
+from entrega_v2.reglas.permanencia import TimerUpdate
 
 import cv2
 
@@ -45,6 +48,131 @@ from entrega_v2.contracts import State
 
 PAGINA = RAIZ_ENTREGA / "assets" / "web" / "prueba.html"
 DIRECTORIO_VIDEOS = RAIZ_ENTREGA / "assets" / "videos"
+DIAGNOSTICO_CSV = RAIZ_ENTREGA / "data" / "manifests" / "diagnostico_train.csv"
+CACHE_ID = "b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96"
+
+
+def _detection_from_record(record):
+    """Convierte un registro cacheado a Detection (mismo criterio que evaluar)."""
+    return Detection(
+        bbox=tuple(record["bbox_xyxy"]),
+        confidence=record["confidence"],
+        keypoints=tuple(Keypoint(x=pt[0], y=pt[1], confidence=pt[2]) for pt in record["keypoints"]),
+    )
+
+
+def cargar_eventos_cache(manifiesto=DIAGNOSTICO_CSV):
+    """Lee el manifiesto de diagnóstico (train, 40 eventos) en streaming ligero.
+
+    No abre vídeos ni JPEGs: solo devuelve rutas y metadatos por evento.
+    `carpeta_temporal`, `ruta_cache` y `video_local` se resuelven contra
+    `RAIZ_ENTREGA` si son relativas, para que el manifiesto sea portable.
+    """
+    eventos = []
+    with open(manifiesto, encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            def _ruta(columna):
+                valor = Path(row.get(columna, "")) if row.get(columna) else Path("")
+                return valor if valor.is_absolute() else RAIZ_ENTREGA / valor
+            eventos.append({
+                "event_id": row.get("event_id", ""),
+                "dataset": row.get("dataset", ""),
+                "stratum": row.get("stratum", ""),
+                "label": row.get("label", ""),
+                "subject": row.get("subject", ""),
+                "group": row.get("group", ""),
+                "camara_o_vista": row.get("camara_o_vista", ""),
+                "carpeta_temporal": _ruta("carpeta_temporal"),
+                "ruta_cache": _ruta("ruta_cache"),
+                "video_local": _ruta("video_local"),
+                "estado_cache": row.get("estado_cache", ""),
+                "notas": row.get("notas", ""),
+            })
+    if not eventos:
+        raise ValueError(f"manifiesto vacío: {manifiesto}")
+    return eventos
+
+
+def cargar_videos_del_manifiesto(manifiesto=DIAGNOSTICO_CSV):
+    """Rutas `video_local` del manifiesto resueltas desde la raíz del repo.
+
+    Devuelve solo las que existen, en el orden del manifiesto. Es la lista
+    de los 40 vídeos seleccionados materializados en `assets/videos/`.
+    """
+    rutas = []
+    with open(manifiesto, encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            valor = (row.get("video_local") or "").strip()
+            if not valor:
+                continue
+            ruta = Path(valor)
+            if not ruta.is_absolute():
+                ruta = RAIZ_ENTREGA / ruta
+            if ruta.is_file():
+                rutas.append(ruta)
+    return rutas
+
+
+def _iter_cache_frames(ruta_cache, cache_id=CACHE_ID):
+    """Genera (timestamp_ns, detecciones) leyendo la caché línea a línea."""
+    header = None
+    frames = {}
+    with open(ruta_cache, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            rec = json.loads(line)
+            if rec.get("type") == "header":
+                header = rec
+                if header.get("cache_id") != cache_id or header.get("split") != "train":
+                    raise ValueError("cabecera de caché no válida para train")
+                continue
+            if rec.get("type") == "complete":
+                if rec.get("frame_count") != len(frames):
+                    raise ValueError("frame_count no coincide")
+                break
+            if rec.get("type") == "frame":
+                dets = tuple(_detection_from_record(r) for r in (rec.get("detections") or []))
+                frames[int(rec["timestamp_ns"])] = (int(rec["frame_index"]), dets)
+    return header, frames
+
+
+def _leer_manifest_temporal(carpeta):
+    """Devuelve {timestamp_ns: nombre_imagen} del manifiesto temporal del evento."""
+    manifiesto = carpeta / "manifest.jsonl"
+    imagenes = {}
+    with open(manifiesto, encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            if rec.get("type") == "frame":
+                imagenes[int(rec["timestamp_ns"])] = rec["image"]
+    return imagenes
+
+
+
+class RitmoReproduccion:
+    """Cadencia de visualización separada del coste de procesado.
+
+    `programar` fija el instante objetivo del siguiente fotograma a partir del
+    delta temporal de la fuente. Si el procesado ya llegó tarde, la deuda se
+    descarta (`max(..., ahora)`) en vez de acumular una ráfaga de recuperación:
+    nunca se duerme de más ni se intenta "recuperar" tiempo perdido.
+    """
+
+    def __init__(self, reloj=time.perf_counter) -> None:
+        self._reloj = reloj
+        self._objetivo = reloj()
+
+    def reiniciar(self) -> None:
+        self._objetivo = self._reloj()
+
+    def programar(self, delta_s: float) -> None:
+        ahora = self._reloj()
+        self._objetivo = max(self._objetivo + max(0.0, delta_s), ahora)
+
+    def espera(self) -> float:
+        return max(0.0, self._objetivo - self._reloj())
 
 
 def _dispositivo_con_margen(dispositivo: str) -> str:
@@ -118,12 +246,18 @@ class Reproductor:
         adaptador,
         args: argparse.Namespace,
         camara: str | None = None,
+        eventos_cache=None,
     ) -> None:
         if not rutas:
             raise ValueError("no hay vídeos para reproducir")
         self._rutas = rutas
         self._camara = camara
         self._adaptador = adaptador
+        self._eventos_cache = eventos_cache
+        self._cache_frames = None
+        self._cache_ts = []
+        self._cache_pos = 0
+        self._cache_imagenes = {}
         self._args = args
         self._lock = threading.Lock()
         self._suavizador = SuavizadorDibujo()
@@ -155,6 +289,9 @@ class Reproductor:
         self._ultimo_evento_ns: int | None = None
         self._firma_diagnostico: tuple | None = None
         self._ultimo_jpeg: bytes | None = None
+        # El procesado siempre consume todas las observaciones; este ritmo solo
+        # decide cuánto esperar para que la visualización avance a 1x.
+        self._ritmo = RitmoReproduccion()
         self._inicio_medida = time.perf_counter()
         self._frames_medidos = 0
         self._fps_proceso = 0.0
@@ -175,10 +312,21 @@ class Reproductor:
         """Etiqueta que se pinta sobre el vídeo y en la página."""
         if self._camara:
             return "IP Webcam"
+        if self._eventos_cache:
+            return self._eventos_cache[self._indice]["event_id"]
         return self._rutas[self._indice].name
 
     def nombres(self) -> list[str]:
+        if self._eventos_cache:
+            return [e["event_id"] for e in self._eventos_cache]
         return [ruta.name for ruta in self._rutas]
+
+    def eventos(self):
+        return self._eventos_cache or []
+
+    @property
+    def total_eventos(self):
+        return len(self._eventos_cache) if self._eventos_cache else self.total
 
     def estado(self) -> dict:
         with self._lock:
@@ -213,6 +361,17 @@ class Reproductor:
                         1 for a in self._alertas if a["veredicto"] is None
                     ),
                 },
+                "modo_cacheado": self._eventos_cache is not None,
+                "evento": (
+                    {
+                        k: str(v)
+                        for k, v in self._eventos_cache[self._indice].items()
+                        if k not in ("carpeta_temporal", "ruta_cache", "video_local")
+                    }
+                    if self._eventos_cache and self._indice < len(self._eventos_cache)
+                    else None
+                ),
+                "eventos": ([{k: str(v) for k, v in e.items() if k not in ("carpeta_temporal","ruta_cache","video_local")} for e in self._eventos_cache] if self._eventos_cache else []),
             }
 
     # -- ciclo de vida ----------------------------------------------------
@@ -227,6 +386,10 @@ class Reproductor:
 
     def _abrir(self, indice: int) -> None:
         self._cerrar_captura()
+        if self._eventos_cache:
+            self._indice = indice % len(self._eventos_cache)
+            self._abrir_cacheado(self._eventos_cache[self._indice])
+            return
         self._indice = indice % len(self._rutas)
         ruta = self._rutas[self._indice]
         self._secuencia_vista = 0
@@ -261,6 +424,7 @@ class Reproductor:
 
         self._inicio_video = time.perf_counter()
         self._fps_video = fps
+        self._ritmo.reiniciar()
         self._ancho = ancho
         self._alto = alto
         self._frame = frame
@@ -300,7 +464,48 @@ class Reproductor:
             max_gap_s=self._args.max_gap_s,
             tolerar_huecos=self._args.tolerar_huecos,
         )
-        self._motor_sombra = ShadowRuleEngine(confidence_threshold=self._args.kconf)
+        self._motor_sombra = crear_motor_prueba()
+
+    def _abrir_cacheado(self, evento) -> None:
+        """Prepara un evento cacheado: JPEGs del temporal + detecciones de caché.
+
+        No carga YOLO. Los fotogramas se sirven desde el dataset temporal
+        (8 FPS) sincronizados por timestamp_ns con frame_index de la caché.
+        """
+        # cargar en memoria solo este evento (bajo consumo: tip. <500 frames)
+        _header, frames = _iter_cache_frames(evento["ruta_cache"])
+        imagenes = _leer_manifest_temporal(evento["carpeta_temporal"])
+        self._cache_frames = frames
+        self._cache_imagenes = imagenes
+        self._cache_ts = sorted(frames.keys())
+        self._cache_pos = 0
+        self._secuencia_vista = 0
+        self._fps_video = 8.0
+        # primer fotograma para tamaño
+        primero = None
+        if self._cache_ts:
+            nombre = imagenes.get(self._cache_ts[0])
+            if nombre:
+                primero = cv2.imread(str(evento["carpeta_temporal"] / nombre))
+        if primero is None:
+            raise RuntimeError(f"sin fotogramas temporales para {evento['event_id']}")
+        alto, ancho = primero.shape[:2]
+        self._ancho = ancho; self._alto = alto
+        self._frame = primero
+        self._captura = None; self._lector = None; self._procesador = None
+        self._diagnostico_sombra = None; self._frame_id = 0; self._instante_s = 0.0
+        self._vueltas = 0
+        self._sesion_base = f"cache-{evento['event_id']}"
+        self._avisos = 0; self._estado = "INICIANDO"; self._motivo = None
+        self._acreditado_s = 0.0; self._en_suelo = False
+        self._ultimo_evento_ns = None; self._firma_diagnostico = None
+        self._ultimo_jpeg = None; self._error = None
+        self._inicio_medida = time.perf_counter(); self._frames_medidos = 0; self._fps_proceso = 0.0
+        self._suavizador.reiniciar()
+        self._inicio_video = time.perf_counter()
+        self._ritmo.reiniciar()
+        self._motor_sombra = crear_motor_prueba()
+        kconf = self._motor_sombra._confidence_threshold
 
     def _mensaje_apertura(self) -> str:
         if self._camara:
@@ -338,10 +543,19 @@ class Reproductor:
             self._paso_pendiente = True
 
     def intervalo_stream(self) -> float:
+        """Espera restante para mostrar el siguiente fotograma.
+
+        En vídeo y caché la cadencia la marcan los timestamps de la fuente: el
+        procesado ya consumió su tiempo y aquí solo se completa lo que falte.
+        Si el procesado fue más lento que la fuente, devuelve 0 (sin esperas
+        añadidas). En cámara manda el reloj real.
+        """
         with self._lock:
             if self._pausado:
                 return 0.15
-            return min(0.5, max(0.005, 1.0 / self._fps_video))
+            if self._camara:
+                return 0.01
+            return self._ritmo.espera()
 
     # -- fotogramas -------------------------------------------------------
 
@@ -422,11 +636,91 @@ class Reproductor:
                 self._estado = "IDLE"
                 self._motivo = None
                 self._acreditado_s = 0.0
+                # La vuelta empieza de cero: no se hereda la espera anterior.
+                self._ritmo.reiniciar()
         if not leida or frame is None:
             self._frame = None
             self._error = "el vídeo terminó y no se pudo rebobinar"
             return
         self._frame = frame
+
+    def _frame_jpeg_cacheado(self):
+        """Sirve un fotograma cacheado: JPEG temporal + detecciones de caché + motor sombra."""
+        if not self._cache_ts or self._cache_frames is None:
+            return self._ultimo_jpeg
+        if self._cache_pos >= len(self._cache_ts):
+            # bucle del evento: nueva vuelta con motor reiniciado
+            self._cache_pos = 0
+            self._motor_sombra.reset()
+            self._suavizador.reiniciar()
+            self._diagnostico_sombra = None
+            self._fps_proceso = 0.0
+            self._ritmo.reiniciar()
+        ts = self._cache_ts[self._cache_pos]
+        self._cache_pos += 1
+        frame_index, detecciones = self._cache_frames[ts]
+        evento = self._eventos_cache[self._indice]
+        nombre_img = self._cache_imagenes.get(ts)
+        imagen = cv2.imread(str(evento["carpeta_temporal"] / nombre_img)) if nombre_img else None
+        if imagen is None:
+            self._error = f"sin imagen temporal para ts={ts} en {evento['event_id']}"
+            return self._ultimo_jpeg
+        self._frame = imagen
+        alto, ancho = imagen.shape[:2]
+        self._ancho = ancho; self._alto = alto
+        try:
+            shadow_update = self._motor_sombra.update(detecciones, event_ns=ts, session_id=self._sesion_base)
+        except Exception as error:
+            self._error = f"error al procesar caché: {error}"
+            return self._ultimo_jpeg
+        kconf = getattr(self._args, "kconf", 0.5)
+        self._frame_id += 1
+        self._instante_s = ts / 1e9
+        self._diagnostico_sombra = serializar_diagnostico(
+            shadow_update, detecciones, confidence_threshold=kconf,
+            event_ns=ts, session_id=self._sesion_base, engine=self._motor_sombra,
+        )
+        # estado mostrado: en modo cacheado el aviso es el del motor sombra (CONFIRMED);
+        # se conserva el contador de avisos del temporizador en 0 y se expone fall_event.
+        self._estado = shadow_update.fall.status.value
+        self._motivo = shadow_update.fall.reason or shadow_update.stabilized_posture.reason
+        self._acreditado_s = 0.0
+        self._en_suelo = shadow_update.stabilized_posture.posture.value == "LYING"
+        if shadow_update.fall.event is not None:
+            self._avisos += 1
+            self._registrar_alerta(ts)
+        # dibujo: reutiliza dibujar_resultado con una observacion neutra derivada de la postura
+        from visor_comun import ResultadoFrame
+        from entrega_v2.reglas.permanencia import TimerUpdate, TimerStatus
+        postura = shadow_update.stabilized_posture.posture.value
+        estado_obs = State.FLOOR if postura == "LYING" else (State.CLEAR_UPRIGHT if postura == "STANDING" else State.UNKNOWN)
+        obs = Observation(event_ns=ts, session_id=self._sesion_base, episode_key=self._sesion_base, state=estado_obs, reason=self._motivo)
+        tu = TimerUpdate(status=TimerStatus.ALERTED if shadow_update.fall.event is not None else TimerStatus.IDLE,
+                         alerted=shadow_update.fall.event is not None, credited_ns=0, rearm_credited_ns=0,
+                         alert=None, reason=self._motivo)
+        resultado = ResultadoFrame(detecciones, obs, tu)
+        self._frames_medidos += 1
+        transcurrido = time.perf_counter() - self._inicio_medida
+        if transcurrido >= 1.0:
+            self._fps_proceso = float(self._frames_medidos / transcurrido)
+            self._inicio_medida = time.perf_counter(); self._frames_medidos = 0
+        anotado = dibujar_resultado(imagen, resultado, fps=self._fps_proceso, fuente=self.nombre_fuente,
+                                    avisos=self._avisos, persistencia_s=getattr(self._args, "persistencia_s", 3.0),
+                                    kconf=kconf, suavizador=self._suavizador,
+                                    shadow_update=shadow_update)
+        _dibujar_confianzas(anotado, detecciones, kconf)
+        ok, bufer = cv2.imencode(".jpg", anotado, [int(cv2.IMWRITE_JPEG_QUALITY), getattr(self._args, "jpg_calidad", 90)])
+        if ok:
+            self._ultimo_jpeg = bufer.tobytes()
+        # El siguiente turno se debe al delta real de timestamps de la caché,
+        # no a un 1/8 fijo: así 8 FPS son 8 observaciones por segundo real.
+        if self._cache_pos < len(self._cache_ts):
+            siguiente_ts = self._cache_ts[self._cache_pos]
+            self._ritmo.programar((siguiente_ts - ts) / 1e9)
+        else:
+            self._ritmo.reiniciar()
+        self._paso_pendiente = False
+        return self._ultimo_jpeg
 
     def frame_jpeg(self) -> bytes | None:
         """Procesa un fotograma y devuelve el JPEG anotado.
@@ -435,6 +729,10 @@ class Reproductor:
         nuevo: repetir el mismo solo gastaría GPU y ancho de banda.
         """
         with self._lock:
+            if self._eventos_cache:
+                if self._pausado and not self._paso_pendiente:
+                    return self._ultimo_jpeg
+                return self._frame_jpeg_cacheado()
             if self._procesador is None:
                 return self._ultimo_jpeg
             if self._pausado and not self._paso_pendiente:
@@ -472,10 +770,13 @@ class Reproductor:
 
             self._frame_id += 1
             self._instante_s += 1.0 / self._fps_video
+            # Cadencia de visualización por el reloj del vídeo; el coste de
+            # inferencia se descuenta de la espera y nunca se suma a ella.
+            self._ritmo.programar(1.0 / self._fps_video)
             self._diagnostico_sombra = serializar_diagnostico(
                 shadow_update,
                 resultado.detecciones,
-                confidence_threshold=self._args.kconf,
+                confidence_threshold=self._motor_sombra._confidence_threshold,
                 event_ns=event_ns,
                 session_id=self._procesador.sesion,
                 engine=self._motor_sombra,
@@ -517,6 +818,7 @@ class Reproductor:
                 persistencia_s=self._args.persistencia_s,
                 kconf=self._args.kconf,
                 suavizador=self._suavizador,
+                shadow_update=shadow_update,
             )
             _dibujar_confianzas(
                 anotado, resultado.detecciones, self._args.kconf
@@ -569,7 +871,7 @@ def _crear_handler(reproductor: Reproductor):
                 self.end_headers()
                 self.wfile.write(pagina_html)
             elif ruta == "/lista":
-                self._json({"nombres": reproductor.nombres()})
+                self._json({"nombres": reproductor.nombres(), "eventos": [{k: str(v) for k, v in e.items() if k not in ("carpeta_temporal","ruta_cache","video_local")} for e in reproductor.eventos()]})
             elif ruta == "/estado":
                 self._json(reproductor.estado())
             elif ruta == "/video_feed":
@@ -713,12 +1015,17 @@ def main(argv: list[str] | None = None) -> int:
         default=90,
         help="calidad JPEG del stream (1-100); el vídeo se re-codifica para dibujar la pose",
     )
+    parser.add_argument("--modo", choices=("inferencia", "cacheado"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual)")
+    parser.add_argument("--manifiesto", type=Path, default=DIAGNOSTICO_CSV, help="manifiesto de diagnóstico train (cacheado) y fuente de vídeos por defecto en inferencia: columna video_local")
     agregar_argumentos_comunes(parser, incluir_sin_ventana=False)
+    for accion in parser._actions:
+        if accion.dest == "pesos":
+            accion.required = False
     args = parser.parse_args(argv)
-
-    if args.pesos is None or not args.pesos.is_file():
-        print(f"error: no existe el peso {args.pesos}", file=sys.stderr)
-        return 2
+    if args.modo == "inferencia":
+        if args.pesos is None or not args.pesos.is_file():
+            print(f"error: no existe el peso {args.pesos}", file=sys.stderr)
+            return 2
 
     if args.camara:
         # Con cámara no hay lista ni navegación: una única fuente en directo.
@@ -728,6 +1035,17 @@ def main(argv: list[str] | None = None) -> int:
         rutas = list(args.rutas)
         if args.carpeta is not None:
             rutas.extend(sorted(args.carpeta.glob("*.mp4")))
+        if not rutas and args.modo == "inferencia":
+            # Por defecto, los 40 vídeos seleccionados del manifiesto
+            # (video_local, relativos a la raíz). Con rutas posicionales o
+            # --carpeta se respeta lo pedido; sin manifiesto utilizable se
+            # vuelve al glob histórico de assets/videos/*.mp4.
+            try:
+                rutas = cargar_videos_del_manifiesto(args.manifiesto)
+            except Exception:
+                rutas = []
+            if rutas:
+                print(f"  vídeos del manifiesto: {len(rutas)} ({args.manifiesto})", flush=True)
         if not rutas:
             rutas = sorted(DIRECTORIO_VIDEOS.glob("*.mp4"))
         rutas = [ruta for ruta in rutas if ruta.is_file()]
@@ -735,25 +1053,32 @@ def main(argv: list[str] | None = None) -> int:
             print("error: no hay vídeos que reproducir", file=sys.stderr)
             return 2
 
-    args.dispositivo = _dispositivo_con_margen(args.dispositivo)
+    if args.modo != "cacheado":
+        args.dispositivo = _dispositivo_con_margen(args.dispositivo)
 
-    from entrega_v2.pose import PoseAdapter
+    eventos_cache = None
+    adaptador = None
+    if args.modo == "cacheado":
+        try:
+            eventos_cache = cargar_eventos_cache(args.manifiesto)
+        except Exception as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        print(f"  modo cacheado: {len(eventos_cache)} eventos train desde {args.manifiesto} (sin YOLO, CPU)", flush=True)
+        rutas = [Path(e["event_id"]) for e in eventos_cache]
+    else:
+        from entrega_v2.pose import PoseAdapter
+        try:
+            adaptador = PoseAdapter.from_weights(args.pesos)
+        except Exception as error:
+            print(f"error al cargar los pesos: {error}", file=sys.stderr)
+            return 2
+        print(f"  pesos: {args.pesos}  (dispositivo: {args.dispositivo})", flush=True)
+        if args.camara:
+            print(f"  fuente: cámara {urlparse(args.camara).netloc}", flush=True)
 
     try:
-        adaptador = PoseAdapter.from_weights(args.pesos)
-    except Exception as error:
-        print(f"error al cargar los pesos: {error}", file=sys.stderr)
-        return 2
-    # Deja claro en la consola que el modelo esta cargado y donde corre: sin
-    # esta linea, una pagina en blanco no distingue "no ha cargado" de "aun no
-    # ha llegado el primer fotograma".
-    print(f"  pesos: {args.pesos}  (dispositivo: {args.dispositivo})", flush=True)
-    if args.camara:
-        # Solo el host: la URL podría llevar usuario y contraseña.
-        print(f"  fuente: cámara {urlparse(args.camara).netloc}", flush=True)
-
-    try:
-        reproductor = Reproductor(rutas, adaptador, args, camara=args.camara)
+        reproductor = Reproductor(rutas, adaptador, args, camara=args.camara if args.modo != "cacheado" else None, eventos_cache=eventos_cache)
     except (RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

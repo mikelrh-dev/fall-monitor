@@ -20,10 +20,24 @@ __pycache__/
 /data/pose_split_v4/data.yaml
 /data/pose_split_v4/data_uniforme.yaml
 /assets/videos/*.mp4
+/assets/videos/**/*.mp4
 
 # Generated training outputs
 /runs/pose_split_v4/
 /models/best_pose_split_v4_*.pt
+
+# Generated caches, temporal datasets and experiment reports
+/artifacts/
+/data/keypoints_l1280_split_v4/
+
+# Generated model weights and training trackers
+*.pt
+/runs/
+/notebooks/mlflow.db
+
+# Local tool state
+/.atl/
+/.freebuff/
 
 # Local secrets
 .env

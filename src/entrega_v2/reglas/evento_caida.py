@@ -17,6 +17,7 @@ class MotionSample:
     shoulder_y: float
     trunk_angle_deg: float
     person_height_px: float
+    torso_length_px: float
 
     def __post_init__(self) -> None:
         if (
@@ -34,11 +35,14 @@ class MotionSample:
             (self.shoulder_y, "shoulder_y"),
             (self.trunk_angle_deg, "trunk_angle_deg"),
             (self.person_height_px, "person_height_px"),
+            (self.torso_length_px, "torso_length_px"),
         ):
             if not math.isfinite(value):
                 raise ValueError(f"{name} debe ser finito")
         if self.person_height_px <= 0.0:
             raise ValueError("person_height_px debe ser positivo")
+        if self.torso_length_px <= 0.0:
+            raise ValueError("torso_length_px debe ser positivo")
 
 
 class FallStatus(str, Enum):
@@ -76,6 +80,13 @@ class FallDetector:
         min_motion_window_ns: int = 200_000_000,
         max_motion_window_ns: int = 1_200_000_000,
         max_gap_ns: int = 350_000_000,
+        candidate_unknown_tolerance_ns: int = 0,
+        candidate_recovery_tolerance_ns: int = 0,
+        pose_gap_tolerance_ns: int = 0,
+        motion_activation_mode: str = "paired_vertical",
+        require_posture_cue: bool = True,
+        recumbent_activation_enabled: bool = False,
+        recumbent_min_descent_ratio: float = 0.6,
         lying_confirmation_ns: int = 500_000_000,
         candidate_timeout_ns: int = 2_000_000_000,
         recovery_ns: int = 300_000_000,
@@ -94,6 +105,50 @@ class FallDetector:
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ValueError(f"{name} debe ser un entero positivo")
+        if (
+            isinstance(candidate_unknown_tolerance_ns, bool)
+            or not isinstance(candidate_unknown_tolerance_ns, int)
+            or candidate_unknown_tolerance_ns < 0
+        ):
+            raise ValueError(
+                "candidate_unknown_tolerance_ns debe ser un entero no negativo"
+            )
+        if (
+            isinstance(candidate_recovery_tolerance_ns, bool)
+            or not isinstance(candidate_recovery_tolerance_ns, int)
+            or candidate_recovery_tolerance_ns < 0
+        ):
+            raise ValueError(
+                "candidate_recovery_tolerance_ns debe ser un entero no negativo"
+            )
+        if (
+            isinstance(pose_gap_tolerance_ns, bool)
+            or not isinstance(pose_gap_tolerance_ns, int)
+            or pose_gap_tolerance_ns < 0
+        ):
+            raise ValueError(
+                "pose_gap_tolerance_ns debe ser un entero no negativo"
+            )
+        if not isinstance(require_posture_cue, bool):
+            raise ValueError("require_posture_cue debe ser booleano")
+        if motion_activation_mode not in (
+            "paired_vertical",
+            "single_vertical_cue",
+        ):
+            raise ValueError(
+                "motion_activation_mode debe ser paired_vertical "
+                "o single_vertical_cue"
+            )
+        if not isinstance(recumbent_activation_enabled, bool):
+            raise ValueError("recumbent_activation_enabled debe ser booleano")
+        if (
+            isinstance(recumbent_min_descent_ratio, bool)
+            or not math.isfinite(recumbent_min_descent_ratio)
+            or recumbent_min_descent_ratio <= 0.0
+        ):
+            raise ValueError(
+                "recumbent_min_descent_ratio debe ser finito y positivo"
+            )
         if min_motion_window_ns >= max_motion_window_ns:
             raise ValueError(
                 "min_motion_window_ns debe ser menor que max_motion_window_ns"
@@ -110,6 +165,13 @@ class FallDetector:
         self._min_motion_window_ns = min_motion_window_ns
         self._max_motion_window_ns = max_motion_window_ns
         self._max_gap_ns = max_gap_ns
+        self._candidate_unknown_tolerance_ns = candidate_unknown_tolerance_ns
+        self._candidate_recovery_tolerance_ns = candidate_recovery_tolerance_ns
+        self._pose_gap_tolerance_ns = pose_gap_tolerance_ns
+        self._motion_activation_mode = motion_activation_mode
+        self._require_posture_cue = require_posture_cue
+        self._recumbent_activation_enabled = recumbent_activation_enabled
+        self._recumbent_min_descent_ratio = recumbent_min_descent_ratio
         self._lying_confirmation_ns = lying_confirmation_ns
         self._candidate_timeout_ns = candidate_timeout_ns
         self._recovery_ns = recovery_ns
@@ -122,9 +184,50 @@ class FallDetector:
         self._session_id: str | None = None
         self._candidate_onset_ns: int | None = None
         self._candidate_start_ns: int | None = None
+        self._candidate_unknown_since_ns: int | None = None
+        self._candidate_recovery_since_ns: int | None = None
         self._lying_since_ns: int | None = None
         self._latched = False
         self._recovery_start_ns: int | None = None
+        self._gap_start_ns: int | None = None
+
+    @property
+    def has_active_candidate(self) -> bool:
+        return self._candidate_start_ns is not None or self._latched
+
+    def observe_missing(self, *, event_ns: int, session_id: str) -> FallUpdate | None:
+        """Preserve an active candidate across a gap with no usable pose sample.
+
+        This never invents geometry: it only keeps the existing candidate alive
+        while consecutive frames carry no reliable observation, bounded by
+        ``pose_gap_tolerance_ns``. Returns ``None`` when the gap cannot be
+        tolerated, meaning the caller should reset the detector as before.
+        """
+        if self._pose_gap_tolerance_ns <= 0:
+            return None
+        if self._session_id is not None and session_id != self._session_id:
+            return None
+        if not self.has_active_candidate:
+            return None
+        if self._last_event_ns is None or event_ns <= self._last_event_ns:
+            return None
+        if self._gap_start_ns is None:
+            self._gap_start_ns = event_ns
+        if event_ns - self._gap_start_ns > self._pose_gap_tolerance_ns:
+            return None
+        # Advance the clock so a later real sample does not see a huge gap, but
+        # keep the candidate and its onset estimate untouched.
+        self._last_event_ns = event_ns
+        if self._latched:
+            return FallUpdate(FallStatus.CONFIRMED, None, "pose_no_fiable")
+        if (
+            self._candidate_start_ns is not None
+            and event_ns - self._candidate_start_ns > self._candidate_timeout_ns
+        ):
+            self._clear_candidate()
+            self._gap_start_ns = None
+            return None
+        return FallUpdate(FallStatus.CANDIDATE, None, "pose_no_fiable")
 
     def reset(self) -> None:
         self._samples.clear()
@@ -133,6 +236,7 @@ class FallDetector:
         self._clear_candidate()
         self._latched = False
         self._recovery_start_ns = None
+        self._gap_start_ns = None
 
     def update(self, sample: MotionSample) -> FallUpdate:
         if not isinstance(sample, MotionSample):
@@ -166,14 +270,46 @@ class FallDetector:
 
         self._session_id = sample.session_id
         self._last_event_ns = sample.event_ns
+        self._gap_start_ns = None
         if sample.posture is Posture.UNKNOWN:
-            self._samples.clear()
+            if (
+                not self._latched
+                and self._candidate_start_ns is not None
+                and self._candidate_unknown_tolerance_ns > 0
+            ):
+                if self._candidate_unknown_since_ns is None:
+                    self._candidate_unknown_since_ns = sample.event_ns
+                unknown_duration_ns = (
+                    sample.event_ns - self._candidate_unknown_since_ns
+                )
+                candidate_duration_ns = (
+                    sample.event_ns - self._candidate_start_ns
+                )
+                if (
+                    unknown_duration_ns
+                    <= self._candidate_unknown_tolerance_ns
+                    and candidate_duration_ns <= self._candidate_timeout_ns
+                ):
+                    self._lying_since_ns = None
+                    return FallUpdate(
+                        FallStatus.CANDIDATE,
+                        None,
+                        "pose_no_fiable",
+                    )
             self._clear_candidate()
             self._recovery_start_ns = None
             if self._latched:
                 return FallUpdate(FallStatus.CONFIRMED, None, "pose_no_fiable")
             return FallUpdate(FallStatus.NORMAL, None, "pose_no_fiable")
 
+        if self._candidate_unknown_since_ns is not None:
+            unknown_duration_ns = (
+                sample.event_ns - self._candidate_unknown_since_ns
+            )
+            if unknown_duration_ns > self._candidate_unknown_tolerance_ns:
+                self._clear_candidate()
+            else:
+                self._candidate_unknown_since_ns = None
         if self._latched:
             return self._update_recovery(sample)
 
@@ -184,9 +320,31 @@ class FallDetector:
                 self._remember(sample)
                 return FallUpdate(FallStatus.NORMAL, None, "candidato_caducado")
             if sample.posture in (Posture.STANDING, Posture.SITTING):
-                self._clear_candidate()
+                if self._candidate_recovery_tolerance_ns == 0:
+                    self._clear_candidate()
+                    self._remember(sample)
+                    return FallUpdate(
+                        FallStatus.NORMAL,
+                        None,
+                        "recuperacion_observada",
+                    )
+                if self._candidate_recovery_since_ns is None:
+                    self._candidate_recovery_since_ns = sample.event_ns
+                recovery_duration_ns = (
+                    sample.event_ns - self._candidate_recovery_since_ns
+                )
+                if recovery_duration_ns > self._candidate_recovery_tolerance_ns:
+                    self._clear_candidate()
+                    self._remember(sample)
+                    return FallUpdate(
+                        FallStatus.NORMAL,
+                        None,
+                        "recuperacion_observada",
+                    )
+                self._lying_since_ns = None
                 self._remember(sample)
-                return FallUpdate(FallStatus.NORMAL, None, "recuperacion_observada")
+                return FallUpdate(FallStatus.CANDIDATE, None, None)
+            self._candidate_recovery_since_ns = None
             if sample.posture is Posture.LYING:
                 if self._lying_since_ns is None:
                     self._lying_since_ns = sample.event_ns
@@ -227,27 +385,46 @@ class FallDetector:
                 break
             if not self._min_motion_window_ns <= duration_ns <= self._max_motion_window_ns:
                 continue
-            if previous.posture not in (Posture.STANDING, Posture.SITTING):
-                continue
-
-            scale = previous.person_height_px
-            duration_s = duration_ns / 1_000_000_000
-            descent_ratio = (current.hip_y - previous.hip_y) / scale
-            shoulder_speed_ratio = (
-                (current.shoulder_y - previous.shoulder_y) / scale / duration_s
-            )
-            rotation_deg = current.trunk_angle_deg - previous.trunk_angle_deg
-            compression_ratio = 1.0 - current.person_height_px / scale
-            if (
-                descent_ratio >= self._min_descent_ratio
-                and shoulder_speed_ratio
-                >= self._min_shoulder_speed_ratio_per_s
-                and (
+            if previous.posture in (Posture.STANDING, Posture.SITTING):
+                scale = previous.person_height_px
+                duration_s = duration_ns / 1_000_000_000
+                descent_ratio = (current.hip_y - previous.hip_y) / scale
+                shoulder_speed_ratio = (
+                    (current.shoulder_y - previous.shoulder_y) / scale / duration_s
+                )
+                rotation_deg = current.trunk_angle_deg - previous.trunk_angle_deg
+                compression_ratio = 1.0 - current.person_height_px / scale
+                vertical_motion = (
+                    descent_ratio >= self._min_descent_ratio
+                    and shoulder_speed_ratio
+                    >= self._min_shoulder_speed_ratio_per_s
+                    if self._motion_activation_mode == "paired_vertical"
+                    else (
+                        descent_ratio >= self._min_descent_ratio
+                        or shoulder_speed_ratio
+                        >= self._min_shoulder_speed_ratio_per_s
+                    )
+                )
+                posture_cue = (
                     rotation_deg >= self._min_trunk_rotation_deg
                     or compression_ratio >= self._min_compression_ratio
                 )
+                if vertical_motion and (posture_cue or not self._require_posture_cue):
+                    return previous.event_ns
+            elif (
+                self._recumbent_activation_enabled
+                and previous.posture is Posture.LYING
+                and current.posture is Posture.LYING
             ):
-                return previous.event_ns
+                # A fall that starts already recumbent (for example from a bed)
+                # has no upright sample to compare against. Normalize the hip
+                # descent by torso length, which stays roughly constant with
+                # posture, so a real drop to a lower surface is distinguishable
+                # from small movements while lying down.
+                scale = max(previous.torso_length_px, current.torso_length_px)
+                descent_ratio = (current.hip_y - previous.hip_y) / scale
+                if descent_ratio >= self._recumbent_min_descent_ratio:
+                    return previous.event_ns
         return None
 
     def _update_recovery(self, sample: MotionSample) -> FallUpdate:
@@ -275,4 +452,6 @@ class FallDetector:
     def _clear_candidate(self) -> None:
         self._candidate_onset_ns = None
         self._candidate_start_ns = None
+        self._candidate_unknown_since_ns = None
+        self._candidate_recovery_since_ns = None
         self._lying_since_ns = None

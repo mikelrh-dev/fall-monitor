@@ -27,7 +27,7 @@ class PoseError(RuntimeError):
 
 
 class PoseModel(Protocol):
-    """Interfaz mínima del modelo: `predict` con una sola imagen."""
+    """Interfaz mínima del modelo: `predict` con una imagen o un lote."""
 
     def predict(self, **opciones: Any) -> Any:
         ...
@@ -121,19 +121,26 @@ def predict_options(
     conf: float,
     imgsz: int,
     device: str,
+    iou: float | None = None,
+    max_det: int | None = None,
 ) -> dict[str, object]:
     """Opciones exactas que recibe `model.predict`, sin `kconf`.
 
     Se expone como función para poder verificar los argumentos con
     `ultralytics.cfg.get_cfg` sin cargar pesos ni ejecutar inferencia.
     """
-    return {
+    options: dict[str, object] = {
         "source": source,
         "imgsz": imgsz,
         "conf": conf,
         "device": device,
         "verbose": False,
     }
+    if iou is not None:
+        options["iou"] = iou
+    if max_det is not None:
+        options["max_det"] = max_det
+    return options
 
 
 class PoseAdapter:
@@ -160,6 +167,8 @@ class PoseAdapter:
         conf: float,
         imgsz: int,
         device: str,
+        iou: float | None = None,
+        max_det: int | None = None,
     ) -> tuple[Detection, ...]:
         if paquete.image is None:
             raise PoseError(
@@ -168,7 +177,14 @@ class PoseAdapter:
             )
 
         resultados = self._modelo.predict(
-            **predict_options(paquete.image, conf=conf, imgsz=imgsz, device=device)
+            **predict_options(
+                paquete.image,
+                conf=conf,
+                imgsz=imgsz,
+                device=device,
+                iou=iou,
+                max_det=max_det,
+            )
         )
         if resultados is None:
             raise PoseError("el modelo no devolvió resultados")
@@ -197,3 +213,65 @@ class PoseAdapter:
             keypoints_xy=puntos.xy,
             keypoints_conf=puntos.conf,
         )
+
+    def detect_batch(
+        self,
+        paquetes: list[FramePacket],
+        *,
+        conf: float,
+        imgsz: int,
+        device: str,
+        iou: float | None = None,
+        max_det: int | None = None,
+    ) -> list[tuple[Detection, ...]]:
+        """Predice un lote y mantiene la correspondencia posicional de Ultralytics."""
+        if not paquetes:
+            return []
+        imagenes = [paquete.image for paquete in paquetes]
+        for paquete in paquetes:
+            if paquete.image is None:
+                raise PoseError(
+                    f"el frame {paquete.frame_id} no transporta imagen; no se "
+                    "fabrica una detección"
+                )
+
+        resultados = self._modelo.predict(
+            **predict_options(
+                imagenes,
+                conf=conf,
+                imgsz=imgsz,
+                device=device,
+                iou=iou,
+                max_det=max_det,
+            ),
+            batch=len(paquetes),
+        )
+        if resultados is None:
+            raise PoseError("el modelo no devolvió resultados para el lote")
+        lista = list(resultados)
+        if len(lista) != len(paquetes):
+            raise PoseError(
+                f"se esperaban {len(paquetes)} resultados para el lote y "
+                f"llegaron {len(lista)}"
+            )
+
+        predicciones = []
+        for resultado in lista:
+            cajas = getattr(resultado, "boxes", None)
+            puntos = getattr(resultado, "keypoints", None)
+            if cajas is None or len(_a_lista(cajas.xyxy, "boxes.xyxy")) == 0:
+                predicciones.append(())
+                continue
+            if puntos is None:
+                raise PoseError(
+                    "hay cajas pero no keypoints: la salida no describe postura"
+                )
+            predicciones.append(
+                detections_from_arrays(
+                    boxes_xyxy=cajas.xyxy,
+                    boxes_conf=cajas.conf,
+                    keypoints_xy=puntos.xy,
+                    keypoints_conf=puntos.conf,
+                )
+            )
+        return predicciones

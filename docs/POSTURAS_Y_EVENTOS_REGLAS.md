@@ -14,16 +14,16 @@ if salida is not None:
     evento = salida.fall.event
 ```
 
-La opción no está expuesta en la CLI ni persiste resultados. No se almacenan imágenes ni nuevas trazas. Los eventos de caída no se incorporan al JSON existente de avisos de permanencia.
+La CLI permite activarlo explícitamente con `camera --shadow-rules`; sin esa opción, el motor permanece desactivado. La cámara sigue mostrando y persistiendo únicamente los avisos existentes de permanencia. No se almacenan imágenes ni nuevas trazas, y los eventos de caída no se incorporan al JSON existente.
 
 ## Qué hace
 
 | Componente | Evidencia y decisión | Límites actuales |
 |---|---|---|
 | `rasgos_pose.py` | Ángulos de tronco, cadera, rodilla y muslo por cadena COCO-17; puntos de baja confianza y segmentos degenerados se omiten. | Geometría 2D; orientación respecto al eje vertical de imagen, no gravedad calibrada. |
-| `clasificador_postura.py` | Reglas para `STANDING`, `SITTING`, `LYING`; exige acuerdo de lados fiables y devuelve `UNKNOWN` si hay conflicto o ambigüedad. | Umbrales iniciales no calibrados. La vista frontal, la perspectiva y ciertas oclusiones pueden ser irresolubles. |
-| `seguimiento_postura.py` | Asociación de una persona exige simultáneamente IoU suficiente y desplazamiento del centro limitado por la altura de caja. La etiqueta se confirma tras persistir; `UNKNOWN`, pérdida, hueco o sesión nueva rompen la historia. | No certifica identidad. No hay reidentificación a través de oclusiones ni multiobjetivo. |
-| `evento_caida.py` | Descenso de cadera y velocidad de hombros normalizados por altura, más rotación o compresión; luego exige postura tumbada persistente. Emite una vez y rearma tras recuperación observada. | El inicio es aproximado y el evento se fecha cuando se confirma. Caídas lentas o hacia cámara pueden no activar el candidato. |
+| `clasificador_postura.py` | Reglas para `STANDING`, `SITTING`, `LYING`; evalúa cada lado sin mezclar articulaciones, usa el lado clasificable si el otro es ambiguo y se abstiene si dos lados clasificables discrepan. | Umbrales iniciales no calibrados. La vista frontal, la perspectiva y ciertas oclusiones pueden ser irresolubles. |
+| `seguimiento_postura.py` | El modo single-person conserva la asociación original. El modo opt-in multi-track asocia cada detección con un ID mediante IoU y desplazamiento del centro, conserva tracks durante huecos breves y separa historias/detectores por persona. | No hay reidentificación por apariencia: cruces, oclusiones largas o cajas ambiguas pueden romper continuidad o intercambiar identidades. `multi_track_enabled=False` conserva el camino original. |
+| `evento_caida.py` | Descenso de cadera y velocidad de hombros normalizados por altura, más rotación o compresión; luego exige postura tumbada persistente. Mantiene muestras geométricas realmente observadas ante `UNKNOWN` transitorio, sin añadir muestras sintéticas, y rearma tras recuperación observada. | Por defecto, `UNKNOWN` y una recuperación `STANDING`/`SITTING` cancelan inmediatamente el candidato no confirmado. Hay tolerancias optativas configurables, ambas a `0` por defecto; no cambian la continuidad del tracker ni inventan evidencia. El inicio es aproximado y el evento se fecha cuando se confirma. Caídas lentas o hacia cámara pueden no activar el candidato. |
 | `evaluation_rules.py` | Matriz y F1 por clase, macro-F1, cobertura/abstención y métricas de eventos emparejados una-a-una por sesión. | Solo son válidos con referencias anotadas, tolerancia y exposición negativa documentadas. |
 
 ### Parámetros iniciales
@@ -32,11 +32,18 @@ Son semillas de prototipo, no valores validados:
 
 - Umbral de confianza de keypoint: `0.5`.
 - Asociación: IoU mínimo `0.1`, desplazamiento máximo `0.75` alturas de persona y hueco máximo `350 ms`.
-- Confirmación de postura: `300 ms`; una pose no fiable se publica como `UNKNOWN` sin retener la etiqueta anterior.
+- Confirmación de postura: `300 ms`; una pose no fiable raw puede mostrarse como la última postura confirmada durante un máximo de `350 ms`. `raw_posture` continúa siendo `UNKNOWN`.
 - Evento: ventana de movimiento `200–1200 ms`, hueco máximo `350 ms`, persistencia tumbada `500 ms`, timeout de candidato `2 s` y recuperación `300 ms`.
 - Señales de candidato: descenso relativo `0.18`, velocidad de hombro `0.35 alturas/s`, rotación `30°` o compresión `0.30`.
+- Tolerancia optativa durante candidato: `candidate_unknown_tolerance_ns=0` y `candidate_recovery_tolerance_ns=0`; el modo provisional de calibración evalúa `250 ms` para UNKNOWN y barridos independientes para una postura de recuperación transitoria. Ninguna tolerancia es un default de producción.
+- Activación: `motion_activation_mode="paired_vertical"` conserva la condición original de descenso Y velocidad de hombro; `"single_vertical_cue"` es una variante optativa que acepta cualquiera de esas dos señales. Ambos modos siguen exigiendo rotación O compresión. El modo original permanece por defecto.
+- Arranque del seguimiento con varias detecciones: `bootstrap_selection_mode="abstain"` conserva la abstención original (`multiples_detecciones`). `"dominant"` elige el candidato claramente mayor cuando su área supera `bootstrap_dominance_ratio` veces la del siguiente; candidatos comparables siguen absteniéndose. El modo original permanece por defecto.
+- Activación recumbente: `recumbent_activation_enabled=False` por defecto. Cuando se activa, una caída que empieza ya en el suelo (por ejemplo desde una cama) puede generar candidato cuando dos muestras `LYING` dentro de la ventana de movimiento muestran un descenso de cadera normalizado por la longitud del torso `>= recumbent_min_descent_ratio` (`0.6` por defecto; la calibración provisional evalúa `0.4`). La confirmación sigue exigiendo persistencia de `LYING`. No sustituye a la activación vertical desde `STANDING`/`SITTING`.
+- Tolerancia a pérdidas breves de pose durante un candidato: `pose_gap_tolerance_ns=0` por defecto (cualquier frame sin muestra de movimiento reinicia el detector, como antes). Cuando se activa, un frame sin detección, con pose no elegible o sin rasgos de movimiento mantiene el candidato ya iniciado (y su onset) mientras la pérdida consecutiva no supere la tolerancia; no inventa geometría ni cuenta como tiempo tumbado. Un cambio de sesión o un hueco temporal largo siguen reiniciando.
+- Evidencia de activación alternativa: `require_posture_cue=True` por defecto exige rotación de tronco O compresión además del movimiento vertical. Con `False`, el movimiento vertical basta para iniciar candidato; la confirmación por persistencia `LYING` no cambia.
+- El modo multi-track solo se activa en el motor de prueba seleccionado: `multi_track_enabled=True`, `multi_track_min_hits=2`. Los valores generales siguen desactivados por defecto. Un track joven no evalúa caídas hasta alcanzar el mínimo de detecciones; el contador no es una garantía biométrica de identidad.
 
-El `Pipeline` procesa movimiento con la postura raw y publica por separado la postura estabilizada. Así, la demora de confirmación visual no elimina la evidencia geométrica de una transición. Un fallo de captura, frame caducado o reinicio de generación descarta el historial del motor en sombra; el temporizador original sigue su propia política sin cambios.
+El visor web crea `ShadowRuleEngine` automáticamente al abrir cada fuente; no requiere una opción adicional. El `Pipeline` procesa movimiento con la postura raw y publica por separado la postura estabilizada. Así, la histéresis visual no alimenta el detector de caídas con etiquetas retenidas. Un fallo de captura, frame caducado, pérdida/ambigüedad de detección, hueco largo o reinicio de generación descarta el historial en sombra; una incertidumbre geométrica breve con tracking continuo no lo reinicia. El temporizador de permanencia sigue su propia política sin cambios.
 
 ## Evidencia sintética observada
 
@@ -67,6 +74,24 @@ Resultado funcional negativo: el detector no produjo ningún estado `CANDIDATE` 
 
 Este conjunto local se seleccionó previamente para probar el detector de permanencia y su manifiesto indica que no es aceptación ni evaluación independiente. Solo ofrece etiquetas por clip, sin instantes anotados de caída. Por ello, estos conteos no son precisión/recall, no permiten evaluar demora y no deben usarse para ajustar umbrales. Sí muestran que el detector de eventos actual no quedó funcionalmente validado con estos ejemplos y que su regla de candidato necesita una partición de calibración apropiada antes de cualquier cambio de criterio. La postura `UNKNOWN` en 106/106 decisiones de un clip ADL también evidencia una cobertura muy conservadora, no un acierto de clasificación.
 
+## Comparación emparejada de cambios del motor
+
+Se repitió el diagnóstico en los mismos ocho clips, sin usar sus resultados para ajustar umbrales. El baseline es `ce78b5d`; el actualizado es el árbol de trabajo con la clasificación bilateral, la retención temporal de postura y la conservación limitada del historial raw. Se decodificaron 1.908 fotogramas y se muestrearon 540 decisiones (objetivo 8 Hz). YOLO se ejecutó una sola vez por muestra; ambos motores recibieron exactamente las mismas detecciones y keypoints.
+
+| Condición | Baseline | Actualizado |
+|---|---:|---:|
+| Peso local | `yolo26s-pose.pt`, SHA-256 `a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646` | El mismo |
+| Inferencia | `conf=0.25`, `imgsz=1280`, CUDA | La misma |
+| Confianza mínima de keypoint | `0.5` | La misma |
+| Raw `UNKNOWN` | 251/505 poses asociadas (49,7 %) | 79/505 (15,6 %) |
+| Postura estabilizada `UNKNOWN` | 347/540 decisiones (64,3 %) | 180/540 (33,3 %) |
+| Clips de caída con evento confirmado | 0/4 | 3/4 |
+| Eventos en clips ADL | 0 | 0 |
+
+El número de poses raw `UNKNOWN` bajó en 172 muestras (68,5 % respecto al baseline). Los eventos confirmados nuevos aparecieron en `gmdsca24_s1_fall_03.mp4` (3,768 s), `gmdsca24_s1_fall_07.mp4` (2,156 s) y `gmdsca24_s3_fall_07.mp4` (2,382 s). `gmdsca24_s3_fall_05.mp4` siguió sin evento. No hubo eventos confirmados en los cuatro clips ADL; esto solo indica ausencia de falsas alarmas de evento en esta pequeña muestra, no una garantía de precisión.
+
+La cobertura y la continuidad de salida mejoran en estos clips, pero no hay anotaciones por fotograma que permitan decidir si cada postura adicional es correcta o si cada transición observada es real. Por eso no se interpreta la reducción de `UNKNOWN` como una medida de exactitud ni los tres eventos como recall. No se modificaron umbrales, pesos, vídeos ni datos; no se guardaron fotogramas. Los keypoints intermedios se guardaron temporalmente fuera del repositorio para comparar ambos motores sobre la misma inferencia y se eliminarán al cerrar el diagnóstico.
+
 ## Validación con vídeos reales
 
 Aunque se pudo ejecutar un pase exploratorio por clips autorizados, no se dispone aquí de una partición anotada independiente con instantes de evento; por tanto, siguen pendientes precisión, recall, demora y fiabilidad de campo. Cuando exista material apropiado:
@@ -77,3 +102,26 @@ Aunque se pudo ejecutar un pase exploratorio por clips autorizados, no se dispon
 4. Reportar postura: matriz de confusión, precisión/recall/F1 por clase, macro-F1 y cobertura `UNKNOWN`. Reportar caídas: TP/FP/FN, precisión, recall, falsas alarmas por hora de exposición negativa y demora. Desglosar por vista, oclusión, caída desde sentado, caída lenta y recuperación rápida.
 5. Medir latencia de extremo a extremo a lote 1 en el dispositivo objetivo (captura, YOLO, reglas y publicación), con resolución/cadencia/modelo identificados. No inferirla del microbenchmark de reglas.
 6. Publicar fallos y resultados reales separados de los sintéticos. Hasta completar este protocolo, el sistema es un prototipo y no debe usarse como dispositivo de seguridad o asistencial.
+
+## Configuración de prueba multi-track y visores existentes
+
+Los visores web y de cámara cargan la misma configuración `configs/visor_prueba.json` mediante `scripts/motor_prueba.py`. Esta selección es solo para inspección: no cambia `FloorTimer`, `configs/s1280.json`, el camino single-track por defecto ni los pesos. El reproductor mantiene sus 40 vídeos de diagnóstico, el modo cacheado sin YOLO y la inferencia real con `--pesos`.
+
+| Opción | Lanzador | Uso |
+|---|---|---|
+| Reproductor web cacheado, CPU y sin YOLO | `lanzadores/probar_web_cacheado.bat` | Validar predicciones train cacheadas, con vídeo anotado y diagnóstico por persona. |
+| Reproductor web con inferencia real, CPU por defecto | `lanzadores/probar_web.bat` | Pasar un peso distinto con `--pesos "ruta\al\modelo.pt"` después del nombre del BAT. |
+| Visor de cámara local, CPU por defecto | `lanzadores/probar_camara.bat` | Usa índice 0; argumentos adicionales pueden cambiar a `--url` o seleccionar otros `--pesos`. |
+| Web con cámara IP | `lanzadores/probar_web_camara.bat` | Conserva la configuración existente de IP Webcam. |
+
+Las cajas y esqueletos se mantienen; cada track observado muestra ID, postura, `NORMAL`/`CANDIDATE`/`CONFIRMED` y el motivo disponible. El panel web también expone persistencia y continuidad por track. Las detecciones que no superan elegibilidad se muestran sin ID de seguimiento.
+
+La visualización se temporiza con los timestamps de la fuente (`RitmoReproduccion` en `scripts/probar_web.py`): tras procesar cada fotograma solo se espera lo que falta para su instante objetivo, y el tiempo ya consumido por el procesado se descuenta. Nunca se descarta una observación para alcanzar el ritmo; si el procesado es más lento que la fuente, no se añade espera y la reproducción va tan rápida como permita el hardware. Así, en la caché de 8 FPS se muestran ocho observaciones por segundo real de vídeo, sin acumular retraso entre fotogramas.
+
+### Selección provisional medida en la caché train
+
+Se evaluaron 12 variantes sobre la caché `b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96`, solo split `train` (670 eventos, 68.492 fotogramas), con predicciones cacheadas y CPU. La métrica excluye 18 eventos `mixed`, por lo que 652 eventos son puntuados. La variante elegida es `aggr2` con multi-track activado y `multi_track_min_hits=2`, preservada como `configs/visor_prueba.json`. El replay final encontró TP 352, FP 60, FN 41, TN 199: precisión 0,854, recall 0,896, F1 0,875 y F2 0,887. El informe y las 12 configuraciones ensayadas están en `artifacts/rule_experiments/provisional-train-multitrack-real-2026-12-11.json` y `configs/provisional_train_multitrack_real_2026-12-11.json`.
+
+El single-track `aggr2` en la misma caché produjo TP 324, FP 52, FN 69, TN 207 (precisión 0,862, recall 0,824, F1 0,843, F2 0,832). El multi-track real suma 28 TP y 8 FP frente al single-track, con 28 FN menos. La simulación previa estimó TP 346/FP 76 y recall 0,880: no es una cota que el algoritmo real tuviera que reproducir; en esta medición real hubo 6 TP más y 16 FP menos que en esa simulación.
+
+El F2 da más peso al recall; entre las variantes medidas, `min_hits=2` ofreció el mayor recall y F2. Frente a `min_hits=3`, recuperó 3 TP adicionales por 3 FP adicionales. Persisten 60 falsas alarmas de evento sobre 259 eventos negativos puntuados; 11 se concentran en URFall, por lo que la selección es provisional y no equivale a un nivel aceptable de falsas alarmas en campo. La asociación greedy IoU no usa apariencia, no resuelve cruces/oclusiones largas con reidentificación y puede crear IDs nuevos al rechazar una asociación ambigua. Las métricas describen solo esta caché train y no prueban rendimiento en personas, habitaciones o cámaras independientes.

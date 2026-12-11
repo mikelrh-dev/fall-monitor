@@ -246,6 +246,45 @@ def perfil_con_pesos(carpeta: Path, sha256: str) -> Path:
 class CameraYBenchValidacionTest(unittest.TestCase):
     """Perfil y pesos se validan antes de construir el backend de cámara."""
 
+    def test_camera_expone_shadow_rules_solo_con_opt_in(self):
+        resumen = SimpleNamespace(
+            frames_published=0,
+            discarded_frames=0,
+            read_failures=0,
+            stale_frames=0,
+        )
+        pipeline = SimpleNamespace(
+            telemetry=SimpleNamespace(summary=lambda: resumen)
+        )
+
+        with mock.patch(
+            "entrega_v2.cli._perfil_y_pesos_verificados",
+            return_value=(SimpleNamespace(profile_id="sala-prueba"), "a" * 64),
+        ), mock.patch(
+            "entrega_v2.cli._pipeline_de_camara", return_value=pipeline
+        ) as crear_pipeline, mock.patch(
+            "entrega_v2.cli.run_camera", return_value=0
+        ):
+            argumentos = [
+                "camera",
+                "--profile",
+                str(PERFIL_SINTETICO),
+                "--weights",
+                "pesos.pt",
+                "--device-index",
+                "0",
+            ]
+            codigo, _, _ = ejecutar(argumentos)
+            self.assertFalse(crear_pipeline.call_args.args[1].shadow_rules)
+
+            codigo_con_sombra, _, _ = ejecutar(
+                [*argumentos, "--shadow-rules"]
+            )
+
+        self.assertEqual(codigo, EXIT_OK)
+        self.assertEqual(codigo_con_sombra, EXIT_OK)
+        self.assertTrue(crear_pipeline.call_args.args[1].shadow_rules)
+
     def test_camera_muestra_aviso_aunque_no_cambie_la_postura(self):
         observacion = SimpleNamespace(
             state=State.FLOOR, reason=None, event_ns=1_000_000_000

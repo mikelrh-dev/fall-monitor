@@ -9,6 +9,7 @@ sys.path.insert(0, str(RAIZ_ENTREGA / "scripts"))
 
 from diagnostico_sombra import serializar_diagnostico
 from entrega_v2.reglas.clasificador_postura import Posture, PostureResult
+from entrega_v2.reglas.configuracion import ShadowRuleSettings, TrackingRuleSettings
 from entrega_v2.reglas.evento_caida import FallStatus, FallUpdate
 from entrega_v2.reglas.motor_sombra import ShadowRuleUpdate
 from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
@@ -19,6 +20,33 @@ from entrega_v2.reglas.seguimiento_postura import (
 
 
 class DiagnosticoSombraTest(unittest.TestCase):
+    def test_expone_diagnostico_independiente_por_persona(self):
+        engine = ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(multi_track_enabled=True)
+            )
+        )
+        first = crear_deteccion()
+        second = crear_deteccion(300.0)
+        update = engine.update((first, second), event_ns=1, session_id="clip")
+
+        result = serializar_diagnostico(
+            update,
+            (first, second),
+            confidence_threshold=0.15,
+            event_ns=1,
+            session_id="clip",
+            engine=engine,
+        )
+
+        self.assertEqual(len(result["tracks"]), 2)
+        self.assertEqual(
+            [track["track_id"] for track in result["tracks"]], [1, 2]
+        )
+        self.assertTrue(all(track["hits"] == 1 for track in result["tracks"]))
+        self.assertTrue(all(track["fall_status"] == "NORMAL" for track in result["tracks"]))
+        self.assertTrue(all(track["fall_reason"] == "track_joven" for track in result["tracks"]))
+
     def test_expone_motivos_y_geometria_observados_sin_inferir_un_track_id(self):
         detection = crear_deteccion()
         posture = PostureResult(
@@ -119,13 +147,16 @@ class DiagnosticoSombraTest(unittest.TestCase):
             )
 
 
-def crear_deteccion():
+def crear_deteccion(x_offset=0.0):
     from entrega_v2.contracts import Detection, Keypoint
 
     return Detection(
-        bbox=(10, 20, 50, 100),
+        bbox=(10 + x_offset, 20, 50 + x_offset, 100),
         confidence=0.8,
-        keypoints=tuple(Keypoint(float(i), float(i + 1), 0.9) for i in range(17)),
+        keypoints=tuple(
+            Keypoint(float(i) + x_offset, float(i + 1), 0.9)
+            for i in range(17)
+        ),
     )
 
 

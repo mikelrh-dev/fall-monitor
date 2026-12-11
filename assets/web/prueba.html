@@ -226,6 +226,25 @@
   }
   .resumen-diagnostico strong { font-size: 16px; }
   .resumen-diagnostico .razon { color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
+  .tracks-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+    margin: 0 16px 16px;
+  }
+  .track-card {
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-left: 3px solid var(--suave);
+    border-radius: 6px;
+    background: var(--panel-2);
+  }
+  .track-card[data-status="CANDIDATE"] { border-left-color: var(--amarillo); }
+  .track-card[data-status="CONFIRMED"] { border-left-color: var(--rojo); }
+  .track-card header { display: flex; justify-content: space-between; gap: 8px; }
+  .track-card strong { font-size: 14px; }
+  .track-card p { margin: 4px 0 0; color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
   .nota-diagnostico {
     margin: 0 16px 16px;
     padding: 10px 12px;
@@ -240,6 +259,7 @@
     border: 1px solid var(--borde);
   }
   .marca.caida { color: var(--verde); border-color: var(--verde); }
+  #lista li .sub { display:block; font-size:11px; color: var(--suave); margin-left:28px; }
   .marca.falsa { color: var(--rojo); border-color: var(--rojo); }
   footer { color: var(--suave); font-size: 12px; padding: 0 24px 24px; max-width: 1500px; margin: 0 auto; }
   @media (max-width: 900px) {
@@ -290,8 +310,11 @@
       <div>
         <small>Seguimiento</small>
         <strong id="seguimiento-sombra">—</strong>
-        <span class="razon">El motor actual no asigna IDs persistentes.</span>
+        <span class="razon">Estado del track de referencia; las tarjetas muestran cada persona.</span>
       </div>
+    </div>
+    <div id="tracks-list" class="tracks-list" aria-live="polite" aria-label="Estado por persona">
+      <p class="nota-diagnostico">Esperando tracks…</p>
     </div>
     <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
       <strong>EN EL SUELO</strong>
@@ -382,6 +405,7 @@ function pintar(datos) {
       (diagnostico.tracking_reason ||
         (diagnostico.tracking_continuous ? "continuo" : "sin continuidad previa"))
     : "seguimiento: —";
+  pintarTracks(diagnostico?.tracks || []);
   $("motivo-sombra").textContent = diagnostico
     ? diagnostico.fall_reason || (
       diagnostico.fall_status === "CANDIDATE"
@@ -394,7 +418,7 @@ function pintar(datos) {
   $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
   $("avisos").textContent = datos.avisos;
   $("fps").textContent = datos.fps.toFixed(1) + " fps";
-  $("nombre").textContent = datos.nombre;
+  $("nombre").textContent = datos.nombre + (datos.evento ? ` · ${datos.evento.dataset} · ${datos.evento.label}` : "");
   $("motivo").textContent = datos.motivo ? "(" + datos.motivo + ")" : "";
   // Con cámara no hay lista ni navegación entre vídeos: se ocultan para no
   // ofrecer botones que no hacen nada.
@@ -458,9 +482,18 @@ function textoDiagnostico(datos) {
     `Detector de caída: ${etiquetaCaida(d.fall_status)} · motivo: ${motivoCaida} · evento: ${d.fall_event ? "sí" : "no"}`,
     `Confianza mínima de articulación: ${d.confidence_threshold}`,
   ];
+  (d.tracks || []).forEach((track) => {
+    const motivoTrack = track.fall_reason || track.stabilized_reason || track.raw_reason || "sin incidencia";
+    lineas.push(
+      `ID ${track.track_id}: ${etiquetaPostura(track.raw_posture)} → ${etiquetaPostura(track.stabilized_posture)} · ` +
+      `${etiquetaCaida(track.fall_status)} · motivo: ${motivoTrack} · ` +
+      `persistencia: ${track.hits} detecciones · continuidad: ${track.continuous ? "sí" : "no"}`
+    );
+  });
   (d.detections || []).forEach((persona, indice) => {
     lineas.push(
-      `Detección ${indice + 1}: caja ${persona.bbox.map((n) => n.toFixed(1)).join(", ")} · confianza ${persona.confidence.toFixed(3)} · ID: no disponible`
+      `Detección ${indice + 1}: caja ${persona.bbox.map((n) => n.toFixed(1)).join(", ")} · confianza ${persona.confidence.toFixed(3)} · ` +
+      (persona.track_id == null ? "sin ID de track" : `ID ${persona.track_id}`)
     );
   });
   if (d.geometry) {
@@ -487,6 +520,48 @@ function textoDiagnostico(datos) {
     );
   }
   return lineas.join("\n");
+}
+
+function pintarTracks(tracks) {
+  const contenedor = $("tracks-list");
+  contenedor.replaceChildren();
+  if (!tracks.length) {
+    const vacio = document.createElement("p");
+    vacio.className = "nota-diagnostico";
+    vacio.textContent = "No hay tracks elegibles en este fotograma.";
+    contenedor.append(vacio);
+    return;
+  }
+
+  for (const track of tracks) {
+    const tarjeta = document.createElement("article");
+    tarjeta.className = "track-card";
+    tarjeta.dataset.status = track.fall_status || "NORMAL";
+
+    const encabezado = document.createElement("header");
+    const identidad = document.createElement("strong");
+    identidad.textContent = `ID ${track.track_id}`;
+    const estado = document.createElement("span");
+    estado.className = "marca";
+    estado.textContent = etiquetaCaida(track.fall_status);
+    encabezado.append(identidad, estado);
+
+    const postura = document.createElement("p");
+    postura.textContent =
+      `${etiquetaPostura(track.raw_posture)} → ` +
+      `${etiquetaPostura(track.stabilized_posture)}`;
+    const persistencia = document.createElement("p");
+    persistencia.textContent =
+      `${track.hits} detecciones · ` +
+      (track.continuous ? "continuo" : "discontinuidad observada");
+    const motivo = document.createElement("p");
+    motivo.textContent =
+      track.fall_reason || track.stabilized_reason || track.raw_reason ||
+      "Sin motivo adicional.";
+
+    tarjeta.append(encabezado, postura, persistencia, motivo);
+    contenedor.append(tarjeta);
+  }
 }
 
 function formatear(valor) {
@@ -581,10 +656,18 @@ async function cargarLista() {
     const datos = await respuesta.json();
     const lista = $("lista");
     lista.innerHTML = "";
-    datos.nombres.forEach((nombre, indice) => {
+    const nombres = datos.eventos && datos.eventos.length ? datos.eventos.map((e) => e.event_id) : datos.nombres;
+    nombres.forEach((nombre, indice) => {
       const elemento = document.createElement("li");
       elemento.innerHTML = '<span class="num">' + (indice + 1) + "</span><span></span>";
       elemento.lastElementChild.textContent = nombre;
+      const ev = datos.eventos && datos.eventos[indice];
+      if (ev) {
+        const sub = document.createElement("span"); sub.className = "sub";
+        const outcome = (ev.notas || "").match(/diag: ([^;]+)/);
+        sub.textContent = `${ev.dataset} · ${ev.stratum || ev.label} · ${outcome ? outcome[1] : ""}`;
+        elemento.appendChild(sub);
+      }
       elemento.addEventListener("click", () => accion("/seleccionar?i=" + indice));
       lista.appendChild(elemento);
     });

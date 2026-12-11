@@ -1,6 +1,7 @@
 import unittest
 
 from entrega_v2.contracts import Detection, Keypoint
+from entrega_v2.reglas.configuracion import PostureRuleSettings
 from entrega_v2.reglas.clasificador_postura import Posture, classify_posture
 
 
@@ -36,6 +37,18 @@ class StaticPostureClassifierTest(unittest.TestCase):
         result = classify_posture(detection)
 
         self.assertEqual(result.posture, Posture.STANDING)
+
+    def test_posture_thresholds_can_be_configured_without_model_specific_settings(self):
+        leaning_pose = pose_detection(
+            ((60, 20), (50, 70), (50, 120), (50, 170))
+        )
+
+        result = classify_posture(
+            leaning_pose,
+            settings=PostureRuleSettings(standing_trunk_max_deg=5.0),
+        )
+
+        self.assertEqual(result.posture, Posture.UNKNOWN)
 
     def test_classifies_clear_sitting_pose(self):
         detection = pose_detection(SITTING_POINTS)
@@ -81,6 +94,16 @@ class StaticPostureClassifierTest(unittest.TestCase):
 
         self.assertEqual(result.posture, Posture.UNKNOWN)
         self.assertIsNotNone(result.reason)
+
+    def test_uses_classifiable_side_when_other_complete_side_is_ambiguous(self):
+        detection = pose_detection(
+            STANDING_POINTS,
+            right_points=((50, 20), (50, 70), (80, 100), (80, 140)),
+        )
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.STANDING)
 
     def test_returns_unknown_for_front_facing_ambiguous_pose(self):
         front_facing = ((20, 30), (20, 30), (20, 30), (20, 30))

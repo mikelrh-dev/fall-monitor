@@ -2,7 +2,13 @@ import unittest
 
 from entrega_v2.contracts import Detection, Keypoint
 from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.evento_caida import FallStatus
+from entrega_v2.reglas.configuracion import (
+    FallRuleSettings,
+    ShadowRuleSettings,
+    StabilizationRuleSettings,
+    TrackingRuleSettings,
+)
+from entrega_v2.reglas.evento_caida import FallDetector, FallStatus, MotionSample
 from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
 
 
@@ -17,7 +23,67 @@ def lying_detection():
     )
 
 
+def low_quality_edge_detection():
+    points = tuple(Keypoint(10.0, 40.0, 0.1) for _ in range(17))
+    return Detection(
+        bbox=(0.0, 0.0, 38.0, 90.0),
+        confidence=0.3,
+        keypoints=points,
+    )
+
+
 class ShadowRuleEngineTest(unittest.TestCase):
+    @staticmethod
+    def _seeded_candidate_detector(tolerance_ns=0):
+        detector = FallDetector(pose_gap_tolerance_ns=tolerance_ns)
+        detector.update(
+            MotionSample(
+                event_ns=1_000_000_000,
+                session_id="a",
+                posture=Posture.STANDING,
+                hip_y=120.0,
+                shoulder_y=40.0,
+                trunk_angle_deg=5.0,
+                person_height_px=200.0,
+                torso_length_px=80.0,
+            )
+        )
+        detector.update(
+            MotionSample(
+                event_ns=1_300_000_000,
+                session_id="a",
+                posture=Posture.LYING,
+                hip_y=160.0,
+                shoulder_y=150.0,
+                trunk_angle_deg=85.0,
+                person_height_px=80.0,
+                torso_length_px=130.0,
+            )
+        )
+        assert detector.has_active_candidate
+        return detector
+
+    def test_missing_detection_preserves_candidate_when_gap_tolerance_enabled(self):
+        detector = self._seeded_candidate_detector(tolerance_ns=300_000_000)
+        settings = ShadowRuleSettings(
+            fall=FallRuleSettings(pose_gap_tolerance_ns=300_000_000)
+        )
+        engine = ShadowRuleEngine(settings=settings, fall_detector=detector)
+
+        missing = engine.update([], event_ns=1_425_000_000, session_id="a")
+
+        self.assertEqual(missing.tracking.reason, "sin_deteccion")
+        self.assertEqual(missing.fall.status, FallStatus.CANDIDATE)
+
+    def test_missing_detection_resets_candidate_by_default(self):
+        detector = self._seeded_candidate_detector(tolerance_ns=0)
+        engine = ShadowRuleEngine(fall_detector=detector)
+
+        missing = engine.update([], event_ns=1_425_000_000, session_id="a")
+
+        self.assertEqual(missing.tracking.reason, "sin_deteccion")
+        self.assertEqual(missing.fall.status, FallStatus.NORMAL)
+
     def test_static_lying_is_reported_without_emitting_a_fall_event(self):
         engine = ShadowRuleEngine()
 
@@ -52,6 +118,27 @@ class ShadowRuleEngineTest(unittest.TestCase):
         self.assertEqual(update.tracking.reason, "multiples_detecciones")
         self.assertEqual(update.fall.status, FallStatus.NORMAL)
 
+    def test_rule_settings_keep_pose_and_stabilizer_continuous_at_configured_cadence(self):
+        settings = ShadowRuleSettings(
+            tracking=TrackingRuleSettings(max_gap_ns=500_000_000),
+            stabilization=StabilizationRuleSettings(max_gap_ns=500_000_000),
+        )
+        engine = ShadowRuleEngine(settings=settings)
+        person = lying_detection()
+        weak_edge = low_quality_edge_detection()
+
+        engine.update([weak_edge, person], event_ns=0, session_id="clip")
+        update = engine.update(
+            [person, weak_edge],
+            event_ns=500_000_000,
+            session_id="clip",
+        )
+
+        self.assertIs(update.tracking.detection, person)
+        self.assertTrue(update.tracking.continuous)
+        self.assertEqual(update.raw_posture.posture, Posture.LYING)
+        self.assertEqual(update.stabilized_posture.posture, Posture.LYING)
+
     def test_explicit_interrupt_clears_state_after_source_failure(self):
         engine = ShadowRuleEngine()
         engine.update([lying_detection()], event_ns=1, session_id="a")
@@ -61,6 +148,43 @@ class ShadowRuleEngineTest(unittest.TestCase):
         self.assertEqual(interrupted.stabilized_posture.posture, Posture.UNKNOWN)
         self.assertEqual(interrupted.stabilized_posture.reason, "lectura_fallida")
         self.assertEqual(interrupted.fall.status, FallStatus.NORMAL)
+
+    def test_multi_track_returns_independent_person_outputs_and_suppresses_young_tracks(self):
+        engine = ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(
+                    multi_track_enabled=True,
+                    multi_track_min_hits=2,
+                )
+            )
+        )
+        second_person = Detection(
+            bbox=(300.0, 0.0, 480.0, 80.0),
+            confidence=0.9,
+            keypoints=tuple(
+                Keypoint(point.x + 300.0, point.y, point.confidence)
+                for point in lying_detection().keypoints
+            ),
+        )
+        first = engine.update(
+            [lying_detection(), second_person],
+            event_ns=1,
+            session_id="clip",
+        )
+        second = engine.update(
+            [second_person, lying_detection()],
+            event_ns=2,
+            session_id="clip",
+        )
+
+        self.assertEqual(len(first.tracks), 2)
+        self.assertEqual(len(second.tracks), 2)
+        self.assertEqual(first.tracks[0].fall.reason, "track_joven")
+        self.assertTrue(all(track.hits == 2 for track in second.tracks))
+        self.assertEqual(
+            {track.track_id for track in first.tracks},
+            {track.track_id for track in second.tracks},
+        )
 
 
 if __name__ == "__main__":

@@ -69,11 +69,12 @@ necesitan los pesos locales; no hay nada que calibrar antes de arrancar.
 # Demo sintética: temporizador real sobre una traza, sin hardware.
 ./.venv/Scripts/python.exe -m entrega_v2 demo --trace tests/fixtures/floor_120s.jsonl
 
-# Modo sombra con la IP Webcam, escribiendo avisos evaluables.
+# Cámara con avisos de permanencia; el motor de reglas es optativo.
 PYTHONPATH=src ./.venv/Scripts/python.exe -B -m entrega_v2 camera \
   --profile configs/s1280.json \
   --weights <ruta-a-yolo26s-pose.pt> \
   --camera-url http://192.168.1.139:8080/video \
+  --shadow-rules \
   --session-id prueba-01 \
   --events-out work/avisos/prueba-01.json
 
@@ -93,6 +94,8 @@ PYTHONPATH=src ./.venv/Scripts/python.exe -B -m entrega_v2 bench \
 `camera` y `bench` validan el perfil y el hash de los pesos **antes** de abrir
 la cámara. `camera`, `bench` y `evaluate` no sobrescriben ficheros. No se
 descargan pesos ni se instala nada desde el runtime.
+`camera --shadow-rules` activa las salidas experimentales de postura y evento;
+si se omite, la ruta de permanencia conserva su comportamiento habitual.
 
 ## Prueba rápida: cámara y vídeos en bucle
 
@@ -134,6 +137,18 @@ avisos y botones **Anterior / Pausa / Siguiente**. Cada clip se repite en
 bucle; al rebobinar se reinicia la sesión, así que el estado vuelve a IDLE y
 el aviso puede repetirse. Por defecto solo escucha en `127.0.0.1` y no expone
 archivos.
+
+El reproductor y el visor de cámara comparten el motor experimental y la
+configuración seleccionada `configs/visor_prueba.json`. El modo de prueba
+muestra cajas, esqueletos, IDs, postura, estado de caída y motivo por persona.
+Esto no cambia el motor de permanencia ni el default single-track del runtime.
+
+La reproducción va a 1x: la cadencia de visualización se calcula con los
+timestamps de la fuente y descuenta el tiempo que ya costó procesar cada
+fotograma, así que no se suman esperas. En modo cacheado, 8 FPS significan
+ocho observaciones por segundo real de vídeo. Si el hardware no puede seguir
+el ritmo (por ejemplo, inferencia en CPU), se reproduce tan rápido como
+permita el procesado, sin saltarse observaciones ni dormir de más.
 
 ```bat
 cd C:\Users\mikel\Documents\pose-fall-monitor\entrega_v2
@@ -191,6 +206,31 @@ PUERTO_VISOR=8090
 la pregunta cada vez; si el router le da otra, cambia solo esa línea. Con cámara se ocultan la lista y los botones de
 navegación, porque no hay clips que recorrer. Si el móvil deja de entregar
 fotogramas, el visor reintenta y reabre la conexión en vez de quedarse helado.
+
+### Lanzadores de validación
+
+Desde la raíz del repositorio, abre con doble clic:
+
+| BAT | Qué inicia |
+|---|---|
+| `lanzadores\probar_web_cacheado.bat` | Reproductor web con predicciones de la caché train; no carga YOLO ni usa GPU. |
+| `lanzadores\probar_web.bat` | Reproductor web con inferencia real, CPU por defecto. |
+| `lanzadores\probar_camara.bat` | Webcam local (`--indice 0`), CPU por defecto. |
+| `lanzadores\probar_web_camara.bat` | Visor web con cámara IP existente. |
+
+Para cambiar los pesos YOLO, arranca el BAT desde una consola y añade
+`--pesos "ruta\al\peso.pt"`; los argumentos añadidos prevalecen sobre los
+valores predeterminados del lanzador. La configuración de reglas no ofrece
+selectores en la interfaz.
+
+La selección actual es `aggr2` multi-track con `multi_track_min_hits=2`.
+En la caché train (670 eventos, 68.492 fotogramas; 18 `mixed` excluidos de la
+métrica) dio TP 352, FP 60, FN 41, TN 199, precisión 0,854, recall 0,896,
+F1 0,875 y F2 0,887. El single-track `aggr2` dio TP 324, FP 52, FN 69,
+TN 207 y recall 0,824. Son resultados de replay
+provisional sobre train, no resultados de campo; la implementación real
+superó la simulación previa (346 TP/76 FP) en este replay, pero la asociación
+greedy no reidentifica personas tras cruces u oclusiones largas.
 
 También se puede hacer a mano:
 

@@ -1,0 +1,45 @@
+@echo off
+rem Visor local de webcam con el motor de reglas seleccionado y CPU por defecto.
+cd /d "%~dp0.."
+
+call :elegir_python
+if errorlevel 1 exit /b 2
+
+"%PY%" scripts\probar_camara.py ^
+    --indice 0 ^
+    --pesos models\pesos\yolo26s-pose.pt ^
+    --dispositivo cpu %*
+
+if errorlevel 1 pause
+exit /b 0
+
+:elegir_python
+set "PY="
+for %%C in (
+    "%PYTHON%"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
+    "%~dp0..\.venv\Scripts\python.exe"
+    "python"
+) do (
+    if not defined PY call :probar_candidato %%C
+)
+if not defined PY (
+    echo error: no encuentro un interprete con OpenCV y ultralytics instalados.
+    pause
+    exit /b 2
+)
+echo Interprete: %PY%
+exit /b 0
+
+:probar_candidato
+set "CANDIDATO=%~1"
+if /i "%CANDIDATO%"=="python" goto :probar_del_path
+if not exist "%CANDIDATO%" exit /b 0
+"%CANDIDATO%" -c "import cv2, ultralytics" >nul 2>&1
+if not errorlevel 1 set "PY=%CANDIDATO%"
+exit /b 0
+
+:probar_del_path
+python -c "import cv2, ultralytics" >nul 2>&1
+if not errorlevel 1 set "PY=python"
+exit /b 0
