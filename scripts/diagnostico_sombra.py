@@ -11,6 +11,7 @@ def serializar_diagnostico(
     event_ns: int = 0,
     session_id: str = "diagnostic",
     engine: ShadowRuleEngine | None = None,
+    permanencia_por_track=None,
 ) -> dict:
     """Expose engine outputs and detector inputs without inventing track IDs."""
     track_by_detection = {
@@ -60,6 +61,21 @@ def serializar_diagnostico(
         }
         for track in update.tracks
     ]
+    if permanencia_por_track:
+        for track, serializado in zip(update.tracks, serialized_tracks):
+            permanencia = permanencia_por_track.get(track.track_id)
+            if permanencia is None:
+                continue
+            serializado["permanencia_estado"] = permanencia.actualizacion.status.value
+            serializado["permanencia_acreditado_s"] = (
+                permanencia.actualizacion.credited_ns / 1e9
+            )
+            serializado["permanencia_motivo"] = (
+                permanencia.observacion.reason or permanencia.actualizacion.reason
+            )
+            serializado["permanencia_es_suelo"] = (
+                permanencia.observacion.state.value == "FLOOR"
+            )
     raw = update.raw_posture
     features = raw.features if raw is not None else None
     geometry = None

@@ -112,7 +112,7 @@ class RitmoReproduccionTest(unittest.TestCase):
 
 
 class ModoCacheadoTest(unittest.TestCase):
-    def _crear_evento(self, directorio):
+    def _crear_evento(self, directorio, deteccion=None):
         carpeta = directorio / "temporal"
         carpeta.mkdir()
         lineas_manifest = []
@@ -124,7 +124,7 @@ class ModoCacheadoTest(unittest.TestCase):
         for i in range(2):
             probar_web.cv2.imwrite(str(carpeta / f"frame_{i:08d}.jpg"), img)
         cache = directorio / "cache.jsonl"
-        det = {"bbox_xyxy": [10, 10, 40, 40], "confidence": 0.9, "keypoints": [[20, 15, 0.9]] * 17}
+        det = deteccion or {"bbox_xyxy": [10, 10, 40, 40], "confidence": 0.9, "keypoints": [[20, 15, 0.9]] * 17}
         lineas = [json.dumps({"type": "header", "cache_id": probar_web.CACHE_ID, "split": "train"})]
         for i, ts in enumerate([0, 125_000_000]):
             lineas.append(json.dumps({"type": "frame", "timestamp_ns": ts, "frame_index": i, "detections": [det]}))
@@ -148,6 +148,37 @@ class ModoCacheadoTest(unittest.TestCase):
             )
             json.dumps(estado)
             self.assertEqual(rep.nombres(), ["test__evento"])
+            # La permanencia cacheada es real por track (no un contador a
+            # cero fijo): el gestor multi-track existe y el estado es el suyo.
+            self.assertIsNotNone(rep._permanencia_multi)
+            self.assertIn(estado["estado"], ("IDLE", "ACCUMULATING", "ALERTED", "BLOCKED"))
+
+    def test_permanencia_cacheada_acredita_tiempo_con_observaciones_fundadas(self):
+        # Persona tumbada según el evaluador geométrico (no el motor sombra):
+        # tronco horizontal y caja ancha en dos fotogramas separados 125 ms.
+        puntos = [[30, 15, 0.9]] * 17
+        puntos[5] = [20, 15, 0.9]
+        puntos[6] = [35, 15, 0.9]
+        puntos[11] = [45, 17, 0.9]
+        puntos[12] = [60, 17, 0.9]
+        det_tumbada = {
+            "bbox_xyxy": [10, 5, 80, 30], "confidence": 0.9, "keypoints": puntos,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = self._crear_evento(Path(tmp), deteccion=det_tumbada)
+            args = argparse.Namespace(
+                kconf=0.5, persistencia_s=3.0, jpg_calidad=85,
+                dispositivo="cpu", camara=None,
+            )
+            rep = probar_web.Reproductor(
+                [Path("test__evento")], None, args, eventos_cache=[evento]
+            )
+            rep.frame_jpeg()
+            rep.frame_jpeg()
+            estado = rep.estado()
+            self.assertTrue(estado["suelo"])
+            self.assertEqual(estado["estado"], "ACCUMULATING")
+            self.assertGreaterEqual(estado["acreditado_s"], 0.1)
 
     def test_cache_pacing_uses_timestamp_delta_not_fixed_fps(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -170,6 +201,48 @@ class ModoCacheadoTest(unittest.TestCase):
 
             rep.frame_jpeg()  # último: no hay siguiente delta que esperar
             self.assertEqual(rep._ritmo.espera(), 0.0)
+
+
+class DibujoProporcionalTest(unittest.TestCase):
+    def test_panel_no_tapa_el_fotograma_pequeno(self):
+        import numpy as np
+
+        from entrega_v2.contracts import Detection, Keypoint, Observation, State
+        from entrega_v2.reglas.permanencia import TimerStatus, TimerUpdate
+        from visor_comun import ResultadoFrame
+
+        puntos = tuple(Keypoint(x=160.0, y=120.0, confidence=0.9) for _ in range(17))
+        deteccion = Detection(
+            bbox=(100.0, 80.0, 220.0, 160.0), confidence=0.9, keypoints=puntos
+        )
+        observacion = Observation(
+            event_ns=0, session_id="test", episode_key="ep-1",
+            state=State.CLEAR_UPRIGHT, reason=None,
+        )
+        actualizacion = TimerUpdate(
+            status=TimerStatus.IDLE, alerted=False, credited_ns=0,
+            rearm_credited_ns=0, alert=None, reason=None,
+        )
+        imagen = np.full((240, 320, 3), 80, dtype="uint8")
+        dibujada = probar_web.dibujar_resultado(
+            imagen,
+            ResultadoFrame((deteccion,), observacion, actualizacion),
+            fps=8.0, fuente="evento_prueba", avisos=0, persistencia_s=3.0,
+        )
+        self.assertEqual(dibujada.shape, imagen.shape)
+        pixeles_negros = int((dibujada == 0).all(axis=2).sum())
+        fraccion_panel = pixeles_negros / (320 * 240)
+        # Antes: panel fijo 320x118 = 49 % del fotograma. Ahora debe ser
+        # una esquina proporcional claramente menor.
+        self.assertLess(fraccion_panel, 0.15)
+
+    def test_lista_distingue_etiqueta_real_de_diagnostico_historico(self):
+        html = (RAIZ_ENTREGA / "assets" / "web" / "prueba.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("diag. anterior", html)
+        self.assertIn("caída real", html)
+        self.assertNotIn("${ev.stratum || ev.label}", html)
 
 
 class VideosDelManifiestoTest(unittest.TestCase):

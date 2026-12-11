@@ -27,6 +27,7 @@ from visor_comun import (
     SuavizadorDibujo,
     agregar_argumentos_comunes,
     aviso_de_salida,
+    crear_permanencia_multi,
     dibujar_resultado,
 )
 
@@ -111,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         tolerar_huecos=args.tolerar_huecos,
     )
     motor_sombra = crear_motor_prueba()
+    permanencia_multi = crear_permanencia_multi(args, bilateral_sombra=True)
 
     print(
         "AVISO: umbrales provisionales de prueba; no son la decisión "
@@ -123,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     avisos = 0
     fallos_seguidos = 0
     ultimo_estado = None
-    estados_tracks: dict[int, tuple[str, str, str | None]] = {}
+    estados_tracks: dict[int, tuple[str, str, str | None, str | None, float | None]] = {}
     inicio = time.perf_counter()
     periodo_s = 1.0 / args.fps_objetivo if args.fps_objetivo > 0 else 0.0
     siguiente_turno = inicio
@@ -160,20 +162,47 @@ def main(argv: list[str] | None = None) -> int:
                 break
             frames += 1
             fallos_seguidos = 0
+            permanencia_todos = (
+                permanencia_multi.actualizar(
+                    shadow_update.tracks,
+                    event_ns=event_ns,
+                    session_id="camara-prueba",
+                )
+                if shadow_update.tracks
+                else {}
+            )
+            ids_presentes = {track.track_id for track in shadow_update.tracks}
+            permanencia = {
+                track_id: resultado_perm
+                for track_id, resultado_perm in permanencia_todos.items()
+                if track_id in ids_presentes
+            }
             for track in shadow_update.tracks:
+                resultado_perm = permanencia.get(track.track_id)
                 estado_track = (
                     track.raw_posture.posture.value
                     if track.raw_posture is not None
                     else "UNKNOWN",
                     track.fall.status.value,
                     track.fall.reason or track.stabilized_posture.reason,
+                    resultado_perm.actualizacion.status.value
+                    if resultado_perm is not None
+                    else None,
+                    round(resultado_perm.actualizacion.credited_ns / 1e9, 1)
+                    if resultado_perm is not None
+                    else None,
                 )
                 if estados_tracks.get(track.track_id) != estado_track:
-                    posture, fall_status, reason = estado_track
+                    posture, fall_status, reason, perm_estado, perm_acreditado = estado_track
                     reason_text = f" ({reason})" if reason else ""
+                    perm_text = (
+                        f" · permanencia {perm_estado} {perm_acreditado:.1f} s"
+                        if perm_estado is not None
+                        else ""
+                    )
                     print(
                         f"  ID {track.track_id}: {posture} · "
-                        f"{fall_status}{reason_text}"
+                        f"{fall_status}{reason_text}{perm_text}"
                     )
                     estados_tracks[track.track_id] = estado_track
                 if track.fall.event is not None:
@@ -181,8 +210,19 @@ def main(argv: list[str] | None = None) -> int:
                         f"  AVISO DE CAÍDA ID {track.track_id} "
                         f"({track.fall.reason or 'evento confirmado'})"
                     )
+                if (
+                    resultado_perm is not None
+                    and resultado_perm.actualizacion.alert is not None
+                ):
+                    avisos += 1
+                    print(
+                        f"  AVISO PERMANENCIA ID {track.track_id} "
+                        f"a los {event_ns / 1e9:.2f} s de reloj"
+                    )
 
-            if resultado.actualizacion.alert is not None:
+            if permanencia:
+                pass  # Los avisos por track ya se han contado arriba.
+            elif resultado.actualizacion.alert is not None:
                 avisos += 1
                 print(
                     f"  AVISO a los {event_ns / 1e9:.2f} s de reloj "
@@ -209,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
                     kconf=args.kconf,
                     suavizador=suavizador,
                     shadow_update=shadow_update,
+                    permanencia_por_track=permanencia or None,
                 )
                 cv2.imshow("entrega_v2 - prueba con camara", mostrado)
                 tecla = cv2.waitKey(1) & 0xFF

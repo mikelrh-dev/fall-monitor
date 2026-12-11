@@ -37,6 +37,8 @@ from entrega_v2.reglas import (  # noqa: E402
     GeometryEvaluator,
     TimerUpdate,
 )
+from entrega_v2.reglas.permanencia_multi import PermanenciaMultiTrack  # noqa: E402
+from entrega_v2.reglas.rasgos_pose import extract_pose_features  # noqa: E402
 
 # Colores BGR de OpenCV.
 VERDE = (0, 200, 0)
@@ -295,6 +297,67 @@ class ResultadoFrame:
     actualizacion: TimerUpdate
 
 
+def criterios_geometria_desde_args(args) -> GeometryCriteria:
+    """Criterios geométricos desde los argumentos comunes de los visores."""
+    kconf = getattr(args, "kconf", 0.5)
+    return GeometryCriteria(
+        min_trunk_keypoint_conf=kconf,
+        min_leg_keypoint_conf=kconf,
+        box_aspect_min=getattr(args, "aspecto_min", 1.1),
+        trunk_angle_max_deg=getattr(args, "angulo_max", 60.0),
+        min_leg_extension_deg=getattr(args, "extension_min", 160.0),
+        min_association_iou=getattr(args, "iou_min", 0.3),
+    )
+
+
+class EvaluadorPermanenciaBilateral(GeometryEvaluator):
+    """Variante experimental de los visores de prueba (bilateral_sombra_35_0.4).
+
+    `FLOOR` si cualquier lado fiable muestra tronco ≥35° con aspecto ≥0,4
+    (mismo criterio que la postura `LYING` del detector, por lado). El resto
+    de estados conserva la lógica original con los criterios de los visores
+    (60°/1,1) como referencia. Ojo: esto acredita *horizontal persistente*;
+    estar tumbado en cama o sofá también lo cumple — no es evidencia de
+    suelo literal (ver docs/DIAGNOSTICO_VISOR_WEB.md).
+    """
+
+    def _postura(self, deteccion):
+        rasgos = extract_pose_features(
+            deteccion,
+            confidence_threshold=self._criteria.min_trunk_keypoint_conf,
+        )
+        aspecto = rasgos.bbox_aspect_ratio
+        if aspecto is not None and aspecto >= 0.4:
+            for lado in (rasgos.left, rasgos.right):
+                if (
+                    lado.shoulder is not None
+                    and lado.hip is not None
+                    and lado.trunk_angle_deg is not None
+                    and lado.trunk_angle_deg >= 35.0
+                ):
+                    return State.FLOOR, None
+        return super()._postura(deteccion)
+
+
+def crear_permanencia_multi(args, *, bilateral_sombra: bool = False) -> PermanenciaMultiTrack:
+    """Gestor de permanencia por track con los parámetros de los visores.
+
+    Por defecto usa el evaluador original (60°/1,1 de los argumentos). Con
+    ``bilateral_sombra=True`` (solo visores de prueba) usa la variante
+    bilateral experimental; ningún default de producción cambia.
+    """
+    return PermanenciaMultiTrack(
+        criterios_geometria_desde_args(args),
+        persistence_s=getattr(args, "persistencia_s", 3.0),
+        rearm_s=getattr(args, "rearme_s", 2.0),
+        max_gap_s=getattr(args, "max_gap_s", 0.5),
+        tolerar_huecos=getattr(args, "tolerar_huecos", False),
+        clase_evaluador=(
+            EvaluadorPermanenciaBilateral if bilateral_sombra else GeometryEvaluator
+        ),
+    )
+
+
 class Procesador:
     """Pose + geometría + temporizador para una sesión de prueba.
 
@@ -473,6 +536,7 @@ def dibujar_resultado(
     kconf: float = 0.5,
     suavizador: SuavizadorDibujo | None = None,
     shadow_update=None,
+    permanencia_por_track=None,
 ):
     """Dibuja caja, esqueleto y panel de estado sobre una copia del frame.
 
@@ -503,9 +567,23 @@ def dibujar_resultado(
             for deteccion in resultado.detecciones
         ]
 
-    for caja, puntos in dibujos:
+    tracks_by_detection = (
+        {id(track.detection): track for track in shadow_update.tracks}
+        if shadow_update is not None
+        else {}
+    )
+    for indice_dibujo, (caja, puntos) in enumerate(dibujos):
         x1, y1, x2, y2 = (int(valor) for valor in caja)
-        cv2.rectangle(lienzo, (x1, y1), (x2, y2), color, grosor_caja)
+        color_deteccion = color
+        if permanencia_por_track and indice_dibujo < len(resultado.detecciones):
+            track_origen = tracks_by_detection.get(
+                id(resultado.detecciones[indice_dibujo])
+            )
+            if track_origen is not None and track_origen.track_id in permanencia_por_track:
+                color_deteccion = COLOR_POR_ESTADO[
+                    permanencia_por_track[track_origen.track_id].observacion.state
+                ]
+        cv2.rectangle(lienzo, (x1, y1), (x2, y2), color_deteccion, grosor_caja)
 
         fiables = [confianza >= kconf for _, _, confianza in puntos]
 
@@ -539,9 +617,6 @@ def dibujar_resultado(
             cv2.circle(lienzo, centro, radio, AMARILLO, -1, cv2.LINE_AA)
 
     if shadow_update is not None:
-        tracks_by_detection = {
-            id(track.detection): track for track in shadow_update.tracks
-        }
         for detection in resultado.detecciones:
             track = tracks_by_detection.get(id(detection))
             if track is None:
@@ -556,8 +631,17 @@ def dibujar_resultado(
             reason = track.fall.reason or track.stabilized_posture.reason
             if reason:
                 label += f" | {reason}"
+            if permanencia_por_track and track.track_id in permanencia_por_track:
+                acreditado = (
+                    permanencia_por_track[track.track_id].actualizacion.credited_ns / 1e9
+                )
+                label += f" | {acreditado:.1f} s suelo"
             x1, y1, _, _ = (int(value) for value in detection.bbox)
-            origin_y = max(18, y1 - 8)
+            escala_texto = max(0.5, min(1.0, min(ancho, alto) / 720))
+            fuente_etiqueta = 0.48 * escala_texto
+            origin_y = max(
+                round(18 * escala_texto) + 6, y1 - round(8 * escala_texto)
+            )
             color = (
                 ROJO
                 if track.fall.status.value == "CONFIRMED"
@@ -566,89 +650,122 @@ def dibujar_resultado(
                 else VERDE
             )
             (label_width, label_height), _ = cv2.getTextSize(
-                label, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1
+                label, cv2.FONT_HERSHEY_SIMPLEX, fuente_etiqueta, 1
             )
+            etiqueta_x = max(0, min(x1, ancho - label_width - 6))
             cv2.rectangle(
                 lienzo,
-                (x1, max(0, origin_y - label_height - 5)),
-                (min(ancho, x1 + label_width + 6), origin_y + 4),
+                (etiqueta_x, max(0, origin_y - label_height - 5)),
+                (min(ancho, etiqueta_x + label_width + 6), origin_y + 4),
                 (0, 0, 0),
                 -1,
             )
             cv2.putText(
                 lienzo,
                 label,
-                (x1 + 3, origin_y),
+                (etiqueta_x + 3, origin_y),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.48,
+                fuente_etiqueta,
                 color,
                 1,
                 cv2.LINE_AA,
             )
 
-    cv2.rectangle(lienzo, (0, 0), (min(ancho, 560), 118), (0, 0, 0), -1)
-    cv2.putText(
-        lienzo,
-        f"{fuente}  {fps:4.1f} fps",
-        (10, 24),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.6,
-        BLANCO,
-        1,
-        cv2.LINE_AA,
-    )
-    cv2.putText(
-        lienzo,
-        _texto_estado(resultado.actualizacion),
-        (10, 52),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.7,
-        color,
-        2,
-        cv2.LINE_AA,
-    )
+    # Panel de estado proporcional a la resolución: a 720p ocupa lo mismo
+    # que siempre; en fotogramas pequeños se reduce (fuente, grosor y caja
+    # medidos del texto) para no tapar a la persona. En vídeos bajos la
+    # línea de detalle (avisos/umbral/motivo) se omite del vídeo: en la web
+    # ya se muestra fuera, en las tarjetas de diagnóstico.
+    escala_texto = max(0.5, min(1.0, min(ancho, alto) / 720))
+    paso_linea = max(14, round(27 * escala_texto))
+    margen = max(5, round(10 * escala_texto))
+    # En modo multi-track el panel resume al track con más tiempo acreditado
+    # (o ya alertado); el detalle por persona va en las etiquetas y tarjetas.
+    actualizacion_panel = resultado.actualizacion
+    observacion_panel = resultado.observacion
+    texto_estado_panel = _texto_estado(actualizacion_panel)
+    if permanencia_por_track:
+        track_rep, resultado_rep = max(
+            permanencia_por_track.items(),
+            key=lambda elemento: (
+                elemento[1].actualizacion.alerted,
+                elemento[1].actualizacion.credited_ns,
+            ),
+        )
+        actualizacion_panel = resultado_rep.actualizacion
+        observacion_panel = resultado_rep.observacion
+        texto_estado_panel = f"ID {track_rep} {_texto_estado(actualizacion_panel)}"
+    lineas_panel = [
+        (f"{fuente}  {fps:4.1f} fps", 0.6 * escala_texto, 1, BLANCO),
+        (
+            texto_estado_panel,
+            0.7 * escala_texto,
+            max(1, round(2 * escala_texto)),
+            color,
+        ),
+    ]
+    motivo = resultado.observacion.reason
+    detalle = f"motivo: {motivo}" if motivo else ""
+    if alto >= 400:
+        lineas_panel.append(
+            (
+                f"avisos: {avisos}   umbral: {persistencia_s:.0f} s   {detalle}",
+                0.55 * escala_texto,
+                1,
+                BLANCO,
+            )
+        )
     # Aviso inmediato de suelo: se pinta en cuanto el fotograma actual
     # clasifica a la persona tumbada, sin esperar a la persistencia. Al
     # levantarse vuelve a CLEAR/UPRIGHT y el texto desaparece solo.
     if (
-        resultado.observacion.state is State.FLOOR
-        and not resultado.actualizacion.alerted
+        observacion_panel.state is State.FLOOR
+        and not actualizacion_panel.alerted
     ):
-        acreditado = resultado.actualizacion.credited_ns / 1e9
+        acreditado = actualizacion_panel.credited_ns / 1e9
+        lineas_panel.append(
+            (
+                f"SUELO DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
+                0.6 * escala_texto,
+                max(1, round(2 * escala_texto)),
+                AMARILLO,
+            )
+        )
+    anchura_panel = 0
+    for texto, tamanyo, grosor, _color in lineas_panel:
+        (ancho_texto, _), _ = cv2.getTextSize(
+            texto, cv2.FONT_HERSHEY_SIMPLEX, tamanyo, grosor
+        )
+        anchura_panel = max(anchura_panel, ancho_texto)
+    altura_panel = margen + paso_linea * len(lineas_panel) + round(6 * escala_texto)
+    cv2.rectangle(
+        lienzo, (0, 0), (min(ancho, anchura_panel + 2 * margen), altura_panel),
+        (0, 0, 0), -1,
+    )
+    for indice, (texto, tamanyo, grosor, color_texto) in enumerate(lineas_panel):
         cv2.putText(
             lienzo,
-            f"SUELO DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
-            (10, 106),
+            texto,
+            (margen, margen + paso_linea * (indice + 1) - round(6 * escala_texto)),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
-            AMARILLO,
-            2,
+            tamanyo,
+            color_texto,
+            grosor,
             cv2.LINE_AA,
         )
-    motivo = resultado.observacion.reason
-    detalle = f"motivo: {motivo}" if motivo else ""
-    cv2.putText(
-        lienzo,
-        f"avisos: {avisos}   umbral: {persistencia_s:.0f} s   {detalle}",
-        (10, 78),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.55,
-        BLANCO,
-        1,
-        cv2.LINE_AA,
-    )
 
-    if resultado.actualizacion.alert is not None:
+    if actualizacion_panel.alert is not None:
         texto = "PERMANENCIA EN SUELO"
+        tamanyo_alerta = 1.0 * max(0.6, min(1.2, ancho / 1280))
         (ancho_texto, _), _ = cv2.getTextSize(
-            texto, cv2.FONT_HERSHEY_SIMPLEX, 1.0, 3
+            texto, cv2.FONT_HERSHEY_SIMPLEX, tamanyo_alerta, 3
         )
         cv2.putText(
             lienzo,
             texto,
-            ((ancho - ancho_texto) // 2, 150),
+            ((ancho - ancho_texto) // 2, max(altura_panel + 24, round(150 * escala_texto))),
             cv2.FONT_HERSHEY_SIMPLEX,
-            1.0,
+            tamanyo_alerta,
             ROJO,
             3,
             cv2.LINE_AA,

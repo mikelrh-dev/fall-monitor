@@ -558,8 +558,16 @@ function pintarTracks(tracks) {
     motivo.textContent =
       track.fall_reason || track.stabilized_reason || track.raw_reason ||
       "Sin motivo adicional.";
-
-    tarjeta.append(encabezado, postura, persistencia, motivo);
+    tarjeta.append(encabezado, postura, persistencia);
+    if (track.permanencia_estado) {
+      const permanencia = document.createElement("p");
+      permanencia.textContent =
+        `Permanencia: ${track.permanencia_estado} · ` +
+        `${Number(track.permanencia_acreditado_s || 0).toFixed(1)} s acreditados` +
+        (track.permanencia_motivo ? ` · ${track.permanencia_motivo}` : "");
+      tarjeta.append(permanencia);
+    }
+    tarjeta.append(motivo);
     contenedor.append(tarjeta);
   }
 }
@@ -665,7 +673,12 @@ async function cargarLista() {
       if (ev) {
         const sub = document.createElement("span"); sub.className = "sub";
         const outcome = (ev.notas || "").match(/diag: ([^;]+)/);
-        sub.textContent = `${ev.dataset} · ${ev.stratum || ev.label} · ${outcome ? outcome[1] : ""}`;
+        // Ojo: `label` es la etiqueta real del evento; `diag:` en notas es
+        // el resultado de una evaluación histórica anterior, no el actual.
+        const etiquetaReal = ev.label === "fall" ? "caída real"
+          : ev.label === "not_fallen" ? "no caída" : (ev.label || "");
+        sub.textContent = `${ev.dataset} · ${etiquetaReal} · diag. anterior: ${outcome ? outcome[1] : "—"}`;
+        elemento.title = `Evento: ${nombre}\nEtiqueta real: ${ev.label || "—"}\nEstrato: ${ev.stratum || "—"}\nDiagnóstico histórico: ${outcome ? outcome[1] : "—"}`;
         elemento.appendChild(sub);
       }
       elemento.addEventListener("click", () => accion("/seleccionar?i=" + indice));

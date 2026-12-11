@@ -35,6 +35,7 @@ from visor_comun import (  # el propio directorio está en sys.path
     Procesador,
     SuavizadorDibujo,
     agregar_argumentos_comunes,
+    crear_permanencia_multi,
     dibujar_resultado,
 )
 from motor_prueba import crear_motor_prueba
@@ -270,6 +271,8 @@ class Reproductor:
         self._lector: LectorSinBuffer | None = None
         self._secuencia_vista = 0
         self._procesador: Procesador | None = None
+        self._permanencia_multi = None
+        self._permanencia_tracks: dict = {}
         self._frame = None
         self._ancho = 0
         self._alto = 0
@@ -362,6 +365,21 @@ class Reproductor:
                     ),
                 },
                 "modo_cacheado": self._eventos_cache is not None,
+                "permanencia_tracks": [
+                    {
+                        "track_id": track_id,
+                        "estado": resultado.actualizacion.status.value,
+                        "acreditado_s": round(
+                            resultado.actualizacion.credited_ns / 1e9, 3
+                        ),
+                        "suelo": resultado.observacion.state.value == "FLOOR",
+                        "motivo": resultado.observacion.reason
+                        or resultado.actualizacion.reason,
+                    }
+                    for track_id, resultado in sorted(
+                        self._permanencia_tracks.items()
+                    )
+                ],
                 "evento": (
                     {
                         k: str(v)
@@ -465,6 +483,8 @@ class Reproductor:
             tolerar_huecos=self._args.tolerar_huecos,
         )
         self._motor_sombra = crear_motor_prueba()
+        self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
+        self._permanencia_tracks = {}
 
     def _abrir_cacheado(self, evento) -> None:
         """Prepara un evento cacheado: JPEGs del temporal + detecciones de caché.
@@ -505,6 +525,13 @@ class Reproductor:
         self._inicio_video = time.perf_counter()
         self._ritmo.reiniciar()
         self._motor_sombra = crear_motor_prueba()
+        # Permanencia por track en modo cacheado: un GeometryEvaluator +
+        # FloorTimer por identificador del multi-track, alimentados con las
+        # detecciones cacheadas (sin YOLO) y solo desde la geometría de cada
+        # detección. Independiente del detector de caídas: nunca se convierte
+        # LYING/CONFIRMED en FLOOR ni se abona tiempo sin observar al track.
+        self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
+        self._permanencia_tracks = {}
         kconf = self._motor_sombra._confidence_threshold
 
     def _mensaje_apertura(self) -> str:
@@ -631,6 +658,9 @@ class Reproductor:
                     f"{self._sesion_base}-vuelta-{self._vueltas}"
                 )
                 self._motor_sombra.reset()
+                if self._permanencia_multi is not None:
+                    self._permanencia_multi.reiniciar()
+                self._permanencia_tracks = {}
                 self._suavizador.reiniciar()
                 self._diagnostico_sombra = None
                 self._estado = "IDLE"
@@ -652,6 +682,9 @@ class Reproductor:
             # bucle del evento: nueva vuelta con motor reiniciado
             self._cache_pos = 0
             self._motor_sombra.reset()
+            if self._permanencia_multi is not None:
+                self._permanencia_multi.reiniciar()
+            self._permanencia_tracks = {}
             self._suavizador.reiniciar()
             self._diagnostico_sombra = None
             self._fps_proceso = 0.0
@@ -676,29 +709,68 @@ class Reproductor:
         kconf = getattr(self._args, "kconf", 0.5)
         self._frame_id += 1
         self._instante_s = ts / 1e9
+        # Permanencia por track, independiente del detector de caídas: cada
+        # identificador reutiliza su GeometryEvaluator+FloorTimer y solo
+        # acredita con sus propias observaciones FLOOR. El resumen visible
+        # es el track presente con más tiempo acreditado (o ya alertado);
+        # el detalle por persona va en las tarjetas.
+        permanencia_todos = (
+            self._permanencia_multi.actualizar(
+                shadow_update.tracks, event_ns=ts, session_id=self._sesion_base
+            )
+            if self._permanencia_multi is not None
+            else {}
+        )
+        ids_presentes = {track.track_id for track in shadow_update.tracks}
+        permanencia = {
+            track_id: resultado_perm
+            for track_id, resultado_perm in permanencia_todos.items()
+            if track_id in ids_presentes
+        }
+        self._permanencia_tracks = permanencia
         self._diagnostico_sombra = serializar_diagnostico(
             shadow_update, detecciones, confidence_threshold=kconf,
             event_ns=ts, session_id=self._sesion_base, engine=self._motor_sombra,
+            permanencia_por_track=permanencia or None,
         )
-        # estado mostrado: en modo cacheado el aviso es el del motor sombra (CONFIRMED);
-        # se conserva el contador de avisos del temporizador en 0 y se expone fall_event.
-        self._estado = shadow_update.fall.status.value
-        self._motivo = shadow_update.fall.reason or shadow_update.stabilized_posture.reason
-        self._acreditado_s = 0.0
-        self._en_suelo = shadow_update.stabilized_posture.posture.value == "LYING"
+        if permanencia:
+            track_rep, resultado_rep = max(
+                permanencia.items(),
+                key=lambda elemento: (
+                    elemento[1].actualizacion.alerted,
+                    elemento[1].actualizacion.credited_ns,
+                ),
+            )
+            observacion = resultado_rep.observacion
+            actualizacion = resultado_rep.actualizacion
+            self._estado = actualizacion.status.value
+            self._motivo = observacion.reason or actualizacion.reason
+            self._acreditado_s = actualizacion.credited_ns / 1e9
+            self._en_suelo = any(
+                r.observacion.state is State.FLOOR for r in permanencia.values()
+            )
+        else:
+            from entrega_v2.reglas.permanencia import TimerStatus, TimerUpdate
+
+            observacion = Observation(
+                event_ns=ts, session_id=self._sesion_base,
+                episode_key="sin-track", state=State.UNKNOWN,
+                reason="sin_track_elegible",
+            )
+            actualizacion = TimerUpdate(
+                status=TimerStatus.IDLE, alerted=False, credited_ns=0,
+                rearm_credited_ns=0, alert=None, reason="sin_track_elegible",
+            )
+            self._estado = actualizacion.status.value
+            self._motivo = observacion.reason
+            self._acreditado_s = 0.0
+            self._en_suelo = False
         if shadow_update.fall.event is not None:
             self._avisos += 1
             self._registrar_alerta(ts)
-        # dibujo: reutiliza dibujar_resultado con una observacion neutra derivada de la postura
         from visor_comun import ResultadoFrame
-        from entrega_v2.reglas.permanencia import TimerUpdate, TimerStatus
-        postura = shadow_update.stabilized_posture.posture.value
-        estado_obs = State.FLOOR if postura == "LYING" else (State.CLEAR_UPRIGHT if postura == "STANDING" else State.UNKNOWN)
-        obs = Observation(event_ns=ts, session_id=self._sesion_base, episode_key=self._sesion_base, state=estado_obs, reason=self._motivo)
-        tu = TimerUpdate(status=TimerStatus.ALERTED if shadow_update.fall.event is not None else TimerStatus.IDLE,
-                         alerted=shadow_update.fall.event is not None, credited_ns=0, rearm_credited_ns=0,
-                         alert=None, reason=self._motivo)
-        resultado = ResultadoFrame(detecciones, obs, tu)
+
+        resultado = ResultadoFrame(detecciones, observacion, actualizacion)
         self._frames_medidos += 1
         transcurrido = time.perf_counter() - self._inicio_medida
         if transcurrido >= 1.0:
@@ -707,7 +779,8 @@ class Reproductor:
         anotado = dibujar_resultado(imagen, resultado, fps=self._fps_proceso, fuente=self.nombre_fuente,
                                     avisos=self._avisos, persistencia_s=getattr(self._args, "persistencia_s", 3.0),
                                     kconf=kconf, suavizador=self._suavizador,
-                                    shadow_update=shadow_update)
+                                    shadow_update=shadow_update,
+                                    permanencia_por_track=permanencia or None)
         _dibujar_confianzas(anotado, detecciones, kconf)
         ok, bufer = cv2.imencode(".jpg", anotado, [int(cv2.IMWRITE_JPEG_QUALITY), getattr(self._args, "jpg_calidad", 90)])
         if ok:
@@ -773,6 +846,26 @@ class Reproductor:
             # Cadencia de visualización por el reloj del vídeo; el coste de
             # inferencia se descuenta de la espera y nunca se suma a ella.
             self._ritmo.programar(1.0 / self._fps_video)
+            # Permanencia por track (multi-track): cada identificador tiene
+            # su propio evaluador+temporizador, alimentados solo con la
+            # geometría de su detección. Sin tracks multi-track se conserva
+            # exactamente el camino single-track del Procesador.
+            permanencia_todos = (
+                self._permanencia_multi.actualizar(
+                    shadow_update.tracks,
+                    event_ns=event_ns,
+                    session_id=self._procesador.sesion,
+                )
+                if self._permanencia_multi is not None and shadow_update.tracks
+                else {}
+            )
+            ids_presentes = {track.track_id for track in shadow_update.tracks}
+            permanencia = {
+                track_id: resultado_perm
+                for track_id, resultado_perm in permanencia_todos.items()
+                if track_id in ids_presentes
+            }
+            self._permanencia_tracks = permanencia
             self._diagnostico_sombra = serializar_diagnostico(
                 shadow_update,
                 resultado.detecciones,
@@ -780,22 +873,49 @@ class Reproductor:
                 event_ns=event_ns,
                 session_id=self._procesador.sesion,
                 engine=self._motor_sombra,
+                permanencia_por_track=permanencia or None,
             )
-            self._estado = resultado.actualizacion.status.value
-            self._motivo = resultado.observacion.reason
-            self._acreditado_s = resultado.actualizacion.credited_ns / 1e9
-            self._en_suelo = resultado.observacion.state is State.FLOOR
-            if resultado.actualizacion.alert is not None:
-                self._avisos += 1
-                self._registrar_alerta(event_ns)
-                # En vídeo el tiempo es el del clip; en cámara, reloj real.
-                # Mezclar las dos etiquetas hacía incomparables los avisos.
-                unidad = "de reloj" if self._camara else "de vídeo"
-                print(
-                    f"  AVISO en {self.nombre_fuente} "
-                    f"a los {event_ns / 1e9:.2f} s {unidad}",
-                    flush=True,
+            if permanencia:
+                track_rep, resultado_rep = max(
+                    permanencia.items(),
+                    key=lambda elemento: (
+                        elemento[1].actualizacion.alerted,
+                        elemento[1].actualizacion.credited_ns,
+                    ),
                 )
+                self._estado = resultado_rep.actualizacion.status.value
+                self._motivo = (
+                    resultado_rep.observacion.reason
+                    or resultado_rep.actualizacion.reason
+                )
+                self._acreditado_s = resultado_rep.actualizacion.credited_ns / 1e9
+                self._en_suelo = any(
+                    r.observacion.state is State.FLOOR for r in permanencia.values()
+                )
+                for track_id, resultado_perm in permanencia.items():
+                    if resultado_perm.actualizacion.alert is not None:
+                        self._avisos += 1
+                        self._registrar_alerta(event_ns)
+                        unidad = "de reloj" if self._camara else "de vídeo"
+                        print(
+                            f"  AVISO permanencia ID {track_id} en "
+                            f"{self.nombre_fuente} a los {event_ns / 1e9:.2f} s {unidad}",
+                            flush=True,
+                        )
+            else:
+                self._estado = resultado.actualizacion.status.value
+                self._motivo = resultado.observacion.reason
+                self._acreditado_s = resultado.actualizacion.credited_ns / 1e9
+                self._en_suelo = resultado.observacion.state is State.FLOOR
+                if resultado.actualizacion.alert is not None:
+                    self._avisos += 1
+                    self._registrar_alerta(event_ns)
+                    unidad = "de reloj" if self._camara else "de vídeo"
+                    print(
+                        f"  AVISO en {self.nombre_fuente} "
+                        f"a los {event_ns / 1e9:.2f} s {unidad}",
+                        flush=True,
+                    )
 
             if self._camara:
                 self._diagnostico_camara(
@@ -819,6 +939,7 @@ class Reproductor:
                 kconf=self._args.kconf,
                 suavizador=self._suavizador,
                 shadow_update=shadow_update,
+                permanencia_por_track=permanencia or None,
             )
             _dibujar_confianzas(
                 anotado, resultado.detecciones, self._args.kconf
@@ -951,16 +1072,28 @@ def _crear_handler(reproductor: Reproductor):
 
 
 def _dibujar_confianzas(imagen, detecciones, umbral: float) -> None:
-    """Etiqueta la confianza en el visor web, sin cambiar otros visores."""
+    """Etiqueta la confianza en el visor web, sin cambiar otros visores.
+
+    Fuente y desplazamiento proporcionales al tamaño del fotograma y
+    posición recortada dentro de la imagen, para no desbordar los bordes
+    ni invadir el panel en vídeos pequeños.
+    """
+    alto, ancho = imagen.shape[:2]
+    escala = max(0.55, min(1.0, min(ancho, alto) / 720))
+    tamanyo = 0.4 * escala
+    desplazamiento = max(2, round(5 * escala))
+    (ancho_texto, _), _ = cv2.getTextSize("0.00", cv2.FONT_HERSHEY_SIMPLEX, tamanyo, 1)
     for detection in detecciones:
         for point in detection.keypoints:
             color = (0, 200, 0) if point.confidence >= umbral else (0, 0, 255)
+            x = min(max(0, int(point.x) + desplazamiento), max(0, ancho - ancho_texto - 2))
+            y = min(max(10, int(point.y) - desplazamiento), max(10, alto - 2))
             cv2.putText(
                 imagen,
                 f"{point.confidence:.2f}",
-                (int(point.x) + 5, int(point.y) - 5),
+                (x, y),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.4,
+                tamanyo,
                 color,
                 1,
                 cv2.LINE_AA,

@@ -141,7 +141,7 @@ archivos.
 El reproductor y el visor de cámara comparten el motor experimental y la
 configuración seleccionada `configs/visor_prueba.json`. El modo de prueba
 muestra cajas, esqueletos, IDs, postura, estado de caída y motivo por persona.
-Esto no cambia el motor de permanencia ni el default single-track del runtime.
+Esto no cambia la lógica interna del motor de permanencia ni el default single-track del runtime: en los visores, cada track tiene su propio estado y contador de permanencia (independiente del detector de caídas, sin transferir tiempo entre personas), visible en las tarjetas y en la etiqueta de cada caja.
 
 La reproducción va a 1x: la cadencia de visualización se calcula con los
 timestamps de la fuente y descuenta el tiempo que ya costó procesar cada
