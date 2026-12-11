@@ -45,6 +45,11 @@ Alternativas si se prioriza otra cosa: `multivia_aspecto` si no se acepta ningun
 extra sobre la actual; `bilateral_sombra_35_0.4` si se acepta el máximo de sensibilidad
 (90,8 % evaluable) a cambio de 45 falsas alertas.
 
+> **Re-medición tras S21 (huecos no abonados):** al eliminar la acreditación de huecos breves,
+> la bilateral baja a 193/217 (88,9 %) con 44 falsas alertas y la actual a 122/217 con 29.
+> El orden de variantes y la conclusión no cambian; las cifras de la tabla son las originales
+> (con abono de huecos) y las nuevas están en `INFORME_CALIBRACION.md`.
+
 **Estado (2026-12-11):** el usuario autorizó integrar `bilateral_sombra_35_0.4` como
 configuración *experimental* de permanencia en los visores de prueba (web y cámara), por
 priorizar sensibilidad. Los defaults de producción y el camino single-track no cambian.

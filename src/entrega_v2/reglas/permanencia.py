@@ -195,8 +195,9 @@ class FloorTimer:
                 <= self._max_gap_ns
             ):
                 # Duda breve sobre la misma persona: no se descarta lo
-                # acumulado. El hueco no se abona aquí; se abonará al volver
-                # a FLOOR si sigue dentro de max_gap.
+                # acumulado, pero el hueco tampoco se abona al volver a FLOOR
+                # (nunca se acredita tiempo sin una observación FLOOR válida
+                # que lo delimite por ambos lados de forma continua).
                 self._last_state = observation.state
                 return self._update(None, "postura no concluyente breve")
             self._reset_episode()
@@ -287,10 +288,10 @@ class FloorTimer:
                     return self._update(
                         None, "hueco mayor que max_gap: acumulación reiniciada"
                     )
-                if self._tolerar_huecos:
-                    # Demo con confirmación humana: el hueco breve se abona
-                    # (acotado por max_gap) para que "3 s" sea tiempo real.
-                    self._credited_ns += hueco
+                # Con tolerancia el episodio se conserva, pero el hueco no
+                # se abona: solo cuentan intervalos entre observaciones
+                # FLOOR consecutivas (la rama de arriba). El tiempo de la
+                # duda/ausencia breve nunca suma al acreditado.
 
         self._last_floor_event_ns = observation.event_ns
         self._last_state = State.FLOOR

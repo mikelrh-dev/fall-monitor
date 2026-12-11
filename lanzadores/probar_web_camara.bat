@@ -47,7 +47,7 @@ echo  - El movil y este equipo deben estar en la misma red wifi.
 echo  - IP Webcam tiene que estar "Start server" (pantalla encendida).
 echo  - Windows puede pedir permiso de firewall: acepta la red privada.
 echo.
-echo El visor usa CPU por defecto para no competir con el entrenamiento YOLO.
+echo El visor usa GPU (CUDA) por defecto con models\best.pt.
 echo.
 
 rem Los argumentos de la linea de comandos se aplican despues y mandan.
@@ -56,8 +56,8 @@ rem Mismos umbrales que el lanzador de videos (--tolerar-huecos y los valores
 rem por defecto del visor): la decision tiene que ser la misma en los dos. La
 rem camara solo aporta otro reloj y otra escena, no otras reglas.
 "%PY%" scripts\probar_web.py ^
-    --pesos models\pesos\yolo26s-pose.pt ^
-    --dispositivo cpu ^
+    --pesos models\best.pt ^
+    --dispositivo cuda ^
     --camara "http://%MOVIL%:%PUERTO_MOVIL%/video" ^
     --tolerar-huecos ^
     --host 0.0.0.0 ^
@@ -75,8 +75,8 @@ rem ultralytics: %PYTHON%, entorno pia-gpu, .venv del paquete y PATH.
 set "PY="
 for %%C in (
     "%PYTHON%"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "%~dp0..\.venv\Scripts\python.exe"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C

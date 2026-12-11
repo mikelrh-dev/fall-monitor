@@ -485,7 +485,7 @@ def escribir_informe(informe: dict, ruta: Path) -> None:
         "",
         "Detalle por evento y variante en el JSON de `salidas/`.",
         "Las métricas de la sombra reproducidas en este replay están en el mismo JSON",
-        "(`metricas_sombra_congeladas`) y deben coincidir con TP352/FP60/FN41/TN199.",
+        "(`metricas_sombra_congeladas`) y corresponden a la caché evaluada en esta ejecución.",
         "",
     ]
     ruta.write_text("\n".join(lineas), encoding="utf-8")

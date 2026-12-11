@@ -159,8 +159,8 @@
   }
   .tarjeta-alerta button.si { border-color: var(--verde); color: var(--verde); }
   .tarjeta-alerta button.no { border-color: var(--rojo); color: var(--rojo); }
-  /* Aviso inmediato de suelo: no es una caída, solo informa de que la
-     persona está en el suelo y cuánto falta para confirmarla. */
+  /* Aviso inmediato de horizontal: no es una caída ni prueba de suelo;
+     solo informa de la persistencia horizontal y cuánto falta para confirmarla. */
   .tarjeta-suelo {
     margin: 0 16px 12px;
     padding: 12px 14px;
@@ -317,8 +317,8 @@
       <p class="nota-diagnostico">Esperando tracks…</p>
     </div>
     <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
-      <strong>EN EL SUELO</strong>
-      <span id="suelo-texto">confirmando caída…</span>
+      <strong>EN HORIZONTAL</strong>
+      <span id="suelo-texto">confirmando permanencia…</span>
       <span class="barra-progreso"><span id="suelo-barra"></span></span>
     </div>
     <div class="tarjeta-alerta" id="alerta" hidden>
@@ -475,6 +475,7 @@ function textoDiagnostico(datos) {
       : "sin candidato; el motor no aporta otro motivo"
   );
   const lineas = [
+    `Origen del resultado: ${etiquetaOrigen(d.origen_resultado)}`,
     `Vídeo: ${(d.event_ns / 1e9).toFixed(2)} s · fotograma ${datos.fotograma}`,
     `Seguimiento: ${d.tracking_continuous ? "continuo" : "interrumpido"} · motivo: ${d.tracking_reason || "sin incidencia"}`,
     `Postura instantánea: ${etiquetaPostura(d.raw_posture)} · motivo: ${d.raw_reason || "—"}`,
@@ -585,6 +586,14 @@ function etiquetaPostura(postura) {
   })[postura] || "No disponible";
 }
 
+function etiquetaOrigen(origen) {
+  return ({
+    multi_track: "multi-track experimental",
+    legacy_single_track: "legacy single-track (respaldo)",
+    sin_track_elegible: "sin track elegible",
+  })[origen] || "sin clasificar";
+}
+
 function etiquetaCaida(estado) {
   return ({
     NORMAL: "Sin candidato",
@@ -602,7 +611,7 @@ function pintarSuelo(datos) {
     return;
   }
   $("suelo-texto").textContent =
-    "confirmando caída: " + datos.acreditado_s.toFixed(1) + " / " +
+    "horizontal persistente: " + datos.acreditado_s.toFixed(1) + " / " +
     datos.umbral_s + " s";
   const fraccion = datos.umbral_s > 0
     ? Math.min(1, datos.acreditado_s / datos.umbral_s)
@@ -618,7 +627,8 @@ function pintarAlertas(alertas) {
   const tarjeta = $("alerta");
   if (alertaActual) {
     $("alerta-texto").textContent =
-      "ALERTA a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
+      (alertaActual.tipo === "permanencia" ? "ALERTA DE PERMANENCIA" : "ALERTA DE CAÍDA") +
+      " a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
     tarjeta.hidden = false;
   } else {
     tarjeta.hidden = true;

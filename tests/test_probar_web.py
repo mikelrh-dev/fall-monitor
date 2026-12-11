@@ -112,7 +112,7 @@ class RitmoReproduccionTest(unittest.TestCase):
 
 
 class ModoCacheadoTest(unittest.TestCase):
-    def _crear_evento(self, directorio, deteccion=None):
+    def _crear_evento(self, directorio, deteccion=None, sin_detecciones=False):
         carpeta = directorio / "temporal"
         carpeta.mkdir()
         lineas_manifest = []
@@ -127,7 +127,7 @@ class ModoCacheadoTest(unittest.TestCase):
         det = deteccion or {"bbox_xyxy": [10, 10, 40, 40], "confidence": 0.9, "keypoints": [[20, 15, 0.9]] * 17}
         lineas = [json.dumps({"type": "header", "cache_id": probar_web.CACHE_ID, "split": "train"})]
         for i, ts in enumerate([0, 125_000_000]):
-            lineas.append(json.dumps({"type": "frame", "timestamp_ns": ts, "frame_index": i, "detections": [det]}))
+            lineas.append(json.dumps({"type": "frame", "split": "train", "timestamp_ns": ts, "frame_index": i, "detections": [] if sin_detecciones else [det]}))
         lineas.append(json.dumps({"type": "complete", "frame_count": 2}))
         cache.write_text("\n".join(lineas) + "\n", encoding="utf-8")
         return {"event_id": "test__evento", "dataset": "test", "stratum": "test", "label": "fall", "subject": "s", "group": "g", "camara_o_vista": "", "carpeta_temporal": carpeta, "ruta_cache": cache, "video_local": directorio / "video.mp4", "estado_cache": "completada", "notas": ""}
@@ -145,6 +145,11 @@ class ModoCacheadoTest(unittest.TestCase):
             self.assertTrue(rep._motor_sombra._settings.tracking.multi_track_enabled)
             self.assertEqual(
                 estado["diagnostico_sombra"]["tracks"][0]["track_id"], 1
+            )
+            # El umbral mostrado es el del motor (config), no el de argumentos.
+            self.assertEqual(
+                estado["diagnostico_sombra"]["confidence_threshold"],
+                rep._motor_sombra._confidence_threshold,
             )
             json.dumps(estado)
             self.assertEqual(rep.nombres(), ["test__evento"])
@@ -180,6 +185,72 @@ class ModoCacheadoTest(unittest.TestCase):
             self.assertEqual(estado["estado"], "ACCUMULATING")
             self.assertGreaterEqual(estado["acreditado_s"], 0.1)
 
+    def test_origen_multi_track_visible_en_estado_y_diagnostico(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = self._crear_evento(Path(tmp))
+            args = argparse.Namespace(
+                kconf=0.5, persistencia_s=3.0, jpg_calidad=85,
+                dispositivo="cpu", camara=None,
+            )
+            rep = probar_web.Reproductor(
+                [Path("test__evento")], None, args, eventos_cache=[evento]
+            )
+            rep.frame_jpeg()
+            estado = rep.estado()
+            self.assertEqual(estado["origen_resultado"], "multi_track")
+            self.assertEqual(
+                estado["diagnostico_sombra"]["origen_resultado"], "multi_track"
+            )
+
+    def test_origen_sin_track_visible_cuando_no_hay_detecciones(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = self._crear_evento(Path(tmp), sin_detecciones=True)
+            args = argparse.Namespace(
+                kconf=0.5, persistencia_s=3.0, jpg_calidad=85,
+                dispositivo="cpu", camara=None,
+            )
+            rep = probar_web.Reproductor(
+                [Path("test__evento")], None, args, eventos_cache=[evento]
+            )
+            rep.frame_jpeg()
+            estado = rep.estado()
+            self.assertEqual(estado["origen_resultado"], "sin_track_elegible")
+            self.assertEqual(
+                estado["diagnostico_sombra"]["origen_resultado"],
+                "sin_track_elegible",
+            )
+
+    def test_cache_sin_complete_se_rechaza_con_mensaje_claro(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = self._crear_evento(Path(tmp))
+            lineas = evento["ruta_cache"].read_text(encoding="utf-8").splitlines()
+            evento["ruta_cache"].write_text(
+                "\n".join(lineas[:-1]) + "\n", encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                probar_web._iter_cache_frames(evento["ruta_cache"])
+            args = argparse.Namespace(
+                kconf=0.5, persistencia_s=3.0, jpg_calidad=85,
+                dispositivo="cpu", camara=None,
+            )
+            with self.assertRaisesRegex(RuntimeError, "caché no válida"):
+                probar_web.Reproductor(
+                    [Path("test__evento")], None, args, eventos_cache=[evento]
+                )
+
+    def test_cache_con_recuento_inconsistente_se_rechaza(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = self._crear_evento(Path(tmp))
+            lineas = evento["ruta_cache"].read_text(encoding="utf-8").splitlines()
+            cierre = json.loads(lineas[-1])
+            cierre["frame_count"] = 99
+            lineas[-1] = json.dumps(cierre)
+            evento["ruta_cache"].write_text(
+                "\n".join(lineas) + "\n", encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "conteo de frames no coincide"):
+                probar_web._iter_cache_frames(evento["ruta_cache"])
+
     def test_cache_pacing_uses_timestamp_delta_not_fixed_fps(self):
         with tempfile.TemporaryDirectory() as tmp:
             evento = self._crear_evento(Path(tmp))
@@ -201,6 +272,64 @@ class ModoCacheadoTest(unittest.TestCase):
 
             rep.frame_jpeg()  # último: no hay siguiente delta que esperar
             self.assertEqual(rep._ritmo.espera(), 0.0)
+
+
+class GuardiaPuertoTest(unittest.TestCase):
+    def test_puerto_ocupado_se_detecta_y_libre_pasa(self):
+        import socket
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sonda:
+            sonda.bind(("127.0.0.1", 0))
+            puerto = sonda.getsockname()[1]
+            with self.assertRaises(OSError):
+                probar_web._comprobar_puerto_libre("127.0.0.1", puerto)
+        probar_web._comprobar_puerto_libre("127.0.0.1", puerto)
+
+
+class AlertasSeparadasTest(unittest.TestCase):
+    def test_tipos_separados_deduplicados_y_limpieza_al_reelegir(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            evento = ModoCacheadoTest()._crear_evento(Path(tmp))
+            args = argparse.Namespace(
+                kconf=0.5, persistencia_s=3.0, jpg_calidad=85,
+                dispositivo="cpu", camara=None,
+            )
+            rep = probar_web.Reproductor(
+                [Path("test__evento")], None, args, eventos_cache=[evento]
+            )
+
+            def track(estado, con_evento):
+                return SimpleNamespace(
+                    track_id=1,
+                    fall=SimpleNamespace(
+                        status=SimpleNamespace(value=estado),
+                        event=object() if con_evento else None,
+                    ),
+                )
+
+            # Dos eventos de caída seguidos del mismo track: solo uno avisa.
+            rep._registrar_alertas_sombra(
+                SimpleNamespace(tracks=[track("CONFIRMED", True)]), 0
+            )
+            rep._registrar_alertas_sombra(
+                SimpleNamespace(tracks=[track("CONFIRMED", True)]), 125_000_000
+            )
+            rep._registrar_alerta(0, tipo="permanencia", track_id=1, estado="ALERTED")
+            estado = rep.estado()
+            self.assertEqual(estado["avisos"], 2)
+            self.assertEqual(estado["avisos_caida"], 1)
+            self.assertEqual(estado["avisos_permanencia"], 1)
+            self.assertEqual(
+                [a["tipo"] for a in estado["alertas"]], ["caida", "permanencia"]
+            )
+
+            # Al volver a abrir el evento se limpian contador e historial.
+            rep.seleccionar(0)
+            estado = rep.estado()
+            self.assertEqual(estado["avisos"], 0)
+            self.assertEqual(estado["alertas"], [])
 
 
 class DibujoProporcionalTest(unittest.TestCase):
@@ -279,6 +408,394 @@ class VideosDelManifiestoTest(unittest.TestCase):
             eventos = probar_web.cargar_eventos_cache(manifiesto)
             self.assertEqual(eventos[0]["video_local"].name, "edf__x.mp4")
             self.assertTrue(eventos[0]["video_local"].is_absolute())
+
+
+class LanzadoresInferenciaBATest(unittest.TestCase):
+    """Los 4 BAT de inferencia usan el especializado en CUDA; el cacheado no."""
+
+    BAT_INFERENCIA = (
+        "probar_web.bat",
+        "probar_web_red.bat",
+        "probar_web_camara.bat",
+        "probar_camara.bat",
+    )
+
+    def test_los_cuatro_bat_de_inferencia_usan_best_pt_cuda_y_pct_al_final(self):
+        for nombre in self.BAT_INFERENCIA:
+            with self.subTest(bat=nombre):
+                texto = (RAIZ_ENTREGA / "lanzadores" / nombre).read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn(r"--pesos models\best.pt", texto)
+                self.assertIn("--dispositivo cuda", texto)
+                self.assertNotIn("yolo26s-pose", texto)
+                self.assertNotIn("--dispositivo cpu", texto)
+                # %* va el último: lo de la línea de comandos manda.
+                self.assertLess(texto.index(r"models\best.pt"), texto.index("%*"))
+                self.assertLess(texto.index("--dispositivo cuda"), texto.index("%*"))
+                linea_pct = [
+                    l for l in texto.splitlines() if "%*" in l
+                ][-1]
+                self.assertTrue(linea_pct.rstrip().endswith("%*"), linea_pct)
+
+    def test_el_bat_cacheado_queda_sin_pesos_ni_cuda(self):
+        texto = (RAIZ_ENTREGA / "lanzadores" / "probar_web_cacheado.bat").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("--pesos", texto)
+        self.assertNotIn("--dispositivo cuda", texto)
+        self.assertNotIn("best.pt", texto)
+
+
+class MuestreadorVideoTest(unittest.TestCase):
+    """Rejilla de 8 FPS al leer: misma selección que `sampled_frames`."""
+
+    def test_pos_msec_a_25_fps_selecciona_en_la_rejilla(self):
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        seleccionados = []
+        for indice in range(30):
+            seleccionado, ts_ns = muestreador.considerar(indice * 40.0)
+            if seleccionado:
+                seleccionados.append((indice, ts_ns))
+        # Rejilla 0,125,250,...: primer fotograma en/cada tras cada instante.
+        self.assertEqual(
+            [i for i, _ in seleccionados], [0, 4, 7, 10, 13, 16, 19, 22, 25, 29]
+        )
+        self.assertEqual(seleccionados[1], (4, 160_000_000))
+        self.assertEqual(seleccionados[2], (7, 280_000_000))
+
+    def test_sin_pos_msec_usa_indice_entre_fps(self):
+        muestreador = probar_web._MuestreadorVideo(fps_video=30.0)
+        seleccionados = []
+        for indice in range(20):
+            seleccionado, ts_ns = muestreador.considerar(None)
+            if seleccionado:
+                seleccionados.append((indice, ts_ns))
+        self.assertEqual(seleccionados[0], (0, 0))
+        self.assertEqual(seleccionados[1][0], 4)
+        self.assertEqual(seleccionados[1][1], round(4 / 30 * 1e9))
+        self.assertEqual(seleccionados[2][0], 8)
+
+    def test_equivale_a_sampled_frames_en_secuencia_irregular(self):
+        from entrega_v2.experimentacion.predicciones import sampled_frames
+
+        posiciones = [0.0, 10.0, 90.0, 130.0, 131.0, 260.0, 500.0, 501.0, 502.0, 1000.0, 1120.0, 2000.0]
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        obtenidos = []
+        for indice, pos in enumerate(posiciones):
+            seleccionado, ts_ns = muestreador.considerar(pos)
+            if seleccionado:
+                obtenidos.append((indice, ts_ns))
+        esperados = [
+            (indice, ts_ns)
+            for indice, ts_ns, _ in sampled_frames(
+                [(i, int(round(p * 1e6)), i) for i, p in enumerate(posiciones)],
+                sample_fps=8.0,
+            )
+        ]
+        self.assertEqual(obtenidos, esperados)
+
+    def test_pos_msec_no_monotono_cae_a_indice_entre_fps(self):
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        self.assertEqual(muestreador.considerar(0.0), (True, 0))
+        self.assertEqual(muestreador.considerar(40.0), (False, 40_000_000))
+        # 10 ms retrocede respecto a 40 ms: manda el índice (2/25 = 80 ms).
+        self.assertEqual(muestreador.considerar(10.0), (False, 80_000_000))
+
+    def test_reiniciar_vuelve_a_seleccionar_el_primer_fotograma(self):
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        muestreador.considerar(0.0)
+        muestreador.considerar(40.0)
+        muestreador.reiniciar()
+        self.assertEqual(muestreador.considerar(0.0), (True, 0))
+        self.assertEqual(muestreador.considerar(40.0), (False, 40_000_000))
+
+
+class CapturaVideoFalsa:
+    """Vídeo falso: `get(POS_MSEC)` da la posición del puntero antes de leer."""
+
+    def __init__(self, total=30, ms_por_frame=40.0):
+        self._pos = 0
+        self._total = total
+        self._ms = ms_por_frame
+        self.llamadas_set = []
+
+    def isOpened(self):
+        return True
+
+    def get(self, propiedad):
+        if propiedad == probar_web.cv2.CAP_PROP_POS_MSEC:
+            return self._pos * self._ms
+        if propiedad == probar_web.cv2.CAP_PROP_POS_FRAMES:
+            return self._pos
+        if propiedad == probar_web.cv2.CAP_PROP_FPS:
+            return 25.0
+        return 0.0
+
+    def set(self, propiedad, valor):
+        self.llamadas_set.append((propiedad, valor))
+        if propiedad == probar_web.cv2.CAP_PROP_POS_FRAMES and valor == 0:
+            self._pos = 0
+        return True
+
+    def read(self):
+        if self._pos < self._total:
+            frame = self._pos
+            self._pos += 1
+            return True, frame
+        return False, None
+
+    def release(self):
+        pass
+
+
+class LeerSiguienteMuestreoTest(unittest.TestCase):
+    def test_leer_siguiente_solo_entrega_seleccionados_y_rebobina(self):
+        from types import SimpleNamespace
+
+        rep = object.__new__(probar_web.Reproductor)
+        reinicios = []
+        rep._captura = CapturaVideoFalsa(total=30)
+        rep._camara = None
+        rep._eventos_cache = None
+        rep._fps_video = 25.0
+        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        rep._ts_video_ns = None
+        rep._instante_s = 0.0
+        rep._frame = None
+        rep._vueltas = 0
+        rep._sesion_base = "video-prueba"
+        rep._procesador = SimpleNamespace(
+            reiniciar=lambda sesion: reinicios.append(sesion)
+        )
+        rep._motor_sombra = SimpleNamespace(
+            reset=lambda: reinicios.append("motor")
+        )
+        rep._permanencia_multi = None
+        rep._permanencia_tracks = {}
+        rep._suavizador = SimpleNamespace(reiniciar=lambda: None)
+        rep._ritmo = probar_web.RitmoReproduccion()
+        rep._diagnostico_sombra = None
+        rep._estado = "INICIANDO"
+        rep._motivo = None
+        rep._acreditado_s = 0.0
+        rep._alertas = []
+        rep._siguiente_alerta = 0
+        rep._avisos = 0
+        rep._avisos_caida = 0
+        rep._avisos_permanencia = 0
+        rep._alerta_caida_activa = set()
+        rep._alerta_permanencia_activa = set()
+
+        seleccionados = []
+        marcas = []
+        for _ in range(20):
+            ts_ns = rep._leer_siguiente()
+            seleccionados.append(rep._frame)
+            marcas.append(ts_ns)
+            if len(seleccionados) > 1 and rep._frame == 0:
+                break
+        self.assertEqual(
+            seleccionados, [0, 4, 7, 10, 13, 16, 19, 22, 25, 29, 0]
+        )
+        self.assertEqual(marcas[1], 160_000_000)
+        self.assertEqual(marcas[-1], 0)
+        self.assertEqual(rep._vueltas, 1)
+        self.assertIn("motor", reinicios)
+
+
+    def test_sin_get_en_la_captura_usa_el_respaldo_por_indice(self):
+        from types import SimpleNamespace
+
+        class CapturaSinGet:
+            def __init__(self, total=12):
+                self._restan = list(range(total))
+                self.llamadas_set = []
+
+            def set(self, propiedad, valor):
+                self.llamadas_set.append((propiedad, valor))
+                return True
+
+            def read(self):
+                if self._restan:
+                    return True, self._restan.pop(0)
+                return False, None
+
+            def release(self):
+                pass
+
+        rep = object.__new__(probar_web.Reproductor)
+        rep._captura = CapturaSinGet()
+        rep._camara = None
+        rep._eventos_cache = None
+        rep._fps_video = 25.0
+        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        rep._ts_video_ns = None
+        rep._instante_s = 0.0
+        rep._frame = None
+        rep._vueltas = 0
+        rep._sesion_base = "video-prueba"
+        rep._procesador = None
+        rep._motor_sombra = SimpleNamespace(reset=lambda: None)
+        rep._permanencia_multi = None
+        rep._permanencia_tracks = {}
+        rep._suavizador = SimpleNamespace(reiniciar=lambda: None)
+        rep._ritmo = probar_web.RitmoReproduccion()
+
+        ts = rep._leer_siguiente()
+        self.assertEqual((rep._frame, ts), (0, 0))
+        ts = rep._leer_siguiente()
+        self.assertEqual((rep._frame, ts), (4, 160_000_000))
+
+    def test_al_abrir_el_primer_fotograma_queda_seleccionado_con_su_ts(self):
+        import numpy as np
+        from unittest import mock
+
+        class CapturaConForma(CapturaVideoFalsa):
+            def read(self):
+                if self._pos < self._total:
+                    valor = self._pos
+                    self._pos += 1
+                    return True, np.full((2, 2, 3), valor, dtype="uint8")
+                return False, None
+
+        captura = CapturaConForma(total=30)
+        args = argparse.Namespace(
+            conf=0.25, imgsz=1280, dispositivo="cpu", kconf=0.5,
+            aspecto_min=1.1, angulo_max=60.0, extension_min=160.0,
+            iou_min=0.3, persistencia_s=3.0, rearme_s=2.0,
+            max_gap_s=0.5, tolerar_huecos=False, jpg_calidad=85,
+        )
+        with mock.patch.object(
+            probar_web.cv2, "VideoCapture", lambda ruta: captura
+        ):
+            rep = probar_web.Reproductor([Path("video.mp4")], object(), args)
+        self.assertEqual(int(rep._frame[0, 0, 0]), 0)
+        self.assertEqual(rep._ts_video_ns, 0)
+        self.assertEqual(rep._instante_s, 0.0)
+        ts = rep._leer_siguiente()
+        self.assertEqual((int(rep._frame[0, 0, 0]), ts), (4, 160_000_000))
+
+
+class EventoNsCamaraTest(unittest.TestCase):
+    def test_rebasa_el_instante_de_captura_al_origen_monotonico(self):
+        # El origen es un monotonic_ns (mismo reloj que el sello del lector),
+        # no un perf_counter: en Windows ambos relojes tienen orígenes
+        # distintos y mezclarlos desplazaría el timeline de la cámara.
+        origen_ns = 1_000_000_000_000
+        instante = origen_ns + 125_000_000
+        self.assertEqual(
+            probar_web._evento_ns_camara(instante, origen_ns), 125_000_000
+        )
+        self.assertIsNone(probar_web._evento_ns_camara(None, origen_ns))
+        # Capturado justo antes del origen: nunca negativo.
+        self.assertEqual(probar_web._evento_ns_camara(origen_ns - 5, origen_ns), 0)
+
+
+class CamaraWebInstanteTest(unittest.TestCase):
+    def test_frame_jpeg_usa_el_instante_de_captura_como_event_ns(self):
+        import numpy as np
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from entrega_v2.contracts import State
+
+        frame = np.zeros((8, 8, 3), dtype="uint8")
+        inicio_video = 1000.0
+        inicio_video_ns = int(inicio_video * 1e9)
+        instante_captura = inicio_video_ns + 125_000_000
+        eventos = []
+
+        observacion = SimpleNamespace(state=State.CLEAR_UPRIGHT, reason=None)
+        actualizacion = SimpleNamespace(
+            status=SimpleNamespace(value="IDLE"),
+            credited_ns=0,
+            alert=None,
+            reason=None,
+        )
+        resultado = SimpleNamespace(
+            detecciones=(), observacion=observacion, actualizacion=actualizacion
+        )
+
+        def procesar(imagen, frame_id, event_ns):
+            eventos.append(event_ns)
+            return resultado
+
+        class LectorCamaraFalso:
+            @property
+            def instante_ns(self):
+                return instante_captura
+
+            @property
+            def descartados(self):
+                return 7
+
+            def nueva(self, secuencia_vista):
+                return frame, secuencia_vista + 1
+
+        rep = object.__new__(probar_web.Reproductor)
+        rep._lock = __import__("threading").Lock()
+        rep._eventos_cache = None
+        rep._camara = "http://camara/video"
+        rep._lector = LectorCamaraFalso()
+        rep._secuencia_vista = 0
+        rep._frame = None
+        rep._frame_id = 0
+        rep._instante_s = 0.0
+        rep._ts_video_ns = None
+        rep._muestreador = None
+        rep._fps_video = 25.0
+        rep._inicio_video = inicio_video
+        rep._inicio_video_ns = inicio_video_ns
+        rep._inicio_medida = time.perf_counter()
+        rep._frames_medidos = 0
+        rep._fps_proceso = 0.0
+        rep._ultimo_jpeg = None
+        rep._error = None
+        rep._pausado = False
+        rep._paso_pendiente = False
+        rep._ultimo_evento_ns = None
+        rep._firma_diagnostico = None
+        rep._diagnostico_sombra = None
+        rep._permanencia_multi = None
+        rep._permanencia_tracks = {}
+        rep._origen_resultado = "iniciando"
+        rep._estado = "INICIANDO"
+        rep._motivo = None
+        rep._acreditado_s = 0.0
+        rep._en_suelo = False
+        rep._avisos = 0
+        rep._avisos_caida = 0
+        rep._avisos_permanencia = 0
+        rep._alerta_caida_activa = set()
+        rep._alerta_permanencia_activa = set()
+        rep._alertas = []
+        rep._siguiente_alerta = 0
+        rep._ritmo = probar_web.RitmoReproduccion()
+        rep._suavizador = SimpleNamespace(reiniciar=lambda: None)
+        rep._procesador = SimpleNamespace(sesion="web-camara", procesar=procesar)
+        rep._motor_sombra = SimpleNamespace(
+            _confidence_threshold=0.5,
+            update=lambda dets, event_ns, session_id: SimpleNamespace(tracks=[]),
+        )
+        rep._args = argparse.Namespace(
+            persistencia_s=3.0, kconf=0.5, jpg_calidad=85
+        )
+        rep._indice = 0
+        rep._rutas = [Path("camara-ip")]
+        rep._ancho = 8
+        rep._alto = 8
+        rep._captura = None
+
+        with mock.patch.object(
+            probar_web, "dibujar_resultado", lambda imagen, *a, **k: imagen
+        ), mock.patch.object(
+            probar_web, "serializar_diagnostico", lambda *a, **k: {}
+        ):
+            jpeg = rep.frame_jpeg()
+        self.assertTrue(jpeg and jpeg[:2] == b"\xff\xd8")
+        self.assertEqual(eventos, [125_000_000])
+        self.assertEqual(rep.estado()["descartados_camara"], 7)
 
 
 if __name__ == "__main__":

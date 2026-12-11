@@ -236,7 +236,7 @@ class ToleranciaHuecosTest(unittest.TestCase):
         self.assertEqual(duda.credited_ns, 0)
         self.assertEqual(duda.reason, "postura no en suelo")
 
-    def test_duda_breve_conserva_y_abona_el_hueco(self):
+    def test_duda_breve_conserva_el_episodio_sin_abonar_el_hueco(self):
         timer = temporizador(max_gap_s=0.5, tolerar_huecos=True)
         timer.update(obs(0, State.FLOOR))
         timer.update(obs(200 * MS, State.FLOOR))
@@ -246,14 +246,19 @@ class ToleranciaHuecosTest(unittest.TestCase):
         self.assertEqual(duda.reason, "postura no concluyente breve")
 
         vuelve = timer.update(obs(400 * MS, State.FLOOR))
-        self.assertEqual(vuelve.credited_ns, 400 * MS)
+        # Conserva los 200 ms acreditados, pero los 200 ms desde la última
+        # FLOOR (que incluyen la duda) no se abonan.
+        self.assertEqual(vuelve.credited_ns, 200 * MS)
 
-        # 1 s real desde la primera FLOOR, con 100 ms de duda: avisa a los
-        # 1000 ms, no a los 1400 que tardaría el criterio estricto.
+        # Hacen falta otros 800 ms de FLOOR continua tras volver: avisa a
+        # los 1200 ms, no a los 1000 del criterio anterior que abonaba huecos.
         for t_ns in (600, 800, 1000):
             ultima = timer.update(obs(t_ns * MS, State.FLOOR))
+        self.assertIsNone(ultima.alert)
+        self.assertEqual(ultima.credited_ns, 800 * MS)
+        ultima = timer.update(obs(1200 * MS, State.FLOOR))
         self.assertIsNotNone(ultima.alert)
-        self.assertEqual(ultima.alert.event_ns, 1000 * MS)
+        self.assertEqual(ultima.alert.event_ns, 1200 * MS)
         self.assertEqual(ultima.credited_ns, 1000 * MS)
 
     def test_erguido_reinicia_aunque_se_toleren_huecos(self):

@@ -7,14 +7,14 @@ cd /d "%~dp0.."
 call :elegir_python
 if errorlevel 1 exit /b 2
 
-rem CPU por defecto: no competir con el entrenamiento YOLO activo.
+rem GPU (CUDA) por defecto con el peso especializado models\best.pt.
 rem Los argumentos de la linea de comandos se aplican despues y mandan.
 rem
 rem --tolerar-huecos: el mismo criterio que en la camara, para que un fotograma
 rem de postura no concluyente no reinicie el contador solo en uno de los dos.
 "%PY%" scripts\probar_web.py ^
-    --pesos models\pesos\yolo26s-pose.pt ^
-    --dispositivo cpu ^
+    --pesos models\best.pt ^
+    --dispositivo cuda ^
     --tolerar-huecos ^
     --puerto 8765 ^
     --abrir %*
@@ -29,8 +29,8 @@ rem ultralytics: %PYTHON%, entorno pia-gpu, .venv del paquete y PATH.
 set "PY="
 for %%C in (
     "%PYTHON%"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "%~dp0..\.venv\Scripts\python.exe"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C

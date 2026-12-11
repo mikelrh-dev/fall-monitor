@@ -1,5 +1,5 @@
 @echo off
-rem Visor local de webcam con el motor de reglas seleccionado y CPU por defecto.
+rem Visor local de webcam con el motor de reglas seleccionado y GPU (CUDA) por defecto.
 cd /d "%~dp0.."
 
 call :elegir_python
@@ -7,8 +7,9 @@ if errorlevel 1 exit /b 2
 
 "%PY%" scripts\probar_camara.py ^
     --indice 0 ^
-    --pesos models\pesos\yolo26s-pose.pt ^
-    --dispositivo cpu %*
+    --pesos models\best.pt ^
+    --dispositivo cuda ^
+    --tolerar-huecos %*
 
 if errorlevel 1 pause
 exit /b 0
@@ -17,8 +18,8 @@ exit /b 0
 set "PY="
 for %%C in (
     "%PYTHON%"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "%~dp0..\.venv\Scripts\python.exe"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C

@@ -11,6 +11,8 @@ hay polígonos ni exclusiones de muebles.
 from __future__ import annotations
 
 import argparse
+import functools
+import json
 import sys
 import threading
 import time
@@ -120,7 +122,7 @@ def agregar_argumentos_comunes(
         type=float,
         default=3.0,
         help=(
-            "segundos en suelo para avisar; 3 s es una demo para clips cortos, "
+            "segundos en horizontal para avisar; 3 s es una demo para clips cortos, "
             "no el contrato de 120 s"
         ),
     )
@@ -173,6 +175,10 @@ class LectorSinBuffer:
         self._condicion = threading.Condition()
         self._frame = None
         self._secuencia = 0
+        self._secuencia_entregada = 0
+        self._instante_captura_ns: int | None = None
+        self._instante_ns: int | None = None
+        self._descartados = 0
         self._error: str | None = None
         self._parar = threading.Event()
         self._captura = None
@@ -193,6 +199,22 @@ class LectorSinBuffer:
     def error(self) -> str | None:
         with self._condicion:
             return self._error
+
+    @property
+    def descartados(self) -> int:
+        """Fotogramas sobrescritos antes de que `nueva()` los entregara."""
+        with self._condicion:
+            return self._descartados
+
+    @property
+    def instante_ns(self) -> int | None:
+        """`monotonic_ns` de captura del último fotograma dado por `nueva()`.
+
+        Es `None` hasta la primera entrega: correlaciona el fotograma con
+        el instante en que se leyó, no con el (posterior) de procesado.
+        """
+        with self._condicion:
+            return self._instante_ns
 
     # -- lectura --------------------------------------------------------
 
@@ -251,8 +273,18 @@ class LectorSinBuffer:
                 continue
 
             fallos = 0
+            # El instante se toma al salir de read(), antes de pelear el
+            # cerrojo: es lo más cerca de la captura que puede medir el lector.
+            instante_captura_ns = time.monotonic_ns()
             with self._condicion:
+                if (
+                    self._frame is not None
+                    and self._secuencia > self._secuencia_entregada
+                ):
+                    # El fotograma pendiente nunca se pidió: se descarta.
+                    self._descartados += 1
                 self._frame = frame
+                self._instante_captura_ns = instante_captura_ns
                 self._secuencia += 1
                 self._error = None
                 self._condicion.notify_all()
@@ -278,6 +310,8 @@ class LectorSinBuffer:
         with self._condicion:
             if self._frame is None or self._secuencia == secuencia_vista:
                 return None, secuencia_vista
+            self._secuencia_entregada = self._secuencia
+            self._instante_ns = self._instante_captura_ns
             return self._frame, self._secuencia
 
     def close(self) -> None:
@@ -310,16 +344,38 @@ def criterios_geometria_desde_args(args) -> GeometryCriteria:
     )
 
 
+RUTA_CONFIG_PERMANENCIA_EXPERIMENTAL = (
+    RAIZ_ENTREGA / "configs" / "permanencia_experimental.json"
+)
+
+
+def cargar_config_bilateral(ruta: Path = RUTA_CONFIG_PERMANENCIA_EXPERIMENTAL) -> dict:
+    """Lee la configuración experimental bilateral compartida por los visores."""
+    documento = json.loads(ruta.read_text(encoding="utf-8"))
+    valores = documento.get("bilateral_sombra") or {}
+    tronco = float(valores.get("tronco_min_deg", 35.0))
+    aspecto = float(valores.get("aspecto_min", 0.4))
+    if not (0.0 < tronco <= 90.0 and aspecto > 0.0):
+        raise ValueError(f"configuración bilateral inválida: {valores!r}")
+    return {"tronco_min_deg": tronco, "aspecto_min": aspecto}
+
+
 class EvaluadorPermanenciaBilateral(GeometryEvaluator):
     """Variante experimental de los visores de prueba (bilateral_sombra_35_0.4).
 
-    `FLOOR` si cualquier lado fiable muestra tronco ≥35° con aspecto ≥0,4
-    (mismo criterio que la postura `LYING` del detector, por lado). El resto
-    de estados conserva la lógica original con los criterios de los visores
+    `FLOOR` si cualquier lado fiable muestra tronco ≥ umbral con aspecto ≥
+    umbral (mismo criterio que la postura `LYING` del detector, por lado;
+    umbrales desde `configs/permanencia_experimental.json`). El resto de
+    estados conserva la lógica original con los criterios de los visores
     (60°/1,1) como referencia. Ojo: esto acredita *horizontal persistente*;
     estar tumbado en cama o sofá también lo cumple — no es evidencia de
     suelo literal (ver docs/DIAGNOSTICO_VISOR_WEB.md).
     """
+
+    def __init__(self, criterios, *, tronco_min_deg=35.0, aspecto_min=0.4):
+        super().__init__(criterios)
+        self._tronco_min_deg = float(tronco_min_deg)
+        self._aspecto_min = float(aspecto_min)
 
     def _postura(self, deteccion):
         rasgos = extract_pose_features(
@@ -327,13 +383,13 @@ class EvaluadorPermanenciaBilateral(GeometryEvaluator):
             confidence_threshold=self._criteria.min_trunk_keypoint_conf,
         )
         aspecto = rasgos.bbox_aspect_ratio
-        if aspecto is not None and aspecto >= 0.4:
+        if aspecto is not None and aspecto >= self._aspecto_min:
             for lado in (rasgos.left, rasgos.right):
                 if (
                     lado.shoulder is not None
                     and lado.hip is not None
                     and lado.trunk_angle_deg is not None
-                    and lado.trunk_angle_deg >= 35.0
+                    and lado.trunk_angle_deg >= self._tronco_min_deg
                 ):
                     return State.FLOOR, None
         return super()._postura(deteccion)
@@ -346,15 +402,22 @@ def crear_permanencia_multi(args, *, bilateral_sombra: bool = False) -> Permanen
     ``bilateral_sombra=True`` (solo visores de prueba) usa la variante
     bilateral experimental; ningún default de producción cambia.
     """
+    if bilateral_sombra:
+        config = cargar_config_bilateral()
+        fabrica = functools.partial(
+            EvaluadorPermanenciaBilateral,
+            tronco_min_deg=config["tronco_min_deg"],
+            aspecto_min=config["aspecto_min"],
+        )
+    else:
+        fabrica = GeometryEvaluator
     return PermanenciaMultiTrack(
         criterios_geometria_desde_args(args),
         persistence_s=getattr(args, "persistencia_s", 3.0),
         rearm_s=getattr(args, "rearme_s", 2.0),
         max_gap_s=getattr(args, "max_gap_s", 0.5),
         tolerar_huecos=getattr(args, "tolerar_huecos", False),
-        clase_evaluador=(
-            EvaluadorPermanenciaBilateral if bilateral_sombra else GeometryEvaluator
-        ),
+        fabrica_evaluador=fabrica,
     )
 
 
@@ -522,7 +585,7 @@ class SuavizadorDibujo:
 def _texto_estado(actualizacion: TimerUpdate) -> str:
     estado = actualizacion.status.value
     acreditado = actualizacion.credited_ns / 1e9
-    return f"{estado}  {acreditado:5.1f} s en suelo"
+    return f"{estado}  {acreditado:5.1f} s en horizontal"
 
 
 def dibujar_resultado(
@@ -635,7 +698,7 @@ def dibujar_resultado(
                 acreditado = (
                     permanencia_por_track[track.track_id].actualizacion.credited_ns / 1e9
                 )
-                label += f" | {acreditado:.1f} s suelo"
+                label += f" | {acreditado:.1f} s horizontal"
             x1, y1, _, _ = (int(value) for value in detection.bbox)
             escala_texto = max(0.5, min(1.0, min(ancho, alto) / 720))
             fuente_etiqueta = 0.48 * escala_texto
@@ -725,7 +788,7 @@ def dibujar_resultado(
         acreditado = actualizacion_panel.credited_ns / 1e9
         lineas_panel.append(
             (
-                f"SUELO DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
+                f"HORIZONTAL DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
                 0.6 * escala_texto,
                 max(1, round(2 * escala_texto)),
                 AMARILLO,
@@ -755,7 +818,7 @@ def dibujar_resultado(
         )
 
     if actualizacion_panel.alert is not None:
-        texto = "PERMANENCIA EN SUELO"
+        texto = "PERMANENCIA EN HORIZONTAL"
         tamanyo_alerta = 1.0 * max(0.6, min(1.2, ancho / 1280))
         (ancho_texto, _), _ = cv2.getTextSize(
             texto, cv2.FONT_HERSHEY_SIMPLEX, tamanyo_alerta, 3

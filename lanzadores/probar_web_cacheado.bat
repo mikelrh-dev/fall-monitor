@@ -19,8 +19,8 @@ exit /b 0
 set "PY="
 for %%C in (
     "%PYTHON%"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "%~dp0..\.venv\Scripts\python.exe"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C

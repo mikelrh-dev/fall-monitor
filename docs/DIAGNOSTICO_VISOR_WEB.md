@@ -207,3 +207,62 @@ calibrarse una vez por cámara. Diseño propuesto, **no implementado** en esta t
    preparada; la lista heurística de candidatos necesita revisión visual para contar prevalencia real.
    La permanencia por track ya no se bloquea por ellos, pero siguen generando tracks `CANDIDATE`
    en el detector de caídas, cuya configuración permanece congelada.
+
+## 8. Lentitud de `probar_web.bat` (inferencia): diagnóstico sin cambios
+
+El BAT de inferencia (`--pesos models\pesos\yolo26s-pose.pt --dispositivo cpu`, `imgsz=1280`
+por defecto) reproduce a cámara lenta porque está **limitado por el procesado**, no por el
+ritmo de visualización: el reproductor procesa todos los fotogramas del vídeo en orden y sin
+esperas añadidas (ritmo por timestamps), así que su velocidad = fps de proceso ÷ fps del vídeo.
+
+Medición en este equipo, con el entrenamiento definitivo aún en curso en otro proceso
+(kernel de Jupyter con ~94.000 s de CPU acumulados; 16 hilos lógicos), 12 fotogramas de
+`le2i__Office_video_12` y prioridad baja:
+
+| Medida | Media |
+|---|---:|
+| YOLO26s en CPU @1280 (solo detect, ya en caliente) | ~357 ms/fotograma → ~2,8 fps |
+| YOLO26s en CPU @640 (solo detect) | ~128 ms → 7,8 fps |
+| YOLO26n en CPU @1280 / @640 (solo detect) | ~168 ms → 6,0 fps / ~62 ms → 16 fps |
+| Sombra multi-track | ~0,2 ms/fotograma |
+| Permanencia multi-track | ~0,1 ms/fotograma |
+| Dibujo + JPEG | ~0,8 ms/fotograma |
+
+Es decir, >99 % del tiempo es la inferencia YOLO en CPU a 1280; quitar geometrías duplicadas
+no movería la aguja. A 25 fps de vídeo, el resultado es ~0,11x (cámara lenta severa). El modo
+**cacheado no está afectado**: sigue a 8,12–8,15 fps efectivos (0,998–1,000x de su fuente),
+re-medido tras todos los cambios.
+
+Soluciones posibles (ninguna aplicada; requieren decisión):
+
+1. **Muestrear el vídeo a 8 fps antes de inferir** (como la caché, con la que la configuración
+   está calibrada): recorta el trabajo un ~68 % a 25 fps, pero a 1280 seguiría a ~0,35x por el
+   coste por fotograma. Es el cambio estructural correcto si se quiere revisar vídeo en CPU.
+2. **Bajar `imgsz` a 640** (`probar_web.bat --imgsz 640`): ~5x menos coste de detect; combinado
+   con muestreo a 8 fps puede acercarse a tiempo real en CPU. Cambia la entrada del modelo
+   respecto a la caché calibrada (1280): habría que revalidar métricas antes de adoptarlo.
+3. **Modelo n** (`--pesos models\yolo26n-pose.pt`): ~2x más rápido que el s a igual tamaño.
+4. **GPU cuando esté libre** (`--dispositivo cuda` tras el entrenamiento; el BAT ya protege
+   con margen de memoria): es la vía natural a tiempo real sin tocar nada más, no medida aquí
+   para no interferir con el entrenamiento en curso.
+5. Lo que **no** sirve de mucho: optimizar dibujo/JPEG/geometrías (<1 ms/fotograma medido),
+   ni tocar el ritmo de visualización (ya no añade esperas cuando el procesado manda).
+
+## 9. Correcciones S23: validación de cachés y origen visible del fallback
+
+- **Cachés truncadas ya no se aceptan en silencio.** `_iter_cache_frames` delega ahora en
+  `evaluar_reglas_cacheadas._read_event_cache` (la misma validación que usa la evaluación:
+  cabecera, marcador `complete`, recuento de fotogramas y split por frame). Sin `complete`,
+  truncada o con recuento inconsistente, la apertura del evento falla con
+  «caché no válida para ‹evento›: …» antes de reproducir nada; no se repara ninguna caché.
+  Las cachés válidas siguen funcionando (suite + navegador con `Fall_07`).
+- **Origen del resultado visible.** `/estado` y el diagnóstico incluyen `origen_resultado`:
+  `multi_track` (experimental, con permanencia bilateral por track), `legacy_single_track`
+  (respaldo del `Procesador` cuando no hay tracks elegibles en inferencia) o
+  `sin_track_elegible` (cacheado sin tracks). La primera línea del diagnóstico web lo muestra
+  como «Origen del resultado: …» y la consola de la cámara local marca `(legacy)` su línea
+  de estado. El fallback no se elimina ni cambian sus condiciones: solo se identifica.
+- **Impacto de no abonar huecos** (semántica S21, re-medido en la calibración): la variante
+  bilateral pasa de 197/217 a **193/217 (88,9 %)** alertas evaluables y 45→44 falsas;
+  la configuración actual, de 129→122 y 30→29. El detector de caídas no se ve afectado
+  (replay exacto TP352/FP60/FN41/TN199).

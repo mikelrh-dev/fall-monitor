@@ -138,3 +138,39 @@ textos deben rebajarse a «horizontal persistente» o llevar la salvedad visible
 
 Sin cambios de código en esta auditoría; sin commits; métricas del detector verificadas
 por replay exacto (TP 352 / FP 60 / FN 41 / TN 199) y suite completa verde (314 tests).
+
+## 11. Resolución (S21, tras autorización posterior)
+
+Corregido sin tocar el detector de caídas ni los umbrales bilaterales (nuevos umbrales en
+`configs/permanencia_experimental.json`, exactos 35°/0,4):
+
+1. **UI «suelo» → «horizontal»**: overlay, etiqueta de track, panel y tarjeta web dicen ahora
+   «en horizontal» / «horizontal persistente». Estar tumbado en cama o sofá acumula horizontal,
+   no suelo literal (limitación documentada).
+2. **Guardia de puerto**: sonda sin `SO_REUSEADDR` + servidor con `allow_reuse_address=False`;
+   un segundo arranque en el mismo puerto sale con error claro y código 2 (verificado en vivo).
+3. **`tolerar_huecos` unificado y sin abono de huecos**: los cinco BAT pasan `--tolerar-huecos`;
+   `FloorTimer` conserva el episodio ante dudas breves pero ya **no abona** el hueco al volver a
+   `FLOOR` (test actualizado). Impacto medido reejecutando la calibración: bilateral 197→**193/217**
+   alertas evaluables (90,8 %→88,9 %) y 45→44 falsas; actual 129→122 y 30→29.
+4. **Alertas separadas y deduplicadas**: `tipo` (`caida`/`permanencia`) y `track_id` en cada aviso,
+   contadores `avisos_caida`/`avisos_permanencia`, deduplicación por episodio de track en ambos
+   mecanismos y registro unificado en cacheado, inferencia, web-cámara y cámara local.
+5. **Limpieza al cambiar de vídeo y por vuelta**: `_reiniciar_alertas()` en aperturas y en los
+   bucles de ambos modos (contadores, historial e IDs a cero), además de los reinicios existentes.
+6. **Bloqueo post-alerta recuperable solo tras recuperación**: el gestor sustituye el temporizador
+   bloqueado de un track únicamente cuando observa `CLEAR_UPRIGHT` válido para ese mismo ID
+   (empieza de cero, sin transferir acreditación; la persona debe reacumular toda la persistencia
+   para re-alertar). Un ID distinto nunca hereda el contador anterior.
+7. **Cámara local**: segundos mostrados relativos a un origen monótono explícito; el gestor de
+   permanencia entra en el `try` de procesado como el resto.
+8. **Confianza mostrada en cacheado**: el diagnóstico usa el umbral del motor (config), no el de
+   argumentos del visor.
+9. **Excepciones de stream**: un fallo puntual se imprime y se reintenta (0,1 s) en vez de tumbar
+   el hilo; los fallos de procesado degradan al último fotograma con `error` visible en la UI.
+10. **BAT**: `.venv` del proyecto se prueba antes que la ruta absoluta `pia-gpu` (compatibilidad
+    mantenida como respaldo), y todos aceptan `--pesos/--dispositivo/--puerto` finales.
+
+Pendiente y no implementado: zonas suelo/cama/sofá (§6 del diagnóstico del visor, solo diseño),
+integración en el runtime de producción (solo plan en `docs/PLAN_INTEGRACION_RUNTIME.md`) y
+validación de la variante con partición por grupos no vista durante su elección.

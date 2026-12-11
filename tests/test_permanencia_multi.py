@@ -224,6 +224,45 @@ class PermanenciaMultiTrackTest(unittest.TestCase):
         self.assertIs(salidas[-1][2].actualizacion.status, TimerStatus.ALERTED)
         self.assertEqual(salidas[-1][2].actualizacion.credited_ns / 1e9, 0.375)
 
+    def test_ausencia_breve_con_tolerancia_conserva_sin_abonar(self):
+        gestor = self._gestor(tolerar_huecos=True)
+        secuencia = [
+            {1: tumbada()},
+            {1: tumbada()},
+            {},
+            {},
+            {1: tumbada()},
+            {1: tumbada()},
+        ]
+        salidas = self._serie(gestor, secuencia)
+        # Conserva lo acreditado durante la ausencia breve, pero el hueco
+        # (0,25 s sin observación) no se abona al volver.
+        self.assertEqual(salidas[4][1].actualizacion.credited_ns / 1e9, 0.125)
+        self.assertEqual(salidas[5][1].actualizacion.credited_ns / 1e9, 0.25)
+
+    def test_bloqueo_tras_alerta_solo_se_libera_tras_recuperacion_erguida(self):
+        gestor = self._gestor()
+        secuencia = (
+            [{1: tumbada()} for _ in range(4)]          # alerta en el 4.º
+            + [{1: tumbada(400.0)} for _ in range(2)]   # salto: pierde asociación
+            + [{1: de_pie(400.0)} for _ in range(2)]    # recuperación erguida
+            + [{1: tumbada(400.0)} for _ in range(5)]   # nueva acumulación completa
+        )
+        salidas = self._serie(gestor, secuencia)
+        self.assertIs(salidas[3][1].actualizacion.status, TimerStatus.ALERTED)
+        # Tras el salto queda BLOCKED y no re-alertas sin recuperación.
+        self.assertIs(salidas[4][1].actualizacion.status, TimerStatus.BLOCKED)
+        self.assertIs(salidas[5][1].actualizacion.status, TimerStatus.BLOCKED)
+        self.assertEqual(salidas[5][1].actualizacion.credited_ns / 1e9, 0.375)
+        # El primer erguido válido aún devuelve BLOCKED (la sustitución del
+        # temporizador aplica desde el siguiente fotograma, ya a cero).
+        self.assertIs(salidas[7][1].actualizacion.status, TimerStatus.BLOCKED)
+        self.assertIs(salidas[8][1].actualizacion.status, TimerStatus.IDLE)
+        self.assertEqual(salidas[8][1].actualizacion.credited_ns, 0)
+        # Y solo tras reacumular la persistencia completa vuelve a alertar.
+        self.assertIs(salidas[-1][1].actualizacion.status, TimerStatus.ALERTED)
+        self.assertIsNotNone(salidas[-1][1].actualizacion.alert)
+
     def test_sin_caida_previa_tambien_acumula(self):
         # La permanencia no depende del detector de caídas: basta la cadena
         # de observaciones FLOOR del propio track.

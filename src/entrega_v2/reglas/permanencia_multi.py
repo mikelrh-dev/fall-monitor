@@ -6,9 +6,11 @@ intacta: la observación de cada track se clasifica solo desde su detección
 con los mismos criterios geométricos, y el tiempo solo se acredita con
 observaciones `FLOOR` de ese track. La aparición o desaparición de otras
 personas no toca el contexto de un track; un track ausente en un fotograma
-recibe una observación `UNKNOWN` de ausencia (nunca tiempo acreditado por
-ese intervalo en modo estricto, y la acumulación previo se conserva solo
-dentro de `max_gap` como ya hacía `FloorTimer`).
+recibe una observación `UNKNOWN` de ausencia (nunca se abona ese intervalo;
+la acumulación previa se conserva solo dentro de `max_gap`). Si un track
+alertado pierde su asociación (`BLOCKED`) y después se observa erguido de
+forma válida, su temporizador se sustituye por uno nuevo a cero: no se
+transfiere acreditación y un ID distinto nunca hereda el contador de otro.
 
 El camino single-track (`GeometryEvaluator` + `FloorTimer` a secas) no
 cambia: este gestor es aditivo y lo usan los visores cuando el motor sombra
@@ -19,10 +21,10 @@ persona puede acumular permanencia sin que nunca se haya observado una caída.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
-from entrega_v2.contracts import Detection, Observation
-from entrega_v2.reglas.permanencia import FloorTimer, TimerUpdate
+from entrega_v2.contracts import Detection, Observation, State
+from entrega_v2.reglas.permanencia import FloorTimer, TimerStatus, TimerUpdate
 from entrega_v2.reglas.postura import GeometryCriteria, GeometryEvaluator
 
 
@@ -68,10 +70,10 @@ class PermanenciaMultiTrack:
         max_gap_s: float,
         tolerar_huecos: bool = False,
         conservar_ausencia_s: float | None = None,
-        clase_evaluador: type[GeometryEvaluator] = GeometryEvaluator,
+        fabrica_evaluador: Callable[[GeometryCriteria], GeometryEvaluator] = GeometryEvaluator,
     ) -> None:
         self._criterios = criterios
-        self._clase_evaluador = clase_evaluador
+        self._fabrica_evaluador = fabrica_evaluador
         self._persistence_s = float(persistence_s)
         self._rearm_s = float(rearm_s)
         self._max_gap_s = float(max_gap_s)
@@ -89,17 +91,20 @@ class PermanenciaMultiTrack:
     # Alias en el estilo del resto de componentes del proyecto.
     reset = reiniciar
 
+    def _nuevo_temporizador(self) -> FloorTimer:
+        return FloorTimer(
+            persistence_s=self._persistence_s,
+            rearm_s=self._rearm_s,
+            max_gap_s=self._max_gap_s,
+            tolerar_huecos=self._tolerar_huecos,
+        )
+
     def _contexto(self, track_id: int, event_ns: int) -> _ContextoTrack:
         contexto = self._contextos.get(track_id)
         if contexto is None:
             contexto = _ContextoTrack(
-                evaluador=self._clase_evaluador(self._criterios),
-                temporizador=FloorTimer(
-                    persistence_s=self._persistence_s,
-                    rearm_s=self._rearm_s,
-                    max_gap_s=self._max_gap_s,
-                    tolerar_huecos=self._tolerar_huecos,
-                ),
+                evaluador=self._fabrica_evaluador(self._criterios),
+                temporizador=self._nuevo_temporizador(),
                 ultima_vez_ns=event_ns,
             )
             self._contextos[track_id] = contexto
@@ -134,11 +139,21 @@ class PermanenciaMultiTrack:
                 episode_key=f"track-{track_id}-{observacion.episode_key}",
             )
             contexto.ultima_vez_ns = event_ns
+            actualizacion = contexto.temporizador.update(observacion)
             resultados[track_id] = ResultadoPermanenciaTrack(
                 track_id=track_id,
                 observacion=observacion,
-                actualizacion=contexto.temporizador.update(observacion),
+                actualizacion=actualizacion,
             )
+            if (
+                actualizacion.status is TimerStatus.BLOCKED
+                and observacion.state is State.CLEAR_UPRIGHT
+            ):
+                # Recuperación válida tras el bloqueo: el temporizador de
+                # este track se sustituye por uno a cero (sin transferir
+                # nada). El aviso de este fotograma sigue siendo el
+                # BLOCKED ya emitido; el siguiente parte de cero.
+                contexto.temporizador = self._nuevo_temporizador()
 
         for track_id, contexto in list(self._contextos.items()):
             if track_id in presentes:

@@ -35,6 +35,16 @@ import cv2
 from motor_prueba import crear_motor_prueba
 
 
+def _instante_evento(lector) -> int:
+    """Instante del fotograma: el de captura si el lector lo expone.
+
+    Sin sello (lector sin `instante_ns` o aún sin entregar ninguno) se usa
+    el reloj de proceso en el momento de procesar, como hasta ahora.
+    """
+    instante = getattr(lector, "instante_ns", None)
+    return int(instante) if instante is not None else time.monotonic_ns()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -122,11 +132,16 @@ def main(argv: list[str] | None = None) -> int:
 
     suavizador = SuavizadorDibujo()
     frames = 0
-    avisos = 0
+    avisos_caida = 0
+    avisos_permanencia = 0
     fallos_seguidos = 0
     ultimo_estado = None
     estados_tracks: dict[int, tuple[str, str, str | None, str | None, float | None]] = {}
     inicio = time.perf_counter()
+    # Origen para los segundos mostrados: monotonic_ns es absoluto, así que
+    # los textos usan el tiempo relativo a este origen (los deltas internos
+    # del motor no cambian).
+    origen_ns = time.monotonic_ns()
     periodo_s = 1.0 / args.fps_objetivo if args.fps_objetivo > 0 else 0.0
     siguiente_turno = inicio
     ultima_secuencia = lector.secuencia
@@ -147,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:
             ultima_secuencia = secuencia
             fallos_seguidos = 0
 
-            event_ns = time.monotonic_ns()
+            event_ns = _instante_evento(lector)
+            permanencia_todos = {}
             try:
                 resultado = procesador.procesar(
                     frame, frame_id=frames, event_ns=event_ns
@@ -157,20 +173,20 @@ def main(argv: list[str] | None = None) -> int:
                     event_ns=event_ns,
                     session_id="camara-prueba",
                 )
+                if shadow_update.tracks:
+                    permanencia_todos = permanencia_multi.actualizar(
+                        shadow_update.tracks,
+                        event_ns=event_ns,
+                        session_id="camara-prueba",
+                    )
             except Exception as error:
                 print(f"error al procesar el fotograma: {error}", file=sys.stderr)
                 break
             frames += 1
             fallos_seguidos = 0
-            permanencia_todos = (
-                permanencia_multi.actualizar(
-                    shadow_update.tracks,
-                    event_ns=event_ns,
-                    session_id="camara-prueba",
-                )
-                if shadow_update.tracks
-                else {}
-            )
+            # El sello de captura puede ser anterior al origen si el primer
+            # fotograma ya estaba leído al fijarlo: el texto nunca va negativo.
+            segundos_reloj = max(0.0, (event_ns - origen_ns) / 1e9)
             ids_presentes = {track.track_id for track in shadow_update.tracks}
             permanencia = {
                 track_id: resultado_perm
@@ -206,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     estados_tracks[track.track_id] = estado_track
                 if track.fall.event is not None:
+                    avisos_caida += 1
                     print(
                         f"  AVISO DE CAÍDA ID {track.track_id} "
                         f"({track.fall.reason or 'evento confirmado'})"
@@ -214,18 +231,18 @@ def main(argv: list[str] | None = None) -> int:
                     resultado_perm is not None
                     and resultado_perm.actualizacion.alert is not None
                 ):
-                    avisos += 1
+                    avisos_permanencia += 1
                     print(
                         f"  AVISO PERMANENCIA ID {track.track_id} "
-                        f"a los {event_ns / 1e9:.2f} s de reloj"
+                        f"a los {segundos_reloj:.2f} s de reloj"
                     )
 
             if permanencia:
                 pass  # Los avisos por track ya se han contado arriba.
             elif resultado.actualizacion.alert is not None:
-                avisos += 1
+                avisos_permanencia += 1
                 print(
-                    f"  AVISO a los {event_ns / 1e9:.2f} s de reloj "
+                    f"  AVISO PERMANENCIA a los {segundos_reloj:.2f} s de reloj "
                     f"({resultado.observacion.state.value})"
                 )
             elif resultado.observacion.state is not ultimo_estado:
@@ -235,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
                     if resultado.observacion.reason
                     else ""
                 )
-                print(f"  {resultado.observacion.state.value}{motivo}")
+                print(f"  {resultado.observacion.state.value} (legacy){motivo}")
 
             if not args.sin_ventana:
                 transcurrido = max(time.perf_counter() - inicio, 1e-6)
@@ -244,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
                     resultado,
                     fps=frames / transcurrido,
                     fuente="camara",
-                    avisos=avisos,
+                    avisos=avisos_caida + avisos_permanencia,
                     persistencia_s=args.persistencia_s,
                     kconf=args.kconf,
                     suavizador=suavizador,
@@ -275,8 +292,10 @@ def main(argv: list[str] | None = None) -> int:
             cv2.destroyAllWindows()
 
     print(
-        f"Prueba terminada: {frames} frames, {avisos} aviso(s), "
-        f"{frames / max(time.perf_counter() - inicio, 1e-6):.1f} fps procesados"
+        f"Prueba terminada: {frames} frames, {avisos_caida} aviso(s) de caída, "
+        f"{avisos_permanencia} de permanencia, "
+        f"{frames / max(time.perf_counter() - inicio, 1e-6):.1f} fps procesados, "
+        f"{getattr(lector, 'descartados', 0)} fotograma(s) descartados en cámara"
     )
     return 0
 

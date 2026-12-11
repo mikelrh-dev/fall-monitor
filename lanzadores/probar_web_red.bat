@@ -27,11 +27,12 @@ echo.
 echo Windows puede pedir permiso de firewall la primera vez: acepta la red privada.
 echo.
 
-rem CPU por defecto para no competir con el entrenamiento YOLO.
+rem GPU (CUDA) por defecto con el peso especializado models\best.pt.
 rem Los argumentos de la linea de comandos se aplican despues y mandan.
 "%PY%" scripts\probar_web.py ^
-    --pesos models\pesos\yolo26s-pose.pt ^
-    --dispositivo cpu ^
+    --pesos models\best.pt ^
+    --dispositivo cuda ^
+    --tolerar-huecos ^
     --host 0.0.0.0 ^
     --puerto %PUERTO% ^
     --abrir ^
@@ -47,8 +48,8 @@ rem ultralytics: %PYTHON%, entorno pia-gpu, .venv del paquete y PATH.
 set "PY="
 for %%C in (
     "%PYTHON%"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "%~dp0..\.venv\Scripts\python.exe"
+    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C
