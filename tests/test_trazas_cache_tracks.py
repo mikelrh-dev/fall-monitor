@@ -176,6 +176,46 @@ class TrazarEventoTest(unittest.TestCase):
         # frame comes back empty instead of being silently sorted away.
         self.assertTrue(frame_rows[2]["tracks_empty"])
 
+    def test_candidate_trace_dict_helper_y_claves_en_filas(self):
+        from entrega_v2.reglas.evento_caida import CandidateTrace
+        from experiments.s25_motor.trazar_cache_tracks import (
+            _candidate_trace_dict,
+        )
+
+        trace = CandidateTrace(
+            activation_source="paired_vertical",
+            onset_ns=1_000_000_000,
+            candidate_start_ns=1_250_000_000,
+            descent_ratio=0.4,
+            descent_fired=True,
+            candidate_outcome="activado",
+        )
+        converted = _candidate_trace_dict(trace)
+        self.assertEqual(converted["activation_source"], "paired_vertical")
+        self.assertEqual(converted["onset_ns"], 1_000_000_000)
+        self.assertEqual(converted["candidate_start_ns"], 1_250_000_000)
+        self.assertEqual(converted["descent_ratio"], 0.4)
+        self.assertTrue(converted["descent_fired"])
+        self.assertEqual(converted["candidate_outcome"], "activado")
+        self.assertIsNone(converted["shoulder_speed_ratio"])
+        self.assertIsNone(_candidate_trace_dict(None))
+
+        frames = [
+            _frame(0, [_detection_record()], 0),
+            _frame(125_000_000, [_detection_record()], 1),
+        ]
+        records = list(trazar_evento(_header(), frames, crear_motor_prueba))
+        for record in records:
+            # Standing synthetic frames carry no candidate trace, but the
+            # passthrough keys must always be present and JSON-safe.
+            if record["record_kind"] == "frame":
+                self.assertIn("fall_primario_candidate_trace", record)
+                self.assertIsNone(record["fall_primario_candidate_trace"])
+            else:
+                self.assertIn("fall_candidate_trace", record)
+                self.assertIsNone(record["fall_candidate_trace"])
+            json.dumps(record)
+
     def test_geometria_verbatim_y_nulos_sin_evidencia(self):
         low = _detection_record(kpt_confidence=0.05)
         frames = [_frame(0, [_detection_record()], 0), _frame(125_000_000, [low], 1)]
@@ -214,7 +254,8 @@ class OverlayTest(unittest.TestCase):
         self.assertEqual(overlay.tracking, base.tracking)
         self.assertEqual(overlay.stabilization, base.stabilization)
         self.assertEqual(overlay.posture.keypoint_confidence_threshold, 0.15)
-        self.assertEqual(overlay.posture.lying_trunk_min_deg, 35.0)
+        # S26 Wave 4: the visor adopted C2 (trunk 25), snapshot keeps BASE.
+        self.assertEqual(overlay.posture.lying_trunk_min_deg, 25.0)
 
         engine = motor_con_overlay({"fall": {"lying_confirmation_ns": 31_000_000}})
         self.assertEqual(engine._settings, overlay)
@@ -231,7 +272,8 @@ class OverlayTest(unittest.TestCase):
 
         self.assertEqual(base, visor)
         self.assertEqual(base.posture.keypoint_confidence_threshold, 0.15)
-        self.assertEqual(base.posture.lying_trunk_min_deg, 35.0)
+        # S26 Wave 4: the visor adopted C2 (trunk 25), snapshot keeps BASE.
+        self.assertEqual(base.posture.lying_trunk_min_deg, 25.0)
         self.assertEqual(base.tracking.max_gap_ns, 750_000_000)
         self.assertTrue(base.tracking.multi_track_enabled)
         self.assertEqual(base.fall.lying_confirmation_ns, 62_500_000)

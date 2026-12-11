@@ -15,7 +15,9 @@ Record schema (every row carries ``record_kind``):
   n_detections_raw, n_tracks_present, tracks_empty, empty_reason
   (top-level tracking reason, only when tracks are empty, else null),
   fall_primario_evento/status/reason (top-level primary-track fall update
-  of this frame; the calibrator's predicted-fall criterion). The manifest
+  of this frame; the calibrator's predicted-fall criterion) and
+  fall_primario_candidate_trace (that update's additive candidate trace
+  as a plain dict, or null). The manifest
   keeps both ``predicted_fall`` (any-track confirmation in the event) and
   ``predicted_fall_primario`` (primary criterion); they can diverge at
   frame level when a larger latched-CONFIRMED track masks a newly
@@ -25,6 +27,8 @@ Record schema (every row carries ``record_kind``):
   bbox/confidence/keypoints verbatim, raw_posture/raw_reason,
   stabilized_posture/stabilized_reason, fall_status/fall_reason,
   fall_event_ns/fall_onset_estimate_ns (only when CONFIRMED, else null),
+  fall_candidate_trace (the track update's additive candidate trace as a
+  plain dict, or null),
   geometry verbatim from ``raw_posture.features`` (per-side points and
   angles, torso length, bbox aspect ratio/height; nulls when absent).
 
@@ -45,7 +49,7 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import fields, replace
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
@@ -120,6 +124,10 @@ def configuracion_con_overlay(
 def motor_con_overlay(overlay: Mapping[str, Any] | None = None) -> ShadowRuleEngine:
     """Fresh visor engine with ``overlay`` applied on the visor config."""
     return ShadowRuleEngine(settings=configuracion_con_overlay(overlay))
+
+
+def _candidate_trace_dict(trace):
+    return asdict(trace) if trace is not None else None
 
 
 def _point(value):
@@ -211,6 +219,9 @@ def trazar_evento(
             "fall_primario_evento": update.fall.event is not None,
             "fall_primario_status": update.fall.status.value,
             "fall_primario_reason": update.fall.reason,
+            "fall_primario_candidate_trace": _candidate_trace_dict(
+                update.fall.candidate_trace
+            ),
         }
         for track in tracks:
             fall_status = track.fall.status.value
@@ -254,6 +265,9 @@ def trazar_evento(
                 "fall_event_ns": track.fall.event.event_ns if confirmed else None,
                 "fall_onset_estimate_ns": (
                     track.fall.event.onset_estimate_ns if confirmed else None
+                ),
+                "fall_candidate_trace": _candidate_trace_dict(
+                    track.fall.candidate_trace
                 ),
                 "geometry": _geometry(track.raw_posture),
                 "glue_dt_since_track_last_seen_ns": (

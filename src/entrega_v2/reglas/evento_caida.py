@@ -61,10 +61,49 @@ class FallEvent:
 
 
 @dataclass(frozen=True)
+class CandidateTrace:
+    """Additive snapshot of a fall candidate, captured for diagnosis only.
+
+    Built from values already computed by the detector at its existing
+    return points; it never feeds back into any decision. Accepted blind
+    spot: absent tracks emit no update and ``observe_missing`` results
+    discarded by the caller stay invisible in traces, so a preserved
+    candidate simply reappears with its onset intact on the next present
+    frame. Tri-state fired flags use ``None`` when a cue was not evaluated
+    (for example on the recumbent path).
+    """
+
+    activation_source: str | None = None
+    onset_ns: int | None = None
+    candidate_start_ns: int | None = None
+    lying_since_ns: int | None = None
+    event_ns: int | None = None
+    candidate_elapsed_ns: int | None = None
+    descent_ratio: float | None = None
+    shoulder_speed_ratio: float | None = None
+    trunk_rotation_deg: float | None = None
+    compression_ratio: float | None = None
+    descent_fired: bool | None = None
+    shoulder_speed_fired: bool | None = None
+    trunk_rotation_fired: bool | None = None
+    compression_fired: bool | None = None
+    posture_cue_fired: bool | None = None
+    min_descent_ratio: float | None = None
+    min_shoulder_speed_ratio_per_s: float | None = None
+    min_trunk_rotation_deg: float | None = None
+    min_compression_ratio: float | None = None
+    recumbent_min_descent_ratio: float | None = None
+    require_posture_cue: bool | None = None
+    pose_gap_start_ns: int | None = None
+    candidate_outcome: str | None = None
+
+
+@dataclass(frozen=True)
 class FallUpdate:
     status: FallStatus
     event: FallEvent | None
     reason: str | None
+    candidate_trace: CandidateTrace | None = None
 
 
 class FallDetector:
@@ -190,6 +229,16 @@ class FallDetector:
         self._latched = False
         self._recovery_start_ns: int | None = None
         self._gap_start_ns: int | None = None
+        self._trace_activation_source: str | None = None
+        self._trace_descent_ratio: float | None = None
+        self._trace_shoulder_speed_ratio: float | None = None
+        self._trace_trunk_rotation_deg: float | None = None
+        self._trace_compression_ratio: float | None = None
+        self._trace_descent_fired: bool | None = None
+        self._trace_shoulder_speed_fired: bool | None = None
+        self._trace_trunk_rotation_fired: bool | None = None
+        self._trace_compression_fired: bool | None = None
+        self._trace_posture_cue_fired: bool | None = None
 
     @property
     def has_active_candidate(self) -> bool:
@@ -227,7 +276,10 @@ class FallDetector:
             self._clear_candidate()
             self._gap_start_ns = None
             return None
-        return FallUpdate(FallStatus.CANDIDATE, None, "pose_no_fiable")
+        trace = self._candidate_trace(event_ns, "pose_no_fiable")
+        return FallUpdate(
+            FallStatus.CANDIDATE, None, "pose_no_fiable", candidate_trace=trace
+        )
 
     def reset(self) -> None:
         self._samples.clear()
@@ -243,22 +295,34 @@ class FallDetector:
             raise ValueError("sample debe ser MotionSample")
 
         if self._session_id is not None and sample.session_id != self._session_id:
+            trace = self._candidate_trace(sample.event_ns, "sesion_nueva")
             self.reset()
             self._session_id = sample.session_id
             self._last_event_ns = sample.event_ns
             if sample.posture is not Posture.UNKNOWN:
                 self._samples.append(sample)
-            return FallUpdate(FallStatus.NORMAL, None, "sesion_nueva")
+            return FallUpdate(
+                FallStatus.NORMAL, None, "sesion_nueva", candidate_trace=trace
+            )
 
         if self._last_event_ns is not None:
             if sample.event_ns <= self._last_event_ns:
+                trace = self._candidate_trace(
+                    sample.event_ns, "timestamp_no_monotono"
+                )
                 self._samples.clear()
                 self._clear_candidate()
                 self._recovery_start_ns = None
                 self._last_event_ns = None
                 self._session_id = sample.session_id
-                return FallUpdate(FallStatus.NORMAL, None, "timestamp_no_monotono")
+                return FallUpdate(
+                    FallStatus.NORMAL,
+                    None,
+                    "timestamp_no_monotono",
+                    candidate_trace=trace,
+                )
             if sample.event_ns - self._last_event_ns > self._max_gap_ns:
+                trace = self._candidate_trace(sample.event_ns, "hueco_temporal")
                 self._samples.clear()
                 self._clear_candidate()
                 self._recovery_start_ns = None
@@ -266,7 +330,12 @@ class FallDetector:
                 self._session_id = sample.session_id
                 if sample.posture is not Posture.UNKNOWN:
                     self._samples.append(sample)
-                return FallUpdate(FallStatus.NORMAL, None, "hueco_temporal")
+                return FallUpdate(
+                    FallStatus.NORMAL,
+                    None,
+                    "hueco_temporal",
+                    candidate_trace=trace,
+                )
 
         self._session_id = sample.session_id
         self._last_event_ns = sample.event_ns
@@ -291,22 +360,36 @@ class FallDetector:
                     and candidate_duration_ns <= self._candidate_timeout_ns
                 ):
                     self._lying_since_ns = None
+                    trace = self._candidate_trace(
+                        sample.event_ns, "pose_no_fiable"
+                    )
                     return FallUpdate(
                         FallStatus.CANDIDATE,
                         None,
                         "pose_no_fiable",
+                        candidate_trace=trace,
                     )
+            trace = self._candidate_trace(sample.event_ns, "pose_no_fiable")
             self._clear_candidate()
             self._recovery_start_ns = None
             if self._latched:
                 return FallUpdate(FallStatus.CONFIRMED, None, "pose_no_fiable")
-            return FallUpdate(FallStatus.NORMAL, None, "pose_no_fiable")
+            return FallUpdate(
+                FallStatus.NORMAL,
+                None,
+                "pose_no_fiable",
+                candidate_trace=trace,
+            )
 
+        unknown_cleared_trace = None
         if self._candidate_unknown_since_ns is not None:
             unknown_duration_ns = (
                 sample.event_ns - self._candidate_unknown_since_ns
             )
             if unknown_duration_ns > self._candidate_unknown_tolerance_ns:
+                unknown_cleared_trace = self._candidate_trace(
+                    sample.event_ns, "pose_no_fiable"
+                )
                 self._clear_candidate()
             else:
                 self._candidate_unknown_since_ns = None
@@ -315,18 +398,30 @@ class FallDetector:
 
         if self._candidate_start_ns is not None:
             if sample.event_ns - self._candidate_start_ns > self._candidate_timeout_ns:
+                trace = self._candidate_trace(
+                    sample.event_ns, "candidato_caducado"
+                )
                 self._clear_candidate()
                 self._samples.clear()
                 self._remember(sample)
-                return FallUpdate(FallStatus.NORMAL, None, "candidato_caducado")
+                return FallUpdate(
+                    FallStatus.NORMAL,
+                    None,
+                    "candidato_caducado",
+                    candidate_trace=trace,
+                )
             if sample.posture in (Posture.STANDING, Posture.SITTING):
                 if self._candidate_recovery_tolerance_ns == 0:
+                    trace = self._candidate_trace(
+                        sample.event_ns, "recuperacion_observada"
+                    )
                     self._clear_candidate()
                     self._remember(sample)
                     return FallUpdate(
                         FallStatus.NORMAL,
                         None,
                         "recuperacion_observada",
+                        candidate_trace=trace,
                     )
                 if self._candidate_recovery_since_ns is None:
                     self._candidate_recovery_since_ns = sample.event_ns
@@ -334,16 +429,25 @@ class FallDetector:
                     sample.event_ns - self._candidate_recovery_since_ns
                 )
                 if recovery_duration_ns > self._candidate_recovery_tolerance_ns:
+                    trace = self._candidate_trace(
+                        sample.event_ns, "recuperacion_observada"
+                    )
                     self._clear_candidate()
                     self._remember(sample)
                     return FallUpdate(
                         FallStatus.NORMAL,
                         None,
                         "recuperacion_observada",
+                        candidate_trace=trace,
                     )
                 self._lying_since_ns = None
                 self._remember(sample)
-                return FallUpdate(FallStatus.CANDIDATE, None, None)
+                trace = self._candidate_trace(
+                    sample.event_ns, "candidato_en_curso"
+                )
+                return FallUpdate(
+                    FallStatus.CANDIDATE, None, None, candidate_trace=trace
+                )
             self._candidate_recovery_since_ns = None
             if sample.posture is Posture.LYING:
                 if self._lying_since_ns is None:
@@ -351,6 +455,7 @@ class FallDetector:
                 if sample.event_ns - self._lying_since_ns >= self._lying_confirmation_ns:
                     onset_ns = self._candidate_onset_ns
                     assert onset_ns is not None
+                    trace = self._candidate_trace(sample.event_ns, "confirmado")
                     self._latched = True
                     self._clear_candidate()
                     self._samples.clear()
@@ -359,7 +464,9 @@ class FallDetector:
                         onset_estimate_ns=onset_ns,
                         session_id=sample.session_id,
                     )
-                    return FallUpdate(FallStatus.CONFIRMED, event, None)
+                    return FallUpdate(
+                        FallStatus.CONFIRMED, event, None, candidate_trace=trace
+                    )
 
         if self._candidate_start_ns is None:
             onset_ns = self._motion_candidate_onset(sample)
@@ -369,12 +476,20 @@ class FallDetector:
                 if sample.posture is Posture.LYING:
                     self._lying_since_ns = sample.event_ns
                 self._remember(sample)
-                return FallUpdate(FallStatus.CANDIDATE, None, None)
+                trace = self._candidate_trace(sample.event_ns, "activado")
+                return FallUpdate(
+                    FallStatus.CANDIDATE, None, None, candidate_trace=trace
+                )
 
         self._remember(sample)
         if self._candidate_start_ns is not None:
-            return FallUpdate(FallStatus.CANDIDATE, None, None)
-        return FallUpdate(FallStatus.NORMAL, None, None)
+            trace = self._candidate_trace(sample.event_ns, "candidato_en_curso")
+            return FallUpdate(
+                FallStatus.CANDIDATE, None, None, candidate_trace=trace
+            )
+        return FallUpdate(
+            FallStatus.NORMAL, None, None, candidate_trace=unknown_cleared_trace
+        )
 
     def _motion_candidate_onset(self, current: MotionSample) -> int | None:
         if current.posture not in (Posture.LYING, Posture.SITTING, Posture.STANDING):
@@ -410,6 +525,25 @@ class FallDetector:
                     or compression_ratio >= self._min_compression_ratio
                 )
                 if vertical_motion and (posture_cue or not self._require_posture_cue):
+                    self._trace_activation_source = self._motion_activation_mode
+                    self._trace_descent_ratio = descent_ratio
+                    self._trace_shoulder_speed_ratio = shoulder_speed_ratio
+                    self._trace_trunk_rotation_deg = rotation_deg
+                    self._trace_compression_ratio = compression_ratio
+                    self._trace_descent_fired = (
+                        descent_ratio >= self._min_descent_ratio
+                    )
+                    self._trace_shoulder_speed_fired = (
+                        shoulder_speed_ratio
+                        >= self._min_shoulder_speed_ratio_per_s
+                    )
+                    self._trace_trunk_rotation_fired = (
+                        rotation_deg >= self._min_trunk_rotation_deg
+                    )
+                    self._trace_compression_fired = (
+                        compression_ratio >= self._min_compression_ratio
+                    )
+                    self._trace_posture_cue_fired = posture_cue
                     return previous.event_ns
             elif (
                 self._recumbent_activation_enabled
@@ -424,6 +558,16 @@ class FallDetector:
                 scale = max(previous.torso_length_px, current.torso_length_px)
                 descent_ratio = (current.hip_y - previous.hip_y) / scale
                 if descent_ratio >= self._recumbent_min_descent_ratio:
+                    self._trace_activation_source = "recumbent"
+                    self._trace_descent_ratio = descent_ratio
+                    self._trace_shoulder_speed_ratio = None
+                    self._trace_trunk_rotation_deg = None
+                    self._trace_compression_ratio = None
+                    self._trace_descent_fired = None
+                    self._trace_shoulder_speed_fired = None
+                    self._trace_trunk_rotation_fired = None
+                    self._trace_compression_fired = None
+                    self._trace_posture_cue_fired = None
                     return previous.event_ns
         return None
 
@@ -449,9 +593,54 @@ class FallDetector:
         while self._samples and self._samples[0].event_ns < cutoff:
             self._samples.popleft()
 
+    def _candidate_trace(
+        self, event_ns: int, outcome: str
+    ) -> CandidateTrace | None:
+        if self._candidate_onset_ns is None and self._candidate_start_ns is None:
+            return None
+        return CandidateTrace(
+            activation_source=self._trace_activation_source,
+            onset_ns=self._candidate_onset_ns,
+            candidate_start_ns=self._candidate_start_ns,
+            lying_since_ns=self._lying_since_ns,
+            event_ns=event_ns,
+            candidate_elapsed_ns=(
+                event_ns - self._candidate_start_ns
+                if self._candidate_start_ns is not None
+                else None
+            ),
+            descent_ratio=self._trace_descent_ratio,
+            shoulder_speed_ratio=self._trace_shoulder_speed_ratio,
+            trunk_rotation_deg=self._trace_trunk_rotation_deg,
+            compression_ratio=self._trace_compression_ratio,
+            descent_fired=self._trace_descent_fired,
+            shoulder_speed_fired=self._trace_shoulder_speed_fired,
+            trunk_rotation_fired=self._trace_trunk_rotation_fired,
+            compression_fired=self._trace_compression_fired,
+            posture_cue_fired=self._trace_posture_cue_fired,
+            min_descent_ratio=self._min_descent_ratio,
+            min_shoulder_speed_ratio_per_s=self._min_shoulder_speed_ratio_per_s,
+            min_trunk_rotation_deg=self._min_trunk_rotation_deg,
+            min_compression_ratio=self._min_compression_ratio,
+            recumbent_min_descent_ratio=self._recumbent_min_descent_ratio,
+            require_posture_cue=self._require_posture_cue,
+            pose_gap_start_ns=self._gap_start_ns,
+            candidate_outcome=outcome,
+        )
+
     def _clear_candidate(self) -> None:
         self._candidate_onset_ns = None
         self._candidate_start_ns = None
         self._candidate_unknown_since_ns = None
         self._candidate_recovery_since_ns = None
         self._lying_since_ns = None
+        self._trace_activation_source = None
+        self._trace_descent_ratio = None
+        self._trace_shoulder_speed_ratio = None
+        self._trace_trunk_rotation_deg = None
+        self._trace_compression_ratio = None
+        self._trace_descent_fired = None
+        self._trace_shoulder_speed_fired = None
+        self._trace_trunk_rotation_fired = None
+        self._trace_compression_fired = None
+        self._trace_posture_cue_fired = None

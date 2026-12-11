@@ -535,6 +535,418 @@ class FallDetectorTest(unittest.TestCase):
         )
         self.assertEqual(candidate.status, FallStatus.NORMAL)
 
+    def test_candidate_trace_paired_activation_and_confirmation(self):
+        from entrega_v2.reglas.evento_caida import CandidateTrace
+
+        detector = FallDetector()
+        candidate, confirmed = fall_sequence(detector)
+
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+        self.assertIsNone(candidate.event)
+        self.assertIsNone(candidate.reason)
+        trace = candidate.candidate_trace
+        self.assertIsInstance(trace, CandidateTrace)
+        self.assertEqual(trace.activation_source, "paired_vertical")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+        self.assertEqual(trace.lying_since_ns, 1_250_000_000)
+        self.assertEqual(trace.event_ns, 1_250_000_000)
+        self.assertEqual(trace.candidate_elapsed_ns, 0)
+        self.assertAlmostEqual(trace.descent_ratio, 0.4)
+        self.assertAlmostEqual(trace.shoulder_speed_ratio, 2.0)
+        self.assertAlmostEqual(trace.trunk_rotation_deg, 50.0)
+        self.assertAlmostEqual(trace.compression_ratio, 0.3)
+        self.assertTrue(trace.descent_fired)
+        self.assertTrue(trace.shoulder_speed_fired)
+        self.assertTrue(trace.trunk_rotation_fired)
+        self.assertTrue(trace.compression_fired)
+        self.assertTrue(trace.posture_cue_fired)
+        self.assertEqual(trace.min_descent_ratio, 0.18)
+        self.assertEqual(trace.min_shoulder_speed_ratio_per_s, 0.35)
+        self.assertEqual(trace.min_trunk_rotation_deg, 30.0)
+        self.assertEqual(trace.min_compression_ratio, 0.30)
+        self.assertEqual(trace.recumbent_min_descent_ratio, 0.6)
+        self.assertTrue(trace.require_posture_cue)
+        self.assertIsNone(trace.pose_gap_start_ns)
+        self.assertEqual(trace.candidate_outcome, "activado")
+
+        self.assertEqual(confirmed.status, FallStatus.CONFIRMED)
+        self.assertIsInstance(confirmed.event, FallEvent)
+        self.assertEqual(confirmed.event.onset_estimate_ns, 1_000_000_000)
+        self.assertEqual(confirmed.event.event_ns, 1_750_000_000)
+        self.assertIsNone(confirmed.reason)
+        confirmed_trace = confirmed.candidate_trace
+        self.assertIsNotNone(confirmed_trace)
+        self.assertEqual(confirmed_trace.candidate_outcome, "confirmado")
+        self.assertEqual(confirmed_trace.event_ns, 1_750_000_000)
+        self.assertEqual(confirmed_trace.candidate_elapsed_ns, 500_000_000)
+        self.assertEqual(confirmed_trace.onset_ns, 1_000_000_000)
+        self.assertEqual(confirmed_trace.candidate_start_ns, 1_250_000_000)
+        self.assertEqual(confirmed_trace.activation_source, "paired_vertical")
+        self.assertTrue(confirmed_trace.descent_fired)
+        self.assertTrue(confirmed_trace.shoulder_speed_fired)
+
+    def test_candidate_trace_descent_only_single_cue(self):
+        detector = FallDetector(motion_activation_mode="single_vertical_cue")
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        candidate = detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=50.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+        self.assertIsNone(candidate.event)
+        self.assertIsNone(candidate.reason)
+        trace = candidate.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.activation_source, "single_vertical_cue")
+        self.assertAlmostEqual(trace.descent_ratio, 0.4)
+        self.assertAlmostEqual(trace.shoulder_speed_ratio, 0.0)
+        self.assertTrue(trace.descent_fired)
+        self.assertFalse(trace.shoulder_speed_fired)
+
+    def test_candidate_trace_shoulder_only_single_cue(self):
+        detector = FallDetector(motion_activation_mode="single_vertical_cue")
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        candidate = detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=100.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+        self.assertIsNone(candidate.event)
+        self.assertIsNone(candidate.reason)
+        trace = candidate.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.activation_source, "single_vertical_cue")
+        self.assertAlmostEqual(trace.descent_ratio, 0.0)
+        self.assertAlmostEqual(trace.shoulder_speed_ratio, 2.0)
+        self.assertFalse(trace.descent_fired)
+        self.assertTrue(trace.shoulder_speed_fired)
+
+    def test_candidate_trace_recumbent_activation(self):
+        detector = FallDetector(recumbent_activation_enabled=True)
+        detector.update(sample(1_000_000_000, Posture.LYING, hip_y=100.0))
+        candidate = detector.update(
+            sample(1_250_000_000, Posture.LYING, hip_y=220.0)
+        )
+
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+        self.assertIsNone(candidate.event)
+        self.assertIsNone(candidate.reason)
+        trace = candidate.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.activation_source, "recumbent")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+        self.assertAlmostEqual(trace.descent_ratio, 2.0)
+        self.assertIsNone(trace.shoulder_speed_ratio)
+        self.assertIsNone(trace.trunk_rotation_deg)
+        self.assertIsNone(trace.compression_ratio)
+        self.assertIsNone(trace.descent_fired)
+        self.assertIsNone(trace.shoulder_speed_fired)
+        self.assertIsNone(trace.trunk_rotation_fired)
+        self.assertIsNone(trace.compression_fired)
+        self.assertIsNone(trace.posture_cue_fired)
+        self.assertEqual(trace.recumbent_min_descent_ratio, 0.6)
+        self.assertEqual(trace.candidate_outcome, "activado")
+
+    def test_candidate_trace_posture_gate_blocked_and_with_cue(self):
+        blocked = FallDetector(
+            motion_activation_mode="single_vertical_cue",
+            min_trunk_rotation_deg=90.0,
+            min_compression_ratio=0.9,
+        )
+        blocked.update(sample(1_000_000_000, Posture.STANDING))
+        blocked_result = blocked.update(
+            sample(
+                1_300_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=10.0,
+                person_height_px=95.0,
+            )
+        )
+
+        self.assertEqual(blocked_result.status, FallStatus.NORMAL)
+        self.assertIsNone(blocked_result.event)
+        self.assertIsNone(blocked_result.candidate_trace)
+
+        with_cue = FallDetector(
+            motion_activation_mode="single_vertical_cue",
+            min_trunk_rotation_deg=90.0,
+            min_compression_ratio=0.9,
+        )
+        with_cue.update(sample(1_000_000_000, Posture.STANDING))
+        cue_result = with_cue.update(
+            sample(
+                1_300_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=100.0,
+                person_height_px=95.0,
+            )
+        )
+
+        self.assertEqual(cue_result.status, FallStatus.CANDIDATE)
+        self.assertIsNone(cue_result.event)
+        self.assertIsNotNone(cue_result.candidate_trace)
+        self.assertTrue(cue_result.candidate_trace.posture_cue_fired)
+        self.assertTrue(cue_result.candidate_trace.trunk_rotation_fired)
+        self.assertTrue(cue_result.candidate_trace.require_posture_cue)
+
+    def test_candidate_trace_timeout_expiry_keeps_onset_and_start(self):
+        detector = FallDetector(max_gap_ns=5_000_000_000)
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        candidate = detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+
+        expired = detector.update(
+            sample(
+                3_500_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        self.assertEqual(expired.status, FallStatus.NORMAL)
+        self.assertEqual(expired.reason, "candidato_caducado")
+        self.assertIsNone(expired.event)
+        trace = expired.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.candidate_outcome, "candidato_caducado")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+        self.assertEqual(trace.event_ns, 3_500_000_000)
+        self.assertEqual(trace.candidate_elapsed_ns, 2_250_000_000)
+
+    def test_candidate_trace_recovery_reset_zero_tolerance(self):
+        detector = FallDetector()
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        recovered = detector.update(sample(1_500_000_000, Posture.STANDING))
+
+        self.assertEqual(recovered.status, FallStatus.NORMAL)
+        self.assertEqual(recovered.reason, "recuperacion_observada")
+        self.assertIsNone(recovered.event)
+        trace = recovered.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.candidate_outcome, "recuperacion_observada")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+        self.assertEqual(trace.candidate_elapsed_ns, 250_000_000)
+
+    def test_candidate_trace_unknown_clear_without_tolerance(self):
+        detector = FallDetector()
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        cleared = detector.update(sample(1_500_000_000, Posture.UNKNOWN))
+
+        self.assertEqual(cleared.status, FallStatus.NORMAL)
+        self.assertEqual(cleared.reason, "pose_no_fiable")
+        self.assertIsNone(cleared.event)
+        trace = cleared.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.candidate_outcome, "pose_no_fiable")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+
+    def test_candidate_trace_gap_preservation_via_observe_missing(self):
+        detector = FallDetector(pose_gap_tolerance_ns=300_000_000)
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        candidate = detector.update(
+            sample(
+                1_300_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+        self.assertEqual(candidate.status, FallStatus.CANDIDATE)
+        activation_trace = candidate.candidate_trace
+        self.assertIsNotNone(activation_trace)
+
+        gap = detector.observe_missing(
+            event_ns=1_425_000_000, session_id="session-a"
+        )
+
+        self.assertIsNotNone(gap)
+        self.assertEqual(gap.status, FallStatus.CANDIDATE)
+        self.assertEqual(gap.reason, "pose_no_fiable")
+        self.assertIsNone(gap.event)
+        gap_trace = gap.candidate_trace
+        self.assertIsNotNone(gap_trace)
+        self.assertEqual(
+            (
+                gap_trace.activation_source,
+                gap_trace.onset_ns,
+                gap_trace.candidate_start_ns,
+                gap_trace.lying_since_ns,
+                gap_trace.descent_ratio,
+                gap_trace.shoulder_speed_ratio,
+                gap_trace.trunk_rotation_deg,
+                gap_trace.compression_ratio,
+                gap_trace.descent_fired,
+                gap_trace.shoulder_speed_fired,
+                gap_trace.trunk_rotation_fired,
+                gap_trace.compression_fired,
+                gap_trace.posture_cue_fired,
+            ),
+            (
+                activation_trace.activation_source,
+                activation_trace.onset_ns,
+                activation_trace.candidate_start_ns,
+                activation_trace.lying_since_ns,
+                activation_trace.descent_ratio,
+                activation_trace.shoulder_speed_ratio,
+                activation_trace.trunk_rotation_deg,
+                activation_trace.compression_ratio,
+                activation_trace.descent_fired,
+                activation_trace.shoulder_speed_fired,
+                activation_trace.trunk_rotation_fired,
+                activation_trace.compression_fired,
+                activation_trace.posture_cue_fired,
+            ),
+        )
+        self.assertEqual(gap_trace.pose_gap_start_ns, 1_425_000_000)
+        self.assertEqual(gap_trace.event_ns, 1_425_000_000)
+        self.assertEqual(gap_trace.candidate_outcome, "pose_no_fiable")
+
+    def test_candidate_trace_unknown_duration_fallthrough(self):
+        detector = FallDetector(candidate_unknown_tolerance_ns=200_000_000)
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+        detector.update(sample(1_375_000_000, Posture.UNKNOWN))
+
+        # The unknown stretch now exceeds the tolerance: the candidate is
+        # cleared and this standing sample activates nothing new, so the
+        # fall-through NORMAL carries the cleared candidate's trace.
+        result = detector.update(sample(1_625_000_000, Posture.STANDING))
+
+        self.assertEqual(result.status, FallStatus.NORMAL)
+        self.assertIsNone(result.reason)
+        self.assertIsNone(result.event)
+        trace = result.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.candidate_outcome, "pose_no_fiable")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+        self.assertEqual(trace.candidate_elapsed_ns, 375_000_000)
+
+    def test_candidate_trace_session_change_keeps_trace_snapshot(self):
+        detector = FallDetector()
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        changed = detector.update(
+            sample(
+                1_500_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+                session_id="session-b",
+            )
+        )
+
+        self.assertEqual(changed.status, FallStatus.NORMAL)
+        self.assertEqual(changed.reason, "sesion_nueva")
+        self.assertIsNone(changed.event)
+        trace = changed.candidate_trace
+        self.assertIsNotNone(trace)
+        self.assertEqual(trace.candidate_outcome, "sesion_nueva")
+        self.assertEqual(trace.onset_ns, 1_000_000_000)
+        self.assertEqual(trace.candidate_start_ns, 1_250_000_000)
+
+    def test_candidate_trace_gap_expiry_returning_none_stays_none(self):
+        detector = FallDetector(pose_gap_tolerance_ns=200_000_000)
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        detector.update(
+            sample(
+                1_300_000_000,
+                Posture.LYING,
+                hip_y=140.0,
+                shoulder_y=100.0,
+                trunk_angle_deg=60.0,
+                person_height_px=70.0,
+            )
+        )
+
+        self.assertIsNotNone(
+            detector.observe_missing(event_ns=1_425_000_000, session_id="session-a")
+        )
+        # Gap expiry invents no update and no trace: the return stays None.
+        self.assertIsNone(
+            detector.observe_missing(event_ns=1_675_000_000, session_id="session-a")
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
