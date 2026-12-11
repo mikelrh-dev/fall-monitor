@@ -43,3 +43,11 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Intentional untracked working areas (not project content; never add -f)
+/agent/
+/archive/
+/notebooks/
+
+# S25 experiment outputs (generated JSON traces/reports; code+tests stay tracked)
+/experiments/s25_motor/salidas/
