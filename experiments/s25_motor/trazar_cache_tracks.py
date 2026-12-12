@@ -5,7 +5,9 @@ visor shadow-rule engine (`crear_motor_prueba`, multi-track enabled) and
 writes one interleaved frame/track JSONL trace per event plus a manifest
 index. Track identity, postures and fall states come only from the motor:
 no association is invented and no frame is fabricated. An absent track
-produces no track row; the per-frame row makes the absence explicit.
+produces no track row; the per-frame row makes the absence explicit, and a
+read-only ``absent_track`` row is added only when that track still holds a
+live fall candidate.
 
 Record schema (every row carries ``record_kind``):
 
@@ -31,6 +33,11 @@ Record schema (every row carries ``record_kind``):
   plain dict, or null),
   geometry verbatim from ``raw_posture.features`` (per-side points and
   angles, torso length, bbox aspect ratio/height; nulls when absent).
+* ``absent_track``: the frame identity fields plus track_id and
+  fall_candidate_trace (a read-only candidate snapshot of a track that is
+  absent in this frame as a plain dict; candidate_outcome distinguishes
+  ``track_ausente`` from ``track_expirado``). It never replaces or alters
+  the frame/track rows; one row per absent track with a live candidate.
 
 Glue-derived values are prefixed ``glue_`` so they can never be mistaken
 for motor-internal state: ``glue_dt_since_track_last_seen_ns``,
@@ -282,6 +289,13 @@ def trazar_evento(
             }
             last_seen[track.track_id] = (timestamp_ns, position)
             previous_fall_status[track.track_id] = fall_status
+        for absent in update.absent_candidates:
+            yield {
+                "record_kind": "absent_track",
+                **identity,
+                "track_id": absent.track_id,
+                "fall_candidate_trace": _candidate_trace_dict(absent.trace),
+            }
 
 
 def trazar_cache(

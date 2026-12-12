@@ -133,6 +133,13 @@ class FallDetector:
         min_shoulder_speed_ratio_per_s: float = 0.35,
         min_trunk_rotation_deg: float = 30.0,
         min_compression_ratio: float = 0.30,
+        conditional_confirmation_enabled: bool = False,
+        conditional_confirmation_extra_ns: int = 0,
+        conditional_confirmation_on_recumbent: bool = False,
+        conditional_confirmation_on_no_prior_upright: bool = False,
+        transition_sequence_enabled: bool = False,
+        transition_min_lying_samples: int = 2,
+        transition_min_lying_span_ns: int = 125_000_000,
     ) -> None:
         for value, name in (
             (min_motion_window_ns, "min_motion_window_ns"),
@@ -180,6 +187,42 @@ class FallDetector:
             )
         if not isinstance(recumbent_activation_enabled, bool):
             raise ValueError("recumbent_activation_enabled debe ser booleano")
+        for value, name in (
+            (conditional_confirmation_enabled, "conditional_confirmation_enabled"),
+            (conditional_confirmation_on_recumbent, "conditional_confirmation_on_recumbent"),
+            (
+                conditional_confirmation_on_no_prior_upright,
+                "conditional_confirmation_on_no_prior_upright",
+            ),
+        ):
+            if not isinstance(value, bool):
+                raise ValueError(f"{name} debe ser booleano")
+        if (
+            isinstance(conditional_confirmation_extra_ns, bool)
+            or not isinstance(conditional_confirmation_extra_ns, int)
+            or conditional_confirmation_extra_ns < 0
+        ):
+            raise ValueError(
+                "conditional_confirmation_extra_ns debe ser un entero no negativo"
+            )
+        if not isinstance(transition_sequence_enabled, bool):
+            raise ValueError("transition_sequence_enabled debe ser booleano")
+        if (
+            isinstance(transition_min_lying_samples, bool)
+            or not isinstance(transition_min_lying_samples, int)
+            or transition_min_lying_samples < 1
+        ):
+            raise ValueError(
+                "transition_min_lying_samples debe ser un entero positivo"
+            )
+        if (
+            isinstance(transition_min_lying_span_ns, bool)
+            or not isinstance(transition_min_lying_span_ns, int)
+            or transition_min_lying_span_ns < 0
+        ):
+            raise ValueError(
+                "transition_min_lying_span_ns debe ser un entero no negativo"
+            )
         if (
             isinstance(recumbent_min_descent_ratio, bool)
             or not math.isfinite(recumbent_min_descent_ratio)
@@ -218,6 +261,21 @@ class FallDetector:
         self._min_shoulder_speed_ratio_per_s = min_shoulder_speed_ratio_per_s
         self._min_trunk_rotation_deg = min_trunk_rotation_deg
         self._min_compression_ratio = min_compression_ratio
+        self._conditional_confirmation_enabled = conditional_confirmation_enabled
+        self._conditional_confirmation_extra_ns = conditional_confirmation_extra_ns
+        self._conditional_confirmation_on_recumbent = (
+            conditional_confirmation_on_recumbent
+        )
+        self._conditional_confirmation_on_no_prior_upright = (
+            conditional_confirmation_on_no_prior_upright
+        )
+        self._candidate_prior_upright_observed = False
+        self._transition_sequence_enabled = transition_sequence_enabled
+        self._transition_min_lying_samples = transition_min_lying_samples
+        self._transition_min_lying_span_ns = transition_min_lying_span_ns
+        self._candidate_lying_count = 0
+        self._candidate_lying_first_ns: int | None = None
+        self._candidate_lying_last_ns: int | None = None
         self._samples: deque[MotionSample] = deque()
         self._last_event_ns: int | None = None
         self._session_id: str | None = None
@@ -280,6 +338,16 @@ class FallDetector:
         return FallUpdate(
             FallStatus.CANDIDATE, None, "pose_no_fiable", candidate_trace=trace
         )
+
+    def candidate_trace_snapshot(
+        self, event_ns: int, outcome: str
+    ) -> CandidateTrace | None:
+        """Read-only candidate snapshot for diagnosis; never mutates state.
+
+        Unlike ``observe_missing`` this neither advances the clock nor clears
+        anything: it only formats the values the detector already holds.
+        """
+        return self._candidate_trace(event_ns, outcome)
 
     def reset(self) -> None:
         self._samples.clear()
@@ -450,9 +518,31 @@ class FallDetector:
                 )
             self._candidate_recovery_since_ns = None
             if sample.posture is Posture.LYING:
+                # S27/F4 accumulation is O(1): count + first/last stamps.
+                # Only real LYING samples reach this branch; absences and
+                # UNKNOWN samples never add evidence. Resets of
+                # _lying_since_ns (unknown/recovery tolerance) do not
+                # erase the accumulation; candidate expiry/clear does.
+                self._candidate_lying_count += 1
+                if self._candidate_lying_first_ns is None:
+                    self._candidate_lying_first_ns = sample.event_ns
+                self._candidate_lying_last_ns = sample.event_ns
                 if self._lying_since_ns is None:
                     self._lying_since_ns = sample.event_ns
-                if sample.event_ns - self._lying_since_ns >= self._lying_confirmation_ns:
+                if self._transition_sequence_enabled:
+                    should_confirm = (
+                        self._candidate_lying_count
+                        >= self._transition_min_lying_samples
+                        and self._candidate_lying_last_ns
+                        - self._candidate_lying_first_ns
+                        >= self._transition_min_lying_span_ns
+                    )
+                else:
+                    should_confirm = (
+                        sample.event_ns - self._lying_since_ns
+                        >= self._effective_lying_confirmation_ns()
+                    )
+                if should_confirm:
                     onset_ns = self._candidate_onset_ns
                     assert onset_ns is not None
                     trace = self._candidate_trace(sample.event_ns, "confirmado")
@@ -473,8 +563,21 @@ class FallDetector:
             if onset_ns is not None:
                 self._candidate_onset_ns = onset_ns
                 self._candidate_start_ns = sample.event_ns
+                # S27/F3: whether an upright posture was observed in the
+                # motion window before this activation (history only; the
+                # current sample is remembered afterwards).
+                self._candidate_prior_upright_observed = any(
+                    previous.posture in (Posture.STANDING, Posture.SITTING)
+                    for previous in self._samples
+                )
                 if sample.posture is Posture.LYING:
                     self._lying_since_ns = sample.event_ns
+                    # S27/F4: the activation sample itself starts the
+                    # accumulation; it never confirms on its own because
+                    # the sequence check runs on later LYING samples.
+                    self._candidate_lying_count = 1
+                    self._candidate_lying_first_ns = sample.event_ns
+                    self._candidate_lying_last_ns = sample.event_ns
                 self._remember(sample)
                 trace = self._candidate_trace(sample.event_ns, "activado")
                 return FallUpdate(
@@ -571,6 +674,31 @@ class FallDetector:
                     return previous.event_ns
         return None
 
+    def _effective_lying_confirmation_ns(self) -> int:
+        """Base confirmation, plus the S27/F3 conditional extra when active.
+
+        The extra applies only when the flag is on and the candidate's
+        activation source is recumbent (if that condition is selected)
+        and/or no upright sample preceded the activation in the motion
+        window (if that condition is selected). Off by default.
+        """
+        if (
+            self._conditional_confirmation_enabled
+            and self._conditional_confirmation_extra_ns > 0
+        ):
+            if (
+                self._conditional_confirmation_on_recumbent
+                and self._trace_activation_source == "recumbent"
+            ) or (
+                self._conditional_confirmation_on_no_prior_upright
+                and not self._candidate_prior_upright_observed
+            ):
+                return (
+                    self._lying_confirmation_ns
+                    + self._conditional_confirmation_extra_ns
+                )
+        return self._lying_confirmation_ns
+
     def _update_recovery(self, sample: MotionSample) -> FallUpdate:
         if sample.posture not in (Posture.STANDING, Posture.SITTING):
             self._recovery_start_ns = None
@@ -634,6 +762,10 @@ class FallDetector:
         self._candidate_unknown_since_ns = None
         self._candidate_recovery_since_ns = None
         self._lying_since_ns = None
+        self._candidate_prior_upright_observed = False
+        self._candidate_lying_count = 0
+        self._candidate_lying_first_ns = None
+        self._candidate_lying_last_ns = None
         self._trace_activation_source = None
         self._trace_descent_ratio = None
         self._trace_shoulder_speed_ratio = None

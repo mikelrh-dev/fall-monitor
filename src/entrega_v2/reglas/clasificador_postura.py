@@ -26,6 +26,40 @@ class PostureResult:
     features: PoseFeatures
 
 
+def _relative_margin(value: float, minimum: float) -> float | None:
+    """(value-minimum)/minimum, or None when the threshold cannot scale."""
+    if minimum <= 0:
+        return None
+    return (value - minimum) / minimum
+
+
+def _lying_matches(
+    trunk: float, bbox_aspect_ratio: float, settings: PostureRuleSettings
+) -> bool:
+    """LYING gate for one side.
+
+    Default (score disabled): hard conjunction of both thresholds.
+    S27/F5 experimental score: relative margins may compensate each other
+    (mean >= tau) as long as neither falls below the floor. With tau=0 the
+    score is a superset of the conjunction bounded by the floor.
+    """
+    if settings.lying_score_enabled:
+        trunk_margin = _relative_margin(trunk, settings.lying_trunk_min_deg)
+        aspect_margin = _relative_margin(
+            bbox_aspect_ratio, settings.lying_bbox_aspect_min
+        )
+        if trunk_margin is not None and aspect_margin is not None:
+            return (
+                trunk_margin >= settings.lying_score_floor
+                and aspect_margin >= settings.lying_score_floor
+                and (trunk_margin + aspect_margin) / 2.0 >= settings.lying_score_tau
+            )
+    return (
+        trunk >= settings.lying_trunk_min_deg
+        and bbox_aspect_ratio >= settings.lying_bbox_aspect_min
+    )
+
+
 def _classify_side(
     side: SidePoseFeatures,
     bbox_aspect_ratio: float | None,
@@ -35,10 +69,7 @@ def _classify_side(
     if trunk is None or bbox_aspect_ratio is None:
         return None
 
-    if (
-        trunk >= settings.lying_trunk_min_deg
-        and bbox_aspect_ratio >= settings.lying_bbox_aspect_min
-    ):
+    if _lying_matches(trunk, bbox_aspect_ratio, settings):
         return Posture.LYING
 
     angles = (side.knee_angle_deg, side.hip_angle_deg, side.thigh_angle_deg)
@@ -103,5 +134,28 @@ def classify_posture(
         )
         return PostureResult(Posture.UNKNOWN, reason, features)
     if len(set(side_results)) != 1:
+        # S27/F5 experimental tie-break: a LYING side with enough trunk
+        # margin wins over a conflicting STANDING/SITTING side. Off by
+        # default; margin unmeasurable abstains as before.
+        if (
+            active_settings.lying_wins_side_conflict
+            and Posture.LYING in side_results
+        ):
+            lying_side = (
+                features.left
+                if side_assessments[0] is Posture.LYING
+                else features.right
+            )
+            trunk = lying_side.trunk_angle_deg
+            margin = (
+                _relative_margin(trunk, active_settings.lying_trunk_min_deg)
+                if trunk is not None
+                else None
+            )
+            if (
+                margin is not None
+                and margin >= active_settings.lying_conflict_min_trunk_margin
+            ):
+                return PostureResult(Posture.LYING, None, features)
         return PostureResult(Posture.UNKNOWN, "lados_en_conflicto", features)
     return PostureResult(side_results[0], None, features)

@@ -14,6 +14,7 @@ from entrega_v2.reglas.configuracion import (
     ShadowRuleSettings,
 )
 from entrega_v2.reglas.evento_caida import (
+    CandidateTrace,
     FallDetector,
     FallStatus,
     FallUpdate,
@@ -44,12 +45,25 @@ class TrackRuleUpdate:
 
 
 @dataclass(frozen=True)
+class AbsentTrackTrace:
+    """Read-only candidate snapshot of a track absent in this frame.
+
+    Diagnostic only: it carries no decision and lives only in the returned
+    per-frame update, never inside the engine across frames.
+    """
+
+    track_id: int
+    trace: CandidateTrace
+
+
+@dataclass(frozen=True)
 class ShadowRuleUpdate:
     tracking: TrackingResult
     raw_posture: PostureResult | None
     stabilized_posture: StabilizedPosture
     fall: FallUpdate
     tracks: tuple[TrackRuleUpdate, ...] = ()
+    absent_candidates: tuple[AbsentTrackTrace, ...] = ()
 
 
 @dataclass
@@ -154,11 +168,20 @@ class ShadowRuleEngine:
         observations = self._multi_tracker.update(
             detections, event_ns=event_ns, session_id=session_id
         )
+        absent_candidates: list[AbsentTrackTrace] = []
         for track_id in [
             track_id
             for track_id in self._track_contexts
             if track_id not in self._multi_tracker.active_ids
         ]:
+            # Snapshot before dropping the context: once deleted, the
+            # candidate that was alive at expiry would be invisible.
+            detector = self._track_contexts[track_id].detector
+            snapshot = detector.candidate_trace_snapshot(
+                event_ns, "track_expirado"
+            )
+            if snapshot is not None:
+                absent_candidates.append(AbsentTrackTrace(track_id, snapshot))
             del self._track_contexts[track_id]
 
         min_hits = self._settings.tracking.multi_track_min_hits
@@ -184,12 +207,20 @@ class ShadowRuleEngine:
             )
 
         seen_ids = {observation.track_id for observation in observations}
-        if self._settings.fall.pose_gap_tolerance_ns > 0:
-            for track_id, context in self._track_contexts.items():
-                if track_id not in seen_ids:
-                    context.detector.observe_missing(
-                        event_ns=event_ns, session_id=session_id
-                    )
+        for track_id, context in self._track_contexts.items():
+            if track_id in seen_ids:
+                continue
+            # Snapshot first: observe_missing can clear the candidate, and a
+            # post-reset trace would be empty exactly when it matters.
+            snapshot = context.detector.candidate_trace_snapshot(
+                event_ns, "track_ausente"
+            )
+            if snapshot is not None:
+                absent_candidates.append(AbsentTrackTrace(track_id, snapshot))
+            if self._settings.fall.pose_gap_tolerance_ns > 0:
+                context.detector.observe_missing(
+                    event_ns=event_ns, session_id=session_id
+                )
 
         if not track_updates:
             reason = self._multi_tracker.last_reason or "sin_deteccion"
@@ -199,6 +230,7 @@ class ShadowRuleEngine:
                 StabilizedPosture(Posture.UNKNOWN, Posture.UNKNOWN, reason),
                 FallUpdate(FallStatus.NORMAL, None, reason),
                 (),
+                tuple(absent_candidates),
             )
 
         primary = max(
@@ -218,6 +250,7 @@ class ShadowRuleEngine:
             primary.stabilized_posture,
             primary.fall,
             tuple(track_updates),
+            tuple(absent_candidates),
         )
 
     def _process_track(

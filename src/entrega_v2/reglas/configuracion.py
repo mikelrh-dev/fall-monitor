@@ -36,6 +36,14 @@ class PostureRuleSettings:
     keypoint_confidence_threshold: float = 0.5
     lying_trunk_min_deg: float = 65.0
     lying_bbox_aspect_min: float = 1.0
+    # S27/F5 experimental variants, off by default (off == current behaviour):
+    # continuous compensatory LYING score over relative margins, and
+    # LYING-wins tie-break for conflicting sides. See clasificador_postura.
+    lying_score_enabled: bool = False
+    lying_score_tau: float = 0.0
+    lying_score_floor: float = -0.25
+    lying_wins_side_conflict: bool = False
+    lying_conflict_min_trunk_margin: float = 0.0
     standing_trunk_max_deg: float = 35.0
     standing_knee_min_deg: float = 150.0
     standing_hip_min_deg: float = 150.0
@@ -75,6 +83,24 @@ class PostureRuleSettings:
             or self.lying_bbox_aspect_min <= 0.0
         ):
             raise ValueError("lying_bbox_aspect_min debe ser finito y positivo")
+        for name in ("lying_score_enabled", "lying_wins_side_conflict"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} debe ser bool")
+        _finite_range(
+            self.lying_score_tau, "lying_score_tau", minimum=-2.0, maximum=2.0
+        )
+        _finite_range(
+            self.lying_score_floor,
+            "lying_score_floor",
+            minimum=-2.0,
+            maximum=0.0,
+        )
+        _finite_range(
+            self.lying_conflict_min_trunk_margin,
+            "lying_conflict_min_trunk_margin",
+            minimum=-1.0,
+            maximum=2.0,
+        )
         if self.sitting_knee_min_deg > self.sitting_knee_max_deg:
             raise ValueError("sitting_knee_min_deg debe ser <= sitting_knee_max_deg")
         if self.sitting_hip_min_deg > self.sitting_hip_max_deg:
@@ -166,6 +192,19 @@ class FallRuleSettings:
     min_shoulder_speed_ratio_per_s: float = 0.35
     min_trunk_rotation_deg: float = 30.0
     min_compression_ratio: float = 0.30
+    # S27/F3 experimental conditional confirmation, off by default: extend
+    # the effective lying confirmation for recumbent activations and/or
+    # candidates with no prior upright sample observed at activation.
+    conditional_confirmation_enabled: bool = False
+    conditional_confirmation_extra_ns: int = 0
+    conditional_confirmation_on_recumbent: bool = False
+    conditional_confirmation_on_no_prior_upright: bool = False
+    # S27/F4 experimental transition-sequence confirmation, off by default:
+    # confirm from accumulated raw LYING samples inside the candidate
+    # window instead of requiring uninterrupted lying continuity.
+    transition_sequence_enabled: bool = False
+    transition_min_lying_samples: int = 2
+    transition_min_lying_span_ns: int = 125_000_000
 
     def __post_init__(self) -> None:
         for name in (
@@ -213,6 +252,39 @@ class FallRuleSettings:
             )
         if not isinstance(self.recumbent_activation_enabled, bool):
             raise ValueError("recumbent_activation_enabled debe ser booleano")
+        for name in (
+            "conditional_confirmation_enabled",
+            "conditional_confirmation_on_recumbent",
+            "conditional_confirmation_on_no_prior_upright",
+        ):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} debe ser booleano")
+        if (
+            isinstance(self.conditional_confirmation_extra_ns, bool)
+            or not isinstance(self.conditional_confirmation_extra_ns, int)
+            or self.conditional_confirmation_extra_ns < 0
+        ):
+            raise ValueError(
+                "conditional_confirmation_extra_ns debe ser un entero no negativo"
+            )
+        if not isinstance(self.transition_sequence_enabled, bool):
+            raise ValueError("transition_sequence_enabled debe ser booleano")
+        if (
+            isinstance(self.transition_min_lying_samples, bool)
+            or not isinstance(self.transition_min_lying_samples, int)
+            or self.transition_min_lying_samples < 1
+        ):
+            raise ValueError(
+                "transition_min_lying_samples debe ser un entero positivo"
+            )
+        if (
+            isinstance(self.transition_min_lying_span_ns, bool)
+            or not isinstance(self.transition_min_lying_span_ns, int)
+            or self.transition_min_lying_span_ns < 0
+        ):
+            raise ValueError(
+                "transition_min_lying_span_ns debe ser un entero no negativo"
+            )
         if self.min_motion_window_ns >= self.max_motion_window_ns:
             raise ValueError(
                 "min_motion_window_ns debe ser menor que max_motion_window_ns"
