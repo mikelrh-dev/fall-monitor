@@ -137,9 +137,38 @@ def _side(features) -> dict:
     }
 
 
-def _thresholds(engine: ShadowRuleEngine | None) -> dict:
+def _thresholds(engine) -> dict:
     if engine is None:
         return {}
+    settings = getattr(engine, "_settings", None)
+    if settings is not None:
+        # Ruta por settings (motor simple y sombra construyen sus
+        # componentes desde estos mismos valores).
+        return {
+            **{
+                f"tracking.{name}": getattr(settings.tracking, name)
+                for name in ("min_iou", "max_center_shift", "max_gap_ns")
+            },
+            **{
+                f"stabilizer.{name}": getattr(settings.stabilization, name)
+                for name in ("confirmation_ns", "max_gap_ns")
+            },
+            **{
+                f"fall.{name}": getattr(settings.fall, name)
+                for name in (
+                    "min_motion_window_ns",
+                    "max_motion_window_ns",
+                    "max_gap_ns",
+                    "lying_confirmation_ns",
+                    "candidate_timeout_ns",
+                    "recovery_ns",
+                    "min_descent_ratio",
+                    "min_shoulder_speed_ratio_per_s",
+                    "min_trunk_rotation_deg",
+                    "min_compression_ratio",
+                )
+            },
+        }
     tracker = engine._tracker
     stabilizer = engine._stabilizer
     detector = engine._fall_detector

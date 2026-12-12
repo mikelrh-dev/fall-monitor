@@ -310,6 +310,84 @@ class ShadowRuleEngineTest(unittest.TestCase):
         self.assertIs(salida.event, evento)
         self.assertIsNone(pending)
 
+    def test_motion_sample_override_estabilizada_y_default_cruda(self):
+        from entrega_v2.reglas.clasificador_postura import classify_posture
+
+        engine = ShadowRuleEngine()
+        deteccion = lying_detection()
+        resultado = classify_posture(deteccion)
+        self.assertEqual(resultado.posture, Posture.LYING)
+
+        cruda = engine._motion_sample(
+            deteccion, resultado, event_ns=0, session_id="clip"
+        )
+        self.assertIsNotNone(cruda)
+        self.assertEqual(cruda.posture, Posture.LYING)
+
+        estabilizada = engine._motion_sample(
+            deteccion,
+            resultado,
+            event_ns=0,
+            session_id="clip",
+            posture_override=Posture.STANDING,
+        )
+        self.assertIsNotNone(estabilizada)
+        self.assertEqual(estabilizada.posture, Posture.STANDING)
+
+    def test_detector_stabilized_setting_invalido_falla(self):
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(detector_use_stabilized_posture="si")
+
+    def test_herencia_episodica_adopta_cerca_y_rechaza_lejos_o_tarde(self):
+        from entrega_v2.reglas.motor_sombra import _TrackContext
+        from entrega_v2.reglas.seguimiento_postura import PostureStabilizer
+
+        engine = ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(
+                    episode_inheritance_enabled=True,
+                    episode_inheritance_window_ns=15_000_000_000,
+                    fall_dedup_max_center_dist_rel=0.75,
+                )
+            )
+        )
+
+        def contexto(bbox):
+            ctx = _TrackContext(
+                stabilizer=PostureStabilizer(), detector=FallDetector()
+            )
+            ctx.last_bbox = bbox
+            return ctx
+
+        caja = (0.0, 0.0, 100.0, 100.0)
+        engine._graveyard[7] = (1_000_000_000, contexto(caja))
+        # Cerca y dentro de ventana: hereda el contexto (mismo episodio).
+        heredado = engine._inherit_context(
+            (10.0, 5.0, 110.0, 105.0), event_ns=3_000_000_000
+        )
+        self.assertIsNotNone(heredado)
+        self.assertEqual(engine._graveyard, {})
+
+        engine._graveyard[8] = (1_000_000_000, contexto(caja))
+        # Lejos (otra persona): no hereda ni consume la entrada.
+        self.assertIsNone(
+            engine._inherit_context(
+                (400.0, 0.0, 500.0, 100.0), event_ns=3_000_000_000
+            )
+        )
+        self.assertIn(8, engine._graveyard)
+        # Tarde (fuera de ventana): no hereda y la entrada se purga.
+        self.assertIsNone(
+            engine._inherit_context(caja, event_ns=30_000_000_000)
+        )
+        self.assertEqual(engine._graveyard, {})
+
+    def test_herencia_settings_invalidos_fallan(self):
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(episode_inheritance_enabled="si")
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(episode_inheritance_window_ns=-1)
+
     def test_dedup_settings_invalidos_fallan(self):
         with self.assertRaises(ValueError):
             TrackingRuleSettings(fall_dedup_window_ns=-1)

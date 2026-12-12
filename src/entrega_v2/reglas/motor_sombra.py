@@ -95,6 +95,7 @@ class _TrackContext:
     height_sum: float = 0.0
     n_obs: int = 0
     gate_pending: _PendingConfirmation | None = None
+    last_bbox: tuple[float, float, float, float] | None = None
 
 
 _FALL_RANK = {
@@ -151,6 +152,8 @@ class ShadowRuleEngine:
         self._dedup_last: tuple[int, tuple[float, float, float, float]] | None = None
         self._dedup_session: str | None = None
         self._single_gate_pending: _PendingConfirmation | None = None
+        self._graveyard: dict[int, tuple[int, _TrackContext]] = {}
+        self._graveyard_session: str | None = None
 
     def reset(self) -> None:
         self._tracker.reset()
@@ -162,6 +165,8 @@ class ShadowRuleEngine:
         self._dedup_last = None
         self._dedup_session = None
         self._single_gate_pending = None
+        self._graveyard.clear()
+        self._graveyard_session = None
 
     def _apply_event_dedup(
         self,
@@ -203,6 +208,45 @@ class ShadowRuleEngine:
                     )
         self._dedup_last = (event_ns, tuple(bbox))
         return fall
+
+    def _inherit_context(
+        self,
+        bbox: tuple[float, float, float, float],
+        *,
+        event_ns: int,
+    ) -> _TrackContext | None:
+        """Adopt a recently expired track's context for a new ID nearby.
+
+        Episode continuity (I5): the same physical episode fragmented by
+        a tracker ID change continues instead of restarting its detector.
+        Opt-in; matching is temporal (window) + spatial (center distance
+        relative to the larger box height, same knob as dedup).
+        """
+        if not self._settings.tracking.episode_inheritance_enabled:
+            return None
+        window = self._settings.tracking.episode_inheritance_window_ns
+        rel_max = self._settings.tracking.fall_dedup_max_center_dist_rel
+        cx = (bbox[0] + bbox[2]) / 2
+        cy = (bbox[1] + bbox[3]) / 2
+        best_id: int | None = None
+        best_rel = rel_max
+        for old_id, (detached_ns, ctx) in list(self._graveyard.items()):
+            if event_ns - detached_ns > window:
+                del self._graveyard[old_id]
+                continue
+            if ctx.last_bbox is None:
+                continue
+            last = ctx.last_bbox
+            last_cx = (last[0] + last[2]) / 2
+            last_cy = (last[1] + last[3]) / 2
+            scale = max(bbox[3] - bbox[1], last[3] - last[1], 1e-6)
+            dist_rel = ((cx - last_cx) ** 2 + (cy - last_cy) ** 2) ** 0.5 / scale
+            if dist_rel <= best_rel:
+                best_rel = dist_rel
+                best_id = old_id
+        if best_id is None:
+            return None
+        return self._graveyard.pop(best_id)[1]
 
     def _gate_stabilized_confirmation(
         self,
@@ -313,6 +357,11 @@ class ShadowRuleEngine:
             )
             if snapshot is not None:
                 absent_candidates.append(AbsentTrackTrace(track_id, snapshot))
+            if self._settings.tracking.episode_inheritance_enabled:
+                self._graveyard[track_id] = (
+                    event_ns,
+                    self._track_contexts[track_id],
+                )
             del self._track_contexts[track_id]
 
         min_hits = self._settings.tracking.multi_track_min_hits
@@ -320,12 +369,19 @@ class ShadowRuleEngine:
         for observation in observations:
             context = self._track_contexts.get(observation.track_id)
             if context is None:
-                context = _TrackContext(
-                    stabilizer=PostureStabilizer(
-                        settings=self._settings.stabilization
-                    ),
-                    detector=FallDetector(**asdict(self._settings.fall)),
+                if self._graveyard_session != session_id:
+                    self._graveyard.clear()
+                    self._graveyard_session = session_id
+                context = self._inherit_context(
+                    observation.detection.bbox, event_ns=event_ns
                 )
+                if context is None:
+                    context = _TrackContext(
+                        stabilizer=PostureStabilizer(
+                            settings=self._settings.stabilization
+                        ),
+                        detector=FallDetector(**asdict(self._settings.fall)),
+                    )
                 self._track_contexts[observation.track_id] = context
             track_updates.append(
                 self._process_track(
@@ -437,6 +493,7 @@ class ShadowRuleEngine:
         context.conf_sum += detection.confidence
         context.height_sum += (_y2 - _y1)
         context.n_obs += 1
+        context.last_bbox = detection.bbox
         _ts = self._settings.tracking
         _estatico = False
         if _ts.static_track_suppression_enabled and context.n_obs >= 2:
@@ -465,6 +522,11 @@ class ShadowRuleEngine:
                 raw_posture,
                 event_ns=event_ns,
                 session_id=session_id,
+                posture_override=(
+                    stabilized.posture
+                    if self._settings.tracking.detector_use_stabilized_posture
+                    else None
+                ),
             )
             if motion_sample is None:
                 fall = FallUpdate(
@@ -535,6 +597,11 @@ class ShadowRuleEngine:
             raw_posture,
             event_ns=event_ns,
             session_id=session_id,
+            posture_override=(
+                stabilized.posture
+                if self._settings.tracking.detector_use_stabilized_posture
+                else None
+            ),
         )
         if motion_sample is None:
             fall = self._fall_without_sample(
@@ -583,6 +650,7 @@ class ShadowRuleEngine:
         *,
         event_ns: int,
         session_id: str,
+        posture_override: Posture | None = None,
     ) -> MotionSample | None:
         sides = (
             posture.features.left,
@@ -619,7 +687,7 @@ class ShadowRuleEngine:
         return MotionSample(
             event_ns=event_ns,
             session_id=session_id,
-            posture=posture.posture,
+            posture=posture_override if posture_override is not None else posture.posture,
             hip_y=hip_y,
             shoulder_y=shoulder_y,
             trunk_angle_deg=trunk_angle,

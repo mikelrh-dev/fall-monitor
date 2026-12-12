@@ -163,6 +163,15 @@ class TrackingRuleSettings:
     # vía raw-contra-estabilizada (FP flexionado en Office_23 en vivo).
     fall_confirm_require_stabilized_lying: bool = False
     fall_confirm_stabilized_timeout_ns: int = 1_000_000_000
+    # Motor simplificado S1 (opt-in): el detector recibe la postura
+    # ESTABILIZADA en vez de la cruda (una sola verdad temporal por track).
+    detector_use_stabilized_posture: bool = False
+    # Continuidad episódica (I5, opt-in): al expirar un track, su contexto
+    # (detector+estabilizador) se ofrece a un ID nuevo que nazca en la
+    # misma zona dentro de la ventana; el episodio continúa en vez de
+    # empezar de cero. Reusa fall_dedup_max_center_dist_rel para la zona.
+    episode_inheritance_enabled: bool = False
+    episode_inheritance_window_ns: int = 15_000_000_000
 
     def __post_init__(self) -> None:
         _finite_range(self.min_iou, "min_iou", minimum=0.0, maximum=1.0)
@@ -266,6 +275,20 @@ class TrackingRuleSettings:
         ):
             raise ValueError(
                 "fall_confirm_stabilized_timeout_ns debe ser un entero no negativo"
+            )
+        if not isinstance(self.detector_use_stabilized_posture, bool):
+            raise ValueError(
+                "detector_use_stabilized_posture debe ser booleano"
+            )
+        if not isinstance(self.episode_inheritance_enabled, bool):
+            raise ValueError("episode_inheritance_enabled debe ser booleano")
+        if (
+            isinstance(self.episode_inheritance_window_ns, bool)
+            or not isinstance(self.episode_inheritance_window_ns, int)
+            or self.episode_inheritance_window_ns < 0
+        ):
+            raise ValueError(
+                "episode_inheritance_window_ns debe ser un entero no negativo"
             )
 
 

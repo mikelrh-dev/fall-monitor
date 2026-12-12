@@ -1,0 +1,78 @@
+{
+ "lying_detecciones": {
+  "fall|firma_completa": {
+   "no": 38924,
+   "si": 596
+  },
+  "fall|hip135": {
+   "no": 22955,
+   "si": 16565
+  },
+  "fall|hip135_muslo35": {
+   "no": 33902,
+   "si": 5618
+  },
+  "mixed|firma_completa": {
+   "no": 273,
+   "si": 5
+  },
+  "mixed|hip135": {
+   "no": 76,
+   "si": 202
+  },
+  "mixed|hip135_muslo35": {
+   "no": 175,
+   "si": 103
+  },
+  "not_fallen|firma_completa": {
+   "no": 6423,
+   "si": 174
+  },
+  "not_fallen|hip135": {
+   "no": 4564,
+   "si": 2033
+  },
+  "not_fallen|hip135_muslo35": {
+   "no": 6106,
+   "si": 491
+  }
+ },
+ "confirmaciones_dedup": {
+  "FP|firma_completa": {
+   "no": 35,
+   "si": 3
+  },
+  "FP|hip135": {
+   "no": 15,
+   "si": 23
+  },
+  "FP|hip135_muslo35": {
+   "no": 27,
+   "si": 11
+  },
+  "TP|firma_completa": {
+   "no": 403,
+   "si": 18
+  },
+  "TP|hip135": {
+   "no": 197,
+   "si": 224
+  },
+  "TP|hip135_muslo35": {
+   "no": 308,
+   "si": 113
+  },
+  "mixed|firma_completa": {
+   "no": 18
+  },
+  "mixed|hip135": {
+   "no": 4,
+   "si": 14
+  },
+  "mixed|hip135_muslo35": {
+   "no": 11,
+   "si": 7
+  }
+ },
+ "segundos": 36.9
+}
