@@ -17,6 +17,9 @@
     "multi_track_min_hits": 2,
     "static_track_suppression_enabled": true,
     "duplicate_grouping_enabled": true,
+    "duplicate_grouping_iou_min": 0.25,
+    "duplicate_grouping_max_kp_dist": 0.2,
+    "duplicate_grouping_min_common": 6,
     "fall_dedup_window_ns": 0,
     "fall_dedup_max_center_dist_rel": 0.75,
     "episode_inheritance_enabled": true

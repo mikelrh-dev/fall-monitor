@@ -182,6 +182,32 @@ class CoherenciaTemporalTest(unittest.TestCase):
         # umbral del test): confirma en el indice 25, nunca en el 22.
         self.assertEqual(eventos_idx, [25])
 
+    def test_candidata_sobrevive_hueco_unknown_y_confirma_al_volver_lying(self):
+        # Caida por fases con hueco UNKNOWN de 2 s a mitad (Office_8 real):
+        # la candidata activada no debe morir por pose_no_fiable durante
+        # el hueco si aun esta dentro de candidate_timeout; al volver
+        # LYING fresca sostenida confirma. UNKNOWN nunca acredita tiempo.
+        engine = SimpleRuleEngine(settings=settings())
+        secuencia = (
+            [de_pie()] * 10 + [tumbado(140)] * 3 + [desconocida()] * 30
+            + [tumbado(140)] * 12
+        )
+        eventos, estados = correr(engine, secuencia)
+        self.assertEqual(len(eventos), 1)
+        self.assertIn(FallStatus.CONFIRMED, estados)
+
+    def test_candidata_en_hueco_unknown_largo_caduca_por_timeout(self):
+        # Frontera del fix anterior (sonda del verificador): con un hueco
+        # UNKNOWN de 5,3 s la candidata pausa pero caduca por
+        # candidate_timeout (4 s) antes de volver LYING: 0 eventos.
+        engine = SimpleRuleEngine(settings=settings())
+        secuencia = (
+            [de_pie()] * 10 + [tumbado(140)] * 3 + [desconocida()] * 80
+            + [tumbado(140)] * 12
+        )
+        eventos, _estados = correr(engine, secuencia)
+        self.assertEqual(eventos, [])
+
     def test_unknown_no_aporta_recuperacion(self):
         engine = SimpleRuleEngine(settings=settings())
         secuencia = (

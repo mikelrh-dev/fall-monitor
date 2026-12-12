@@ -173,6 +173,167 @@ previa: la pérdida de identidad ya no duplica si es misma zona/tiempo
   no depende del tipo ShadowRuleEngine. Literatura (TinyFish): bending/
   kneeling/sentarse/acostarse son la fuente clásica de falsas alarmas.
   Suite worktree 802, solo 4 RED. Sin push.
+- L14 (cierre del diagnóstico + correcciones por familias sobre 774c58e,
+  sin tocar la referencia): FASE 1 cerrada en vivo con traza completa
+  (trazas_cierre_diag774.jsonl): EDF 5/5 completos (jinhui_v1 6 eventos,
+  jinhui_v2 7, songsong_v1 5, songsong_v2 6, zhong_v1 6; ciclos de rearme
+  entre tomas: captura a 28 s de jinhui_v1 muestra a la persona tumbada en
+  el colchón del suelo a mitad de ciclo — son caídas repetidas del actor,
+  no duplicados del motor); chute22_cam3 completo con 2 eventos (24,6 s
+  trk5 y 34,13 s trk9, rearme 0: fragmentación tardía con herencia fallida);
+  Office_video_8 ×2 vueltas completas con 0 eventos (204 obs idénticas:
+  FN sistemático). Matriz dev56 cerrada: fall 35/36 con evento (único FN
+  Office_8), not_fallen 18/20 (FP: B_N_121 y ADL_06, ya conocidos).
+  Causa exacta Office_8: candidata activada 4 veces (8,48/9,20/10,00/10,80)
+  cancelada por recuperacion_observada ×3 y por pose_no_fiable a 12,48
+  durante un hueco UNKNOWN (cruda LYING desde 12,20; último erguido crudo
+  10,96); el acuerdo LYING raw+estabilizada sostenido desde 12,68 (77 obs)
+  llega ya en NORMAL y no reactiva (ventana de movimiento 1,2 s expirada y
+  recumbente sin descenso de cadera). La permanencia geométrica sí avisó a
+  15,48 s en ambas vueltas: dos verdades de postura en el visor.
+  Agente secundario: sus 14 episodios duplicada/fragmentada se midieron en
+  18a47ec; en replay sobre 774c58e se reproducen como eventos que confirman
+  (B_M_109/B_M_118/chute15 con 2 tracks), pero los track_ids de su tabla no
+  se extrapolan; B_N_121 da 0 en replay y FP en vivo (divergencia de fase).
+  FASE 2, correcciones adoptadas (solo worktree, sin commit ni push):
+  (1) UNKNOWN pausa la candidata: eliminado el reset pose_no_fiable por gap
+  en la rama UNKNOWN (caduca solo por candidate_timeout 4 s), coherente con
+  el invariante documentado del motor. TDD: test nuevo RED→GREEN
+  (test_candidata_sobrevive_hueco_unknown_y_confirma_al_volver_lying).
+  Replay cache15: TP 356→359, FP 36→39, FN 37→34 (+3 TP: Office_8/15,
+  chute10_cam8; +3 FP: urfall adl-22/23/38; 0 TP perdidos; la evidencia de
+  activación de ambos grupos es indistinguible: onset 2,0–3,1 s, desc ~0,05).
+  Vivo (trazas_verif_fix.jsonl): Office_8 1 evento/vuelta ×2; controles
+  Office_13 TP, Office_21 TN, ADL_04 TN, Fall_07 TP, B_M_06 TP 1/vuelta;
+  adl-23 confirma en vivo (2/vuelta, coste documentado del fix).
+  (2) Agrupamiento de duplicadas intermedio solo en el perfil simple
+  (iou_min 0,25 / kp_dist 0,20 / min_common 6; antes defaults
+  0,30/0,15/8): replay vs fix1 TP igual, FP −1, episodios −7 (duplicados
+  B_M_109/B_N_177/B_M_103/C_N_116 y B_N_130 pasan de 2 a 1). La variante
+  loose1 (0,20/0,30/4) se descartó: perdía 2 TP (B_D_0006, B_N_194).
+  Rechazadas con evidencia (replay/sondas, no adoptadas): min_hits 8 (no
+  mata los prematuros de entrada chute02/06 y pierde B_D_0008);
+  lying_confirmation 250/500 ms (500 ms sí mata chute02/07 prematuros pero
+  pierde el TP frágil B_M_06; 250 ms también lo pierde); puerta por ángulo
+  de tronco (medianas TP en confirmación 3,5–26° solapan a los FP 17–27°:
+  vistas cenitales EDF/MCFD); umbral recumbente (FP 0,31–0,43 solapa TP
+  0,30–0,35, búsqueda inversa por el primer ref que cruza el umbral);
+  tocar desc/vel de activación (TP: desc mediana 0,05 y vel <0,35 en 17/32).
+  Familias sin solución generalizable con la evidencia actual (motor
+  intacto ahí, documentado): F1 acostarse/sentarse voluntario y recumbente
+  en cama (ADL_06, B_N_121 persisten FP en vivo); F2 prematuros de entrada
+  y flicker MCFD (chute02 entrada 0,67 s, chute06 entrada, chute07 flicker
+  LYING de 0,2 s a 14,13 s: duplicados ×2 persisten); permanencia S4 sigue
+  sin implementar (segundo evaluador geométrico independiente; el puente
+  (track, postura estabilizada) de L6 queda diseñado, decisión LYING≠FLOOR
+  pendiente). Complejidad: motor_simple.py 697 líneas (neto −2), 3 estados,
+  4 temporizadores, sin parámetros nuevos consultados. Suite: 808 tests,
+  solo los 4 RED conocidos de regresión_cama. Holdout (24) intacto, sin
+  cargar. Verificación independiente (gentle-ai-verify): PASS en los 5
+  claims (recomputó replay desde los CSV, RED/GREEN del fix con snapshot
+  774c, trazas de cierre y verificación, holdout sin tocar, rama sin
+  push). Matices: el FP de replay excluye las 18 filas mixed (con mixed
+  como negativas FP sería 54 en mid); las vueltas finales truncadas de
+  trazas_verif_fix dan 0 eventos (todas las completas coinciden).
+  Test de frontera añadido tras su sonda: hueco UNKNOWN de 5,3 s caduca
+  por timeout pese a la pausa (0 eventos). ADVERTENCIA de concurrencia:
+  durante la verificación otro proceso (línea del filtro estático del
+  segundo agente) escribió en este mismo worktree (filtro_estatico.py,
+  motor_simple.py con FiltroEstaticoPistas opt-in, configuracion.py,
+  probar_web.py; mtimes 23:22–23:28). Esos cambios NO son de esta
+  corrección, no se integraron ni se tocaron aquí; el diff de fix1 sigue
+  intacto y el módulo pasa 11/11 con el estado actual. Decidir su
+  integración/validación por separado antes de cualquier commit.
+- L13 (evaluación dev completa 56/56 con 774c58e + auditoría de etiquetas +
+  cuantificación por familias desde trazas): Recorrido dev cerrado:
+  fallvision 20/20 (worker gentle-ai-worker en 8769 + lote1 previo),
+  GMDCSA 12/12, Le2i 8/8, MCFD 11/11 (segmentos de 24 s en los largos;
+  chute02_cam4 y chute18_cam3/chute20_cam7 con 2 avisos en seg1),
+  EDF 5/5 en segmento 1. Matriz por traza (fuente de verdad de eventos;
+  los conteos agregan vueltas del bucle, los avisos por pasada son la
+  métrica comparable): 36 fall → 33 con evento (FN reales: Office_8
+  completo; jinhui_view2 y zhong_view1 solo segmento 1 sin aviso —
+  pendientes de segmento largo, NO cerrados como FN); 20 not_fallen →
+  2 FP (B_N_121 recumbente-en-cama, ADL_06 acostarse voluntario).
+  Prematuros <4 s: 20 sesiones, pero la mayoría son caídas al inicio
+  del clip por diseño (fallvision/EDF); prematuros de entrada reales:
+  chute02_cam4 (0,67 s) y chute06_cam7 (0,4 s) en esta tanda.
+  Duplicados por pasada: chute02_cam4 ×2, chute18_cam3 ×2, chute20_cam7
+  ×2 (traza), chute03/06/07 de la tanda 40. Rearmes observados en 7
+  sesiones (EDF/MCFD largos: recuperación+movimiento posterior).
+  Fantasmas estáticos candidatos (bbox casi fijo): 0 en dev.
+  Identidad: churn alto en MCFD/EDF (hasta 14 tracks/sesión) absorbido
+  en su mayoría por herencia sin avisos extra; el duplicado chute02_cam4
+  muestra la vía prematura+real que la herencia no fusiona (distintos
+  sitio/tiempo). REPETICIONES: B_N_121 ×2 pasadas = FP estable
+  (sistemático); worker: avisos estables en 5/8 repetidos, IDs cambian
+  entre pasadas en B_N_116.
+  Auditoría de etiquetas (subagente explore + verificación propia):
+  el manifiesto train670 es seguro (event_id completos con variante
+  f_raw/nf_raw; mismas stems con etiquetas opuestas son eventos
+  distintos); la colisión fue solo del dict por stem de mi script de
+  selección, ya corregida por variante de ruta (16 etiquetas),
+  sin afectar evaluaciones históricas por event_id. Cuantificación:
+  stems fallvision con ambas etiquetas existen (p. ej. B_D_0008,
+  B_M_06, C_D_0026) — el conteo total de stems en colisión queda como
+  limitación menor no cerrada.
+  Holdout (24) intacto; solape dev/holdout nulo por evento/recording;
+  por sujeto SÍ hay solape (GMDCSA/EDF), anotado. Permanencia: avisos
+  separados de caída observados sin duplicar episodio en worker
+  (C_D_0026, C_N_108). Sin cambios de motor en esta fase; sin push.
+- L12 (evaluación dev 44/56 con código congelado 774c58e; matriz y familias):
+  Método: clon limpio en 774c58e (sin los fixes de coherencia sin
+  commitear en el worktree) para mi slice y el worker; el primer lote
+  fallvision (L11) usó el código de 18a47ecd+recorder (sin cambios de
+  decisión). Trazabilidad completa por observación en JSONL (sesiones
+  marcadas; el worker verificó 49 sesiones propias sin mezcla).
+  Resultados dev por etiqueta corregida (fallvision por variante de ruta
+  f_raw/nf_raw: 16 etiquetas del CSV inicial estaban mal por colisión de
+  stem — corregidas sin cambiar selección ni split):
+  * Caídas confirmadas ×1 (21): lote1 B_D_0021/S_N_107/S_N_03/S_M_03;
+    worker B_D_0008/B_N_116/B_M_06/C_N_115/C_D_0026/S_M_07; GMDCSA
+    Fall17(S2)/Fall23(S2)/Fall02(S3)/Fall12(S3)/Fall17(S3)/Fall04(S4);
+    Le2i Coffee26/Coffee48/Office13; MCFD chute02_cam4 (×2 avisos) y
+    chute04_cam6 seg1; EDF jinhui_v1 seg1.
+  * Caída omitida: Le2i Office_video_8 (fall, 0 avisos completo).
+  * Falsas alarmas (2): B_N_121 cama (recumbente al rodar, lote1) y
+    GMDCSA Subject_1 ADL_06 (traza: candidata al sentarse t2,42,
+    confirmación t3,09 ya tumbado — acostarse voluntario con descenso).
+  * Negativos correctos: 18 (B_M_12, S_M_107, B_M_01, worker nf×6,
+    GMDCSA ADL×5, Le2i Home×3+Office21).
+  * Permanencia: avisos de permanencia separados observados en worker
+    (C_D_0026/C_N_108) sin duplicar el de caída.
+  Familias: (F1) acostarse/rodar voluntario en cama con activación
+  recumbente o de movimiento (B_N_121, ADL_06); (F2) prematura/duplicada
+  MCFD (chute02_cam4 ×2 en esta tanda; chute03/06/07 de la tanda 40);
+  (F3) caída omitida con actividad office (Office_8). Sin tocar reglas
+  en esta fase. Pendiente: mcfd dev restantes (chute09/16×2/17/18/20/22)
+  y edf dev 32-35 (segmentos), recheck B_N_121 con código 774c58e,
+  holdout intacto (24) para comprobación final. Solape dev/holdout:
+  disjuntos por evento/recording; por sujeto NO (mismos sujetos GMDCSA/
+  EDF repartidos) — limitación documentada. Sin push.
+- L11 (consolidación 774c58e + expansión 40→120: selección y primer lote):
+  Verificado: HEAD 774c58e070e67cf9b968b8aa54e799776498bbff sobre
+  18a47ecd (intacto); clon limpio desde la rama reproduce config
+  b30d66c4… y 12 tests OK; best.pt 62bb56ea… en worktree. Selección de
+  80 vídeos adicionales SOLO desde datos de entrenamiento existentes
+  (pose-fall-monitor/data, datasets del train670; etiquetas desde
+  manifiesto train670 o directorio Fall/ADL; excluidos los 40 actuales;
+  EDF corregido: jianjun ya estaba en los 40): cuotas gmdcsa24 16,
+  fallvision 29 (B/C/S), le2i 12, mcfd 16, edf 7; split estratificado
+  semilla 20261212 → dev 56 / holdout 24 NO tocados hasta la comprobación
+  final. Manifiesto: experiments/motor_simplificado/expansion120/seleccion80.csv;
+  vídeos enlazados (hardlinks) en expansion120/videos/. Recorrido dev en
+  vivo con traza completa (trazas_dev.jsonl), primer lote prioritario
+  (fallvision cama/sofá): B_M_12 TN 0, B_D_0021 TP×1, S_M_107 TN 0,
+  S_N_107 aviso×1, S_N_03 TP×1, B_M_01 TN 0 (14 candidatas), S_M_03 TP×1,
+  y **B_N_121 FP×1**: track que nace ya LYING en la cama (T2),
+  activación recumbente t1,13 y confirmación t1,33 al rodar (hip_y
+  +11 px, descenso/torso ≈0,3). Familia candidata: recumbente-sobre-
+  cama con movimiento voluntario — a cuantificar contra caídas reales
+  recumbentes (B_D) antes de tocar umbrales; no se corrige en esta
+  tanda. Resto del recorrido dev (48 vídeos) y holdout quedan para
+  tandas siguientes. Sin push.
 - L10 (auditoría de coherencia del núcleo, correcciones TDD sin parches
   geométricos): Defectos reproducidos y corregidos: (1) la acumulación
   de evidencia/recuperación acreditaba tramos UNKNOWN/ausencia (dt entre

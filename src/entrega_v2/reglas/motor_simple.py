@@ -442,13 +442,11 @@ class SimpleRuleEngine:
                     "candidato_caducado",
                     candidate_trace=trace,
                 )
-            if (
-                ctx.state == "CANDIDATE"
-                and ctx.last_usable_ns is not None
-                and event_ns - ctx.last_usable_ns > gap_ns
-            ):
-                ctx.reset_episode()
-                return FallUpdate(FallStatus.NORMAL, None, "pose_no_fiable")
+            # UNKNOWN pausa la candidata (no la resetea): caduca solo
+            # por candidate_timeout (arriba). Resetearla por gap de
+            # pose borraba caidas por fases con tramo a ciegas
+            # (Office_8: candidata 10,80 s, LYING sostenido desde
+            # 12,68 s ya en NORMAL sin reactivacion posible).
             if feats is not None:
                 if ctx.state == "NORMAL":
                     self._try_activate(
