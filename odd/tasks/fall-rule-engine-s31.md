@@ -1,0 +1,29 @@
+# S31 — Superficies y permanencia: zonas por cámara experimentales (sesión nocturna, sin commits)
+
+Objetivo: implementar experimentalmente la configuración de superficies por cámara diseñada en `experiments/permanencia/README.md` (§«Diseño futuro: zonas por cámara»): polígonos normalizados (`suelo`, `cama`, `sofá`, otras, desconocido), evidencia de contacto y abstención ante ambigüedad/movimiento/falta de calibración, con tests sintéticos y configuración de ejemplo **claramente ficticia**. Sin etiquetas de superficie inventadas ni eficacia de campo reclamada. Rama `feature/fall-rule-engine` @ `0e5a4bd`; sin commits; defaults de producción y visor intactos (la funcionalidad nace desactivada por ausencia de configuración).
+
+## Specs
+- S1 (PLAN_MAESTRO S31): «Implementar experimentalmente configuración por cámara: polígonos suelo/cama/sofá/otras/desconocido, contacto estimado y abstención ante ambigüedad, movimiento o falta de calibración. Validar coordenadas, solapes, cambios de resolución y reset. No inventar zonas de datasets ni etiquetas de superficie. Tests sintéticos y configuración de ejemplo claramente ficticia. Mantener separación entre horizontalidad y contacto con suelo; no acreditar tiempo no observado ni transferirlo entre IDs o superficies. La instalación física y eficacia real quedan pendientes.»
+- S2 (diseño previo README §2): observación FLOOR exige postura horizontal **y** contacto con zona suelo (puntos más bajos/cuerpo inferior dentro del polígono); transiciones cama→suelo acreditan solo en suelo; si la cámara se mueve, la config deja de ser válida (hash de escena) y se degrada avisando — en esta fase, degradación = abstención (UNKNOWN sin crédito), nunca acreditar en desconocido.
+- S3 (integración): el punto de extensión es el evaluador geométrico (`GeometryEvaluator` en `src/entrega_v2/reglas/postura.py`), consumido por track vía `fabrica_evaluador` en `PermanenciaMultiTrack`; el temporizador (`FloorTimer`) no cambia: contacto no-suelo/ambiguo entra como `UNKNOWN` (duda breve sin crédito, episodio reiniciado si supera `max_gap`, sin rearme indebido). Sin config de zonas (None) el comportamiento es idéntico al actual — equivalencia exigible por frame/track en tests.
+
+## Tasks
+- T100 (F1) Módulo experimental `zonas_superficie` (config validada + punto-en-polígono + zona de contacto + evaluador envolvente con abstenciones por ambigüedad/movimiento/hash/cámara), ejemplo ficticio versionado y tests sintéticos RED→GREEN (incl. equivalencia passthrough, invarianza de resolución, no-transferencia entre tracks/superficies vía `PermanenciaMultiTrack`) — S1,S2,S3 — worker implementación — complete (35 tests sintéticos nuevos OK ×2 corridas: worker y triangulación con monkeypatch de zona_contacto; regresión permanencia/postura 59 OK; suite completa del padre 680 OK; movimiento por desplazamiento por paso —la interfaz del evaluador no lleva timestamp, documentado en el módulo—).
+- T101 (F2) Verificación: suite completa fresca + verificador independiente (equivalencia disabled, abstenciones, no-crédito fuera de suelo) y cierre — S3 — complete (verificador 6/6 PASS: passthrough 263 comparaciones 0 diffs, abstenciones/no-crédito/no-transferencia reproducidos, suite propia 680 OK; advisories: checks cámara/hash opt-in, movimiento por paso, sin chequeo de resolución del stream).
+
+## Log
+### L1 — Apertura S31 tras cierre verificado de S30
+S30 cerrada como no resuelta con verificador 6/6 MATCH (suite 645 OK). Se abre S31 con plan previo registrado (abajo en INFORME): implementación acotada a un evaluador envolvente nuevo + config de ejemplo ficticia, sin cablear al visor ni a la permanencia activa. La eficacia sobre datos reales no es medible esta noche (sin etiquetas de superficie autorizadas): el entregable es el mecanismo, sus abstenciones y su equivalencia desactivado, todo pineado por tests sintéticos.
+- Risk: item 3 (contrato del evaluador consumido por permanencia/visores) mitigado por passthrough exacto sin config y por no tocar `FloorTimer` ni la factoría del visor; item 6 cubierto con la batería de equivalencia.
+
+### L2 — Implementación S31 ejecutada: módulo nuevo sin cablear, suite 680 OK
+- Entregado: `zonas_superficie.py` (config validada por cámara con `scene_hash`, punto-en-polígono, contacto por tobillos+centro inferior, `EvaluadorConZonas` con abstenciones), ejemplo ficticio versionado y 35 tests sintéticos. En `src/` solo consta el fichero nuevo sin trackear (diff tracked vacío).
+- Evidencia del worker: RED (módulo ausente + caso de arista degenerada) → GREEN 35/35; triangulación con monkeypatch (`zona_contacto` siempre suelo) rompe 2 tests (cama seguiría acreditando; transición cama→suelo acreditaría también el intervalo de cama) — los tests muerden el mecanismo.
+- Spot-check del padre: suite completa fresca **680 tests OK**.
+- Pendiente solo el veredicto del verificador independiente (equivalencia passthrough, abstenciones, no-transferencia, invarianza de resolución, no-cableado). Al volver se cierra S31 y se registra el plan previo de S32 (ML clásico tras techo de reglas documentado S29–S31).
+- Risk: item 3 residual si alguien cableara el wrapper sin calibración real — mitigado porque no hay cableado y sin config el comportamiento es idéntico.
+
+### L3 — S31 cerrada con verificación independiente completa
+- Verificador read-only: 6/6 PASS (equivalencia sin config en 263 comparaciones, abstenciones por contacto/hash/cámara/movimiento, crédito solo en suelo vía `PermanenciaMultiTrack`, invarianza de resolución, `src/` tracked intacto salvo el módulo nuevo, suite propia 680 OK). Sin bloqueos.
+- Estado final S31: mecanismo de zonas implementado y sin cablear; ejemplo ficticio versionado; eficacia real pendiente de calibración física supervisada (S36, reservada). Siguiente: S32 ML clásico según su plan previo.
+- S31 complete.

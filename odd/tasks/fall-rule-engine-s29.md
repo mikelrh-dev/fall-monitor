@@ -1,0 +1,30 @@
+# S29 — Recalibración conjunta acotada (sesión nocturna, sin commits)
+
+Objetivo: recalibrar **solo parámetros afectados** por S27/S28 con presupuesto predefinido y frontera Pareto, sobre la base experimental c8gap, comparando siempre contra BASE (histórica), C2 y c8; cerrar el techo práctico si las mejoras marginales no son robustas, sin perseguir una cifra objetivo. Rama `feature/fall-rule-engine` @ `0e5a4bd`; sin commits en esta sesión. Plan previo de cada subfase registrado aquí y en `docs/INFORME_PROGRESO.md` antes de ejecutar (PROTOCOLO_EJECUCION).
+
+## Specs
+- S1 (PLAN_MAESTRO S29): «Recalibrar solo parámetros afectados, con presupuesto predefinido y frontera Pareto. Evaluar G1/G2 y estabilidad por dataset, escenario y grupos; registrar resultados negativos. Cerrar techo práctico cuando las mejoras marginales no sean robustas o aumenten riesgo; no perseguir una cifra objetivo.»
+- S2 (puertas intactas): G1/G2 sin reinterpretar (FP ≤60, neto ≥8, IC95 Δrecall >0); ninguna candidata se promueve por cercanía (precedente c8gap neto 7<8 sigue experimental). Permanencia: 194/217 y ≤43 falsas.
+- S3 (referencias): BASE 341/58/52/201 histórica; C2 352/47/41/212 activa; c8 357/52/36/207 y c8gap 359/52/34/207 experimentales. `src/` intacto en S29 salvo flag nuevo justificado por resultados (requiere plan previo propio).
+- S4 (presupuesto cerrado de esta fase): OFAT ≤18 variantes de un campo sobre base c8gap + 3 anclas en la misma corrida; combinaciones ≤4 solo si ≥2 puntos OFAT no dominados son complementarios; total ≤25 replays. Excluidos por inertes para el detector (consume raw): `stabilization.confirmation_ns/max_gap_ns`.
+
+## Tasks
+- T80 (F1) OFAT de recalibración sobre base c8gap: campos y valores predefinidos — fall.lying_confirmation_ns {125M,250M}; posture.lying_trunk_min_deg {20,30}; posture.lying_bbox_aspect_min {0.7,0.9}; fall.candidate_unknown_tolerance_ns {1250M,5000M}; fall.candidate_recovery_tolerance_ns {0,1500M}; fall.candidate_timeout_ns {2000M,8000M}; fall.pose_gap_tolerance_ns {0,5000M}; tracking.multi_track_min_hits {1,3}; tracking.min_iou {0.1}; tracking.max_center_shift {2.0} — con anclas C2/c8/c8gap verificadas en la corrida; incrementales vs C2/c8/c8gap, por dataset y escenario si la cabecera lo permite, G1/G2, Pareto — S1,S2,S4 — worker experimento + explore read-only (escenario/valores efectivos) en paralelo — complete (21 replays, anclas exactas ×3; trunk20/hits1/shift20 superan G1+G2 vs C2; 9 campos inertes a los valores probados; escenario no disponible en cabeceras — join S26 sobre 181 eventos en el análisis).
+- T81 (F2) Combinaciones ≤4 de ganadores OFAT complementarios o cierre de techo práctico documentado (sin forzar si ningún punto mejora F1/F2 vs c8gap sin regresión relevante) — S1,S4 — complete (4 combos: trunk_shift 363/57 = trunk20 solo en métricas; trunk_hits y triple 364/60 en el borde FP=60; shift_hits 361/55; candidata recomendada c8gap+trunk20 por simplicidad y margen FP).
+- T82 (F3) Guarda de permanencia de la candidata resultante (o reutilización de la S28 si coincide con c8gap), verificador independiente y cierre — S2 — complete (verificador 7/7 MATCH con bootstrap reimplementado; permanencia 194/217+43 exacta; suite verificador 613 OK; nota contable: 25 configuraciones únicas, 28 replays ejecutados contando anclas repetidas entre corridas — interpretación de presupuesto registrada, sin defecto de corrección).
+
+## Log
+### L1 — Apertura S29 tras cierre verificado de S28
+S28 cerrada con verificador 7/7 PASS (suite 607 OK en dos corridas independientes). Se abre S29 sin commits y sin tocar `src/` por defecto: la recalibración empieza como experimento por overlays sobre `configs/visor_prueba.json` (C2) con la pila experimental c8gap como base, porque cada campo OFAT ya existe en settings. Cualquier flag nuevo en `src/` requerirá plan previo propio con RED→GREEN y solo si un overlay no puede expresar el mecanismo.
+- Risk: item 3 (los parámetros afectan al contrato completo del motor) mitigado por overlays experimentales y puertas intactas; la promoción seguiría requiriendo autorización separada.
+
+### L2 — Recalibración ejecutada: tres campos superan la puerta; permanencia intacta
+- OFAT (21 replays, anclas exactas): trunk20 TP363/FP57 neto vs C2 +11 (IC lo ≈0,015 G1/G2), hits1 TP360/FP55 neto 8 exacto, shift20 TP360/FP52 neto 8 sin regresión por dataset. Combos: trunk_shift idéntica en métricas a trunk20 solo; trunk_hits/triple TP364/FP60 (borde exacto del presupuesto FP, no perseguido); shift_hits 361/55. Inertes: lying_confirmation {125,250}ms, unknown {1250,5000}ms, recovery1500, timeout8000, pose_gap {0,5000}ms, min_iou 0.1 (predicciones idénticas a la base).
+- Estabilidad: por dataset sin colapsos (trunk20 suma FP en urfall/le2i sin TP nuevo ahí); por escenario (join S26, 181 eventos) ganancias repartidas en escenarios de caída.
+- Permanencia: 194/217 y 43 falsas exactas en ancla, c8gap y candidatas. Suite padre 613 OK. Veredicto independiente en curso: esta fase se cierra al volver, con su veredicto registrado, y se abre S30 (fantasmas) con plan previo propio.
+- Risk: item 3 residual solo si se promoviese; la candidata queda experimental sin cablear y el visor intacto en C2.
+
+### L3 — S29 cerrada con verificación independiente completa
+- Verificador read-only: 7/7 MATCH (confusiones recomputadas de las 9 configs clave, bootstrap G1/G2 reimplementado con los mismos valores, incrementales byte-idénticos, 9 campos inertes confirmados por comparación directa de vectores, permanencia 5/5 exacta, `src/` y visor intactos vs `0e5a4bd`, suite propia 613 OK). Nota: contabilidad de presupuesto — 25 configuraciones únicas (18 OFAT + 4 combos + 3 anclas) pero 28 replays ejecutados al repetir anclas entre corridas; se registra como desviación de interpretación sin impacto en corrección (las anclas repetidas son la puerta de aborto, no variantes nuevas).
+- Estado final S29: sin cambios en `src/`; candidata experimental recomendada c8gap+trunk20 (TP363/FP57) en fichero propio sin promover; combos en el borde FP=60 no perseguidos. Siguiente: S30 fantasmas según su plan previo.
+- S29 complete.
