@@ -1,6 +1,6 @@
 # Informe consolidado — sesión nocturna S27–S39 (preparación documental)
 
-Estado al cierre de esta sesión: proyecto funcional en **C2 activo** (`configs/visor_prueba.json`, byte-idéntico en tracked a HEAD), defaults de producción intactos, checkpoint definitivo intacto. **HEAD: `0e5a4bde781953c88f8eba0e42eb52af4fb24c06`** (cierre S27); S28–S39 no han hecho ningún commit (instrucción de sesión). El único cambio en `src/` posterior a S27 es el módulo nuevo y **sin cablear** `src/entrega_v2/reglas/zonas_superficie.py` (S31, sin trackear). Todo lo demás de S28+ vive en `experiments/s2*`, `tests/test_*_s3*.py`, logbooks e informes (sin trackear).
+Estado al cierre de esta sesión: proyecto funcional en **C2 activo** (`configs/visor_prueba.json`, byte-idéntico en tracked a HEAD), defaults de producción intactos, checkpoint definitivo intacto. **HEAD: `7506f05033041ac5e7e8bec933a98668a3b81e83`** (cierre de la sesión nocturna S28–S39, pusheado a `origin/feature/fall-rule-engine`); el commit anterior es el cierre S27 `0e5a4bd`. El único cambio en `src/` posterior a S27 es el módulo nuevo y **sin cablear** `src/entrega_v2/reglas/zonas_superficie.py` (S31, sin trackear). Todo lo demás de S28+ vive en `experiments/s2*`, `tests/test_*_s3*.py`, logbooks e informes (sin trackear).
 
 ## Fases: estado final
 
@@ -37,7 +37,7 @@ Permanencia en todas las guardas ejecutadas: **194/217 alertas fijas y 43 falsas
 ## Inventario y reproducibilidad
 
 - Commits de la rama: `9986753` (S25) → `31993be` (cierre S26) → `0e5a4bd` (cierre S27). Desde ahí, **cero commits** por instrucción de sesión nocturna.
-- Sin trackear pero conservado en el árbol: `experiments/s28–s37` (scripts + salidas regenerables), `tests/test_*_s28…s37`, logbooks `odd/tasks/fall-rule-engine-s28…s39`, este informe, los 4 documentos de planificación del usuario (`PLAN_MAESTRO`, `PLAN_NOCTURNO`, `PROTOCOLO_EJECUCION`, `INFORME_PROGRESO`), candidatas (`configs/candidata_s28_*`, `candidata_s29_*`) y el módulo S31. Un commit futuro autorizado debería incluirlos selectivamente (excluyendo `salidas/` por precedente y cualquier scratch).
+- Commiteado en `7506f05` (pusheado): `experiments/s28–s37` (scripts; las `salidas/` regenerables quedan fuera por precedente), `tests/test_*_s28…s37`, logbooks `odd/tasks/fall-rule-engine-s28…s39`, este informe, los 4 documentos de planificación (`PLAN_MAESTRO`, `PLAN_NOCTURNO`, `PROTOCOLO_EJECUCION`, `INFORME_PROGRESO`), candidatas (`configs/candidata_s28_*`, `candidata_s29_*`) y el módulo S31.
 - Suite: `PYTHONPATH=src`, `CUDA_VISIBLE_DEVICES=''`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe -B -m unittest discover -s tests -q` → **739 tests OK** en la última verificación del padre (el verificador S37 no pudo reconfirmarla en su copia scratch por un fixture ausente; 738/739 verdes allí).
 - Entornos ya presentes, sin instalaciones en toda la sesión: `pia-gpu` (torch 2.14.1+cu132, ultralytics 8.4.218, sklearn 1.9.1, xgboost 3.4.1, numpy 2.5.2); lightgbm ausente y no usado. Sin dependencias nuevas que licenciar.
 

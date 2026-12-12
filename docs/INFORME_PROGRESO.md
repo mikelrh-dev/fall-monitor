@@ -26,7 +26,7 @@ Estado verificado tras S27: S26 cerrada con commit `31993be`; **S27 completada y
 ## Punto de reanudación
 - Fase actual: S39 — preparación documental y auditoría del alcance (última fase de la sesión nocturna; informe consolidado escrito)
 - Último checkpoint verificado: S37 cerrada con verificación independiente (payload y re-ejecuciones CONFIRMED; suite en repo real 739 OK ×2 entornos, copia scratch del verificador incompleta en fixture)
-- Rama/HEAD/commit S26: `feature/fall-rule-engine` @ `0e5a4bd` (S27); S26 en `31993be`; S28 sin cambios en `src/` (solo experimentos)
+- Rama/HEAD/commit S26: `feature/fall-rule-engine` @ `7506f05` (cierre nocturno S28–S39 pusheado); S27 en `0e5a4bd`; S26 en `31993be`; único cambio en `src/` desde S27: módulo nuevo sin cablear `zonas_superficie.py` (S31)
 - Config activa/hash y caché/hash: visor C2 sin cambios; caché definitiva `e66d211f…a1213`; checkpoint `best.pt` SHA `62bb56ea…855d` intacto; candidatas experimentales c8 y c8gap en ficheros propios sin cablear
 - Procesos activos y recursos: bloque S29 lanzado (worker experimento + explore escenario); sesión nocturna sin commits adicionales
 - Siguiente acción exacta: ejecutar diagnóstico S30-F0 (fantasmas conocidos O3 vs controles reales quietos/inmóviles; familias nuevas de confianza de keypoints y anatomía; combo O3 congelado sin refitear) y decidir implementar variante conservadora o cerrar no resuelto, todo según plan previo S30.
@@ -217,4 +217,4 @@ Estado verificado tras S27: S26 cerrada con commit `31993be`; **S27 completada y
 - Siguiente acción exacta: revisión del usuario sobre el informe consolidado S39.
 
 ## Informe consolidado
-Escrito en `docs/S39_INFORME_CONSOLIDADO.md` (preparación documental de la sesión nocturna): estado por fase S27–S39, métricas clave, inventario y reproducibilidad, limitaciones, riesgos/rollback y procedimiento de reanudación. Resumen: S27 ✓ commit `0e5a4bd`; S28 ✓, S29 ✓ (gate-pass in-sample, candidata sin promover), S30 ✓ no resuelta, S31 ✓ mecanismo sin cablear, S32 ✓ negativa (sin ganancia ML), S33/S34 omitidas no justificadas, S35 ✓ medida y reverificada, S37 ✓ adaptador opt-in verificado, S39 ✓ esta preparación. Reservadas intactas: S36 (física) y S38 (validación). HEAD sigue en `0e5a4bd` sin commits desde S27; suite 739 OK.
+Escrito en `docs/S39_INFORME_CONSOLIDADO.md` (preparación documental de la sesión nocturna): estado por fase S27–S39, métricas clave, inventario y reproducibilidad, limitaciones, riesgos/rollback y procedimiento de reanudación. Resumen: S27 ✓ commit `0e5a4bd`; S28 ✓, S29 ✓ (gate-pass in-sample, candidata sin promover), S30 ✓ no resuelta, S31 ✓ mecanismo sin cablear, S32 ✓ negativa (sin ganancia ML), S33/S34 omitidas no justificadas, S35 ✓ medida y reverificada, S37 ✓ adaptador opt-in verificado, S39 ✓ esta preparación. Reservadas intactas: S36 (física) y S38 (validación). HEAD `7506f05` (cierre nocturno S28–S39, pusheado a origin/feature/fall-rule-engine); suite 739 OK.
