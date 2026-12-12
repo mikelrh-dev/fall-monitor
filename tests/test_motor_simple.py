@@ -146,6 +146,71 @@ class MotorSimpleTest(unittest.TestCase):
         self.assertEqual(estados[-1], FallStatus.NORMAL)
 
 
+def desconocida():
+    # Esqueleto con confianza insuficiente: cruda UNKNOWN, sin rasgos.
+    base = _det(
+        (0, 0, 100, 180),
+        {5: (50, 20), 6: (60, 20), 11: (50, 70), 12: (60, 70),
+         13: (50, 120), 14: (60, 120), 15: (50, 170), 16: (60, 170)},
+    )
+    return Detection(
+        bbox=base.bbox,
+        confidence=0.9,
+        keypoints=tuple(Keypoint(p.x, p.y, 0.1) for p in base.keypoints),
+    )
+
+
+class CoherenciaTemporalTest(unittest.TestCase):
+    def test_unknown_no_aporta_evidencia_de_caida(self):
+        # Evidencia real: 2 frames LYING (66 ms). UNKNOWN 0,66 s no debe
+        # acreditarse: tras el hueco hacen falta 2 frames LYING mas
+        # (66+66 ms reales >= 125 ms) y la confirmacion llega en el 2º.
+        engine = SimpleRuleEngine(settings=settings())
+        secuencia = (
+            [de_pie()] * 10 + [tumbado(140)] * 2 + [desconocida()] * 10
+            + [tumbado(140)] * 5
+        )
+        eventos_idx = []
+        for i, det in enumerate(secuencia):
+            upd = engine.update([det], event_ns=i * DT, session_id="clip")
+            for tr in upd.tracks:
+                if tr.fall.event is not None:
+                    eventos_idx.append(i)
+        # indices: 0-9 de pie, 10-11 LYING, 12-21 ausente, 22-26 LYING.
+        # Acumula 66 ms antes del hueco; el hueco no aporta nada y tras
+        # reanudar hacen falta 3 frames mas (66+66+66 >= 250 ms con el
+        # umbral del test): confirma en el indice 25, nunca en el 22.
+        self.assertEqual(eventos_idx, [25])
+
+    def test_unknown_no_aporta_recuperacion(self):
+        engine = SimpleRuleEngine(settings=settings())
+        secuencia = (
+            [de_pie()] * 10 + [tumbado(140)] * 20
+            + [desconocida()] * 0 + [de_pie()] * 18
+            + [desconocida()] * 10 + [de_pie()] * 5
+        )
+        eventos, estados = correr(engine, secuencia)
+        self.assertEqual(len(eventos), 1)
+        # Acuerdo erguido real: 18+5 frames = 1,53 s < 2 s: sigue latcheado.
+        self.assertEqual(estados[-1], FallStatus.CONFIRMED)
+
+    def test_herencia_no_transfiere_entre_tamanos_distintos(self):
+        from entrega_v2.reglas.motor_simple import _SimpleContext
+        from entrega_v2.reglas.seguimiento_postura import PostureStabilizer
+
+        engine = SimpleRuleEngine(settings=settings())
+        ctx = _SimpleContext(stabilizer=PostureStabilizer())
+        ctx.last_bbox = (0.0, 0.0, 100.0, 100.0)
+        engine._graveyard[7] = (1_000_000_000, ctx)
+        # Mismo centro pero altura triple (otra persona): no hereda.
+        self.assertIsNone(
+            engine._inherit(
+                (-100.0, -100.0, 200.0, 200.0), event_ns=2_000_000_000
+            )
+        )
+        self.assertIn(7, engine._graveyard)
+
+
 class BatReversibleSimpleTest(unittest.TestCase):
     def test_bat_simple_default_y_reversible(self):
         texto = (

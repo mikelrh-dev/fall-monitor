@@ -173,6 +173,33 @@ previa: la pérdida de identidad ya no duplica si es misma zona/tiempo
   no depende del tipo ShadowRuleEngine. Literatura (TinyFish): bending/
   kneeling/sentarse/acostarse son la fuente clásica de falsas alarmas.
   Suite worktree 802, solo 4 RED. Sin push.
+- L10 (auditoría de coherencia del núcleo, correcciones TDD sin parches
+  geométricos): Defectos reproducidos y corregidos: (1) la acumulación
+  de evidencia/recuperación acreditaba tramos UNKNOWN/ausencia (dt entre
+  frames de evidencia, y los frames sin rasgos ni observados no rompían
+  la racha): ahora el dt solo cuenta entre frames CONSECUTIVOS de
+  evidencia/acuerdo, tope gap, y la ausencia sin observación rompe la
+  racha (principio FloorTimer; tests CoherenciaTemporalTest). (2) La
+  postura estabilizada recordada acreditaba evidencia con cruda UNKNOWN:
+  la evidencia exige cruda LYING fresca (pausa si no). (3) Caducidad de
+  candidata también en la rama UNKNOWN (timeout además de gap).
+  (4) Herencia entre personas: guarda de altura comparable (ratio ≥0,5)
+  + búsqueda en contextos aún no expirados no observados este frame
+  (la herencia anterior solo miraba el cementerio y perdía episodios
+  reanudados tras hueco con cambio de ID). Inventario completo en
+  docs/MOTOR_SIMPLE_AUDITORIA.md: parámetros efectivos/ignorados/
+  heredados (74 en settings; el simple lee ~18 directos + los de
+  componentes), complejidad medida (decisión 699 vs 1507 líneas,
+  3 estados, 4 temporizadores), permanencia verificada (ausencias
+  alimentadas con UNKNOWN a tracks conocidos en cada frame;
+  LYING≠FLOOR se mantiene). Replay secundario tras correcciones:
+  TP356/FP36/episodios493 (la exigencia de evidencia fresca cuesta
+  −7 TP frente a 363/37: coherencia por encima de F1). En vivo:
+  Fall_07 ×1, chute05 ×1 (herencia T1→T2), Office_23 sin aviso en esta
+  pasada (resultado sensible a fase: confirmó en pasadas previas con la
+  misma configuración; familia flexión sigue abierta sin parche
+  geométrico). Suite 807, solo 4 RED. Sin detecciones fantasma
+  (segundo agente), sin push.
 - L9 (F6 cierre: BAT reversible + auditoría final + verificación
   independiente): BAT `lanzadores/probar_web_simple.bat` con default
   `motor_simple_v1` y `%*` final (reversible con `--perfil c2` o el

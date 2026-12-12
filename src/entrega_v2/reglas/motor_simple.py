@@ -63,10 +63,11 @@ class _SimpleContext:
     shoulder_speed: float | None = None
     lying_since_ns: int | None = None
     lying_accum_ns: int = 0
-    prev_frame_ns: int | None = None
+    prev_step_ns: int | None = None
+    prev_was_evidence: bool = False
+    prev_was_agreement: bool = False
     recovery_start_ns: int | None = None
     recovery_accum_ns: int = 0
-    prev_recovery_ns: int | None = None
     upright_hist: deque = field(default_factory=deque)
     lying_hist: deque = field(default_factory=deque)
     last_usable_ns: int | None = None
@@ -81,10 +82,8 @@ class _SimpleContext:
         self.shoulder_speed = None
         self.lying_since_ns = None
         self.lying_accum_ns = 0
-        self.prev_frame_ns = None
         self.recovery_start_ns = None
         self.recovery_accum_ns = 0
-        self.prev_recovery_ns = None
 
 
 @dataclass(frozen=True)
@@ -168,27 +167,65 @@ class SimpleRuleEngine:
             return None
         window = settings.episode_inheritance_window_ns
         rel_max = settings.fall_dedup_max_center_dist_rel
-        cx = (bbox[0] + bbox[2]) / 2
-        cy = (bbox[1] + bbox[3]) / 2
         best_id: int | None = None
         best_rel = rel_max
         for old_id, (detached_ns, ctx) in list(self._graveyard.items()):
             if event_ns - detached_ns > window:
                 del self._graveyard[old_id]
                 continue
-            if ctx.last_bbox is None:
-                continue
-            last = ctx.last_bbox
-            last_cx = (last[0] + last[2]) / 2
-            last_cy = (last[1] + last[3]) / 2
-            scale = max(bbox[3] - bbox[1], last[3] - last[1], 1e-6)
-            dist_rel = ((cx - last_cx) ** 2 + (cy - last_cy) ** 2) ** 0.5 / scale
-            if dist_rel <= best_rel:
+            dist_rel = self._match_rel(bbox, ctx.last_bbox)
+            if dist_rel is not None and dist_rel <= best_rel:
                 best_rel = dist_rel
                 best_id = old_id
         if best_id is None:
             return None
         return self._graveyard.pop(best_id)[1]
+
+    @staticmethod
+    def _match_rel(bbox, last) -> float | None:
+        """Center distance rel. if same-person plausible, else None."""
+        if last is None:
+            return None
+        height_new = bbox[3] - bbox[1]
+        height_old = last[3] - last[1]
+        # Sin identidad por mera proximidad: tambien debe ser
+        # plausible la misma persona (altura comparable).
+        if min(height_new, height_old) / max(height_new, height_old, 1e-6) < 0.5:
+            return None
+        cx = (bbox[0] + bbox[2]) / 2
+        cy = (bbox[1] + bbox[3]) / 2
+        last_cx = (last[0] + last[2]) / 2
+        last_cy = (last[1] + last[3]) / 2
+        scale = max(height_new, height_old, 1e-6)
+        return ((cx - last_cx) ** 2 + (cy - last_cy) ** 2) ** 0.5 / scale
+
+    def _inherit_stale(
+        self,
+        bbox,
+        *,
+        event_ns: int,
+        observed_ids: frozenset[int],
+    ) -> _SimpleContext | None:
+        """Adopt a not-yet-expired context whose track was not observed."""
+        settings = self._settings.tracking
+        if not settings.episode_inheritance_enabled:
+            return None
+        window = settings.episode_inheritance_window_ns
+        rel_max = settings.fall_dedup_max_center_dist_rel
+        best_id: int | None = None
+        best_rel = rel_max
+        for old_id, ctx in list(self._contexts.items()):
+            if old_id in observed_ids or ctx.prev_step_ns is None:
+                continue
+            if event_ns - ctx.prev_step_ns > window:
+                continue
+            dist_rel = self._match_rel(bbox, ctx.last_bbox)
+            if dist_rel is not None and dist_rel <= best_rel:
+                best_rel = dist_rel
+                best_id = old_id
+        if best_id is None:
+            return None
+        return self._contexts.pop(best_id)
 
     # -- máquina de episodio -------------------------------------------------
     def _trace(
@@ -236,27 +273,23 @@ class SimpleRuleEngine:
         *,
         event_ns: int,
         session_id: str,
+        dt_prev_ns: int,
+        prev_was_evidence: bool,
     ) -> FallUpdate | None:
-        """Accumulate raw-LYING evidence; confirm when it reaches threshold.
+        """Accumulate FRESH raw-LYING evidence; confirm at threshold.
 
-        Evidence counts whenever the raw posture is LYING (stabilized may
-        lag or be UNKNOWN during occlusion); UNKNOWN frames pause, and a
-        sustained stabilized upright cancels via the recovery timer in
-        the caller. Each inter-evidence interval adds at most the gap.
+        Only new raw-LYING observations credit time: a remembered
+        stabilized LYING with raw UNKNOWN pauses (never credits), and
+        only consecutive evidence frames add their (gap-capped) dt.
         """
-        if ctx.state != "CANDIDATE" or (
-            raw_posture is not Posture.LYING and governing is not Posture.LYING
-        ):
+        if ctx.state != "CANDIDATE" or raw_posture is not Posture.LYING:
             return None
         fall = self._settings.fall
         gap_ns = self._settings.tracking.max_gap_ns
         if ctx.lying_since_ns is None:
             ctx.lying_since_ns = event_ns
-        dt_ns = 0
-        if ctx.prev_frame_ns is not None:
-            dt_ns = min(event_ns - ctx.prev_frame_ns, gap_ns)
-        ctx.prev_frame_ns = event_ns
-        ctx.lying_accum_ns += dt_ns
+        if prev_was_evidence and dt_prev_ns <= gap_ns:
+            ctx.lying_accum_ns += dt_prev_ns
         if ctx.lying_accum_ns < fall.lying_confirmation_ns:
             return None
         ctx.state = "CONFIRMED"
@@ -356,6 +389,23 @@ class SimpleRuleEngine:
         fall = self._settings.fall
         gap_ns = self._settings.tracking.max_gap_ns
         upright = governing in (Posture.STANDING, Posture.SITTING)
+        # Contabilidad consecutiva: el dt solo acredita si el frame
+        # anterior procesable ya era evidencia/acuerdo; UNKNOWN y las
+        # ausencias nunca aportan tiempo (principio FloorTimer).
+        evidence_now = feats is not None and raw_posture is Posture.LYING
+        agreement_now = (
+            feats is not None
+            and upright
+            and raw_posture in (Posture.STANDING, Posture.SITTING)
+        )
+        dt_prev_ns = (
+            event_ns - ctx.prev_step_ns if ctx.prev_step_ns is not None else 0
+        )
+        prev_was_evidence = ctx.prev_was_evidence
+        prev_was_agreement = ctx.prev_was_agreement
+        ctx.prev_step_ns = event_ns
+        ctx.prev_was_evidence = evidence_now
+        ctx.prev_was_agreement = agreement_now
 
         if ctx.state == "CONFIRMED":
             if governing is Posture.UNKNOWN or feats is None:
@@ -364,23 +414,34 @@ class SimpleRuleEngine:
                 )
             if upright and raw_posture in (Posture.STANDING, Posture.SITTING):
                 # Recuperacion solo con acuerdo sostenido raw+estabilizada.
-                if ctx.prev_recovery_ns is not None:
-                    ctx.recovery_accum_ns += min(
-                        event_ns - ctx.prev_recovery_ns, gap_ns
-                    )
-                ctx.prev_recovery_ns = event_ns
+                if prev_was_agreement and dt_prev_ns <= gap_ns:
+                    ctx.recovery_accum_ns += dt_prev_ns
                 if ctx.recovery_accum_ns >= fall.recovery_ns:
                     ctx.reset_episode()
                     return FallUpdate(FallStatus.NORMAL, None, "rearme_observado")
                 return FallUpdate(FallStatus.CONFIRMED, None, "rearme_pendiente")
             if raw_posture is Posture.LYING or governing is Posture.LYING:
                 ctx.recovery_accum_ns = 0
-                ctx.prev_recovery_ns = None
             return FallUpdate(
                 FallStatus.CONFIRMED, None, "recuperacion_no_observada"
             )
 
         if governing is Posture.UNKNOWN or feats is None:
+            if (
+                ctx.state == "CANDIDATE"
+                and ctx.candidate_start_ns is not None
+                and event_ns - ctx.candidate_start_ns > fall.candidate_timeout_ns
+            ):
+                trace = self._trace(
+                    ctx, event_ns=event_ns, outcome="candidato_caducado"
+                )
+                ctx.reset_episode()
+                return FallUpdate(
+                    FallStatus.NORMAL,
+                    None,
+                    "candidato_caducado",
+                    candidate_trace=trace,
+                )
             if (
                 ctx.state == "CANDIDATE"
                 and ctx.last_usable_ns is not None
@@ -400,6 +461,8 @@ class SimpleRuleEngine:
                     feats,
                     event_ns=event_ns,
                     session_id=session_id,
+                    dt_prev_ns=dt_prev_ns,
+                    prev_was_evidence=prev_was_evidence,
                 )
                 if confirmado is not None:
                     return confirmado
@@ -438,6 +501,8 @@ class SimpleRuleEngine:
                 feats,
                 event_ns=event_ns,
                 session_id=session_id,
+                dt_prev_ns=dt_prev_ns,
+                prev_was_evidence=prev_was_evidence,
             )
             if confirmado is not None:
                 return confirmado
@@ -445,11 +510,8 @@ class SimpleRuleEngine:
                 # Cancelacion solo con vertical sostenida y en acuerdo
                 # raw+estabilizada (durante un descenso real la cruda ya
                 # es LYING y no debe cancelar la candidata).
-                if ctx.prev_recovery_ns is not None:
-                    ctx.recovery_accum_ns += min(
-                        event_ns - ctx.prev_recovery_ns, gap_ns
-                    )
-                ctx.prev_recovery_ns = event_ns
+                if prev_was_agreement and dt_prev_ns <= gap_ns:
+                    ctx.recovery_accum_ns += dt_prev_ns
                 if (
                     ctx.recovery_accum_ns
                     > fall.candidate_recovery_tolerance_ns
@@ -469,12 +531,10 @@ class SimpleRuleEngine:
                     )
             elif raw_posture is Posture.LYING:
                 ctx.recovery_accum_ns = 0
-                ctx.prev_recovery_ns = None
             self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
             return FallUpdate(FallStatus.CANDIDATE, None, None)
         ctx.recovery_start_ns = None
         ctx.recovery_accum_ns = 0
-        ctx.prev_recovery_ns = None
         confirmado = self._confirm_if_ready(
             ctx,
             governing,
@@ -482,6 +542,8 @@ class SimpleRuleEngine:
             feats,
             event_ns=event_ns,
             session_id=session_id,
+            dt_prev_ns=dt_prev_ns,
+            prev_was_evidence=prev_was_evidence,
         )
         if confirmado is not None:
             return confirmado
@@ -537,6 +599,7 @@ class SimpleRuleEngine:
             del self._contexts[track_id]
 
         min_hits = settings.tracking.multi_track_min_hits
+        observed_ids = frozenset(o.track_id for o in observations)
         track_updates: list[TrackRuleUpdate] = []
         for observation in observations:
             ctx = self._contexts.get(observation.track_id)
@@ -547,7 +610,16 @@ class SimpleRuleEngine:
                 inherited = (
                     None
                     if ctx is not None
-                    else self._inherit(observation.detection.bbox, event_ns=event_ns)
+                    else (
+                        self._inherit(
+                            observation.detection.bbox, event_ns=event_ns
+                        )
+                        or self._inherit_stale(
+                            observation.detection.bbox,
+                            event_ns=event_ns,
+                            observed_ids=observed_ids,
+                        )
+                    )
                 )
                 ctx = inherited or _SimpleContext(
                     stabilizer=PostureStabilizer(
@@ -589,6 +661,15 @@ class SimpleRuleEngine:
                     fall=fall,
                 )
             )
+
+        # Ausencia (sin observacion este frame): rompe las rachas de
+        # evidencia/acuerdo; nunca acredita tiempo (principio FloorTimer).
+        seen_ids = {tu.track_id for tu in track_updates}
+        for track_id, ctx in self._contexts.items():
+            if track_id not in seen_ids:
+                ctx.prev_was_evidence = False
+                ctx.prev_was_agreement = False
+                ctx.prev_step_ns = None
 
         if not track_updates:
             reason = self._tracker.last_reason or "sin_deteccion"
