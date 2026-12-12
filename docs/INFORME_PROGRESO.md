@@ -24,12 +24,12 @@ Estado verificado tras S27: S26 cerrada con commit `31993be`; **S27 completada y
 - S38 validación independiente: RESERVADA
 
 ## Punto de reanudación
-- Fase actual: S39 — preparación documental y auditoría del alcance (última fase de la sesión nocturna; informe consolidado escrito)
-- Último checkpoint verificado: S37 cerrada con verificación independiente (payload y re-ejecuciones CONFIRMED; suite en repo real 739 OK ×2 entornos, copia scratch del verificador incompleta en fixture)
-- Rama/HEAD/commit S26: `feature/fall-rule-engine` @ `7506f05` (cierre nocturno S28–S39 pusheado); S27 en `0e5a4bd`; S26 en `31993be`; único cambio en `src/` desde S27: módulo nuevo sin cablear `zonas_superficie.py` (S31)
-- Config activa/hash y caché/hash: visor C2 sin cambios; caché definitiva `e66d211f…a1213`; checkpoint `best.pt` SHA `62bb56ea…855d` intacto; candidatas experimentales c8 y c8gap en ficheros propios sin cablear
-- Procesos activos y recursos: bloque S29 lanzado (worker experimento + explore escenario); sesión nocturna sin commits adicionales
-- Siguiente acción exacta: ejecutar diagnóstico S30-F0 (fantasmas conocidos O3 vs controles reales quietos/inmóviles; familias nuevas de confianza de keypoints y anatomía; combo O3 congelado sin refitear) y decidir implementar variante conservadora o cerrar no resuelto, todo según plan previo S30.
+- Fase actual: **segunda etapa S40–S52 CERRADA** (ver `docs/S52_INFORME_CONSOLIDADO.md` y `docs/PROGRESO_S40_S52.md`)
+- Último checkpoint verificado: S52 — auditor independiente CONFIRMED en todo; la etapa se cierra con el único commit selectivo autorizado por el usuario (HEAD anterior `655b32d`, sin push), `src/` y visor idénticos a HEAD, suite fresca **756 OK** (padre y auditor; entorno válido `pia-gpu` 1 hilo — el `.venv` del repo no tiene dependencias), selector S51 verificado, 0 aperturas de reservados. S41 diagnóstico, S42 autopsia (S32 usó caché provisional b2c1), S43 MIL sin candidato (ranking +0,083 AUPRC, puerta fallida), S44 diagnóstico de familias, S45 medición negativa, S46 negativa (puerta jitter), S47/S48 omitidas sin justificar, S49 robustez medida, S50 consolidado, S51 selector opt-in (default C2, sin fallback).
+- Rama/HEAD/commit S26: `feature/fall-rule-engine` @ `655b32da7d610d5ecac4cad6bff2e51a12038d61` == remoto; S27 en `0e5a4bd`; S26 en `31993be`; único cambio en `src/` desde S27: módulo sin cablear `zonas_superficie.py` (S31, en `7506f05`). Cambios tracked de S51 sin commitear: `scripts/motor_prueba.py`, `scripts/probar_web.py`, `experiments/s37/adaptador_runtime_s37.py`.
+- Config activa/hash y caché/hash: visor C2 (trunk 25°, selector `--perfil` opt-in con default c2); caché `e66d211f…a1213` (670 eventos); `best.pt` SHA256 completo `62bb56ea…855d`; candidatas c8/c8gap/shift20/trunk20 experimentales sin promover (frontera Pareto C2→shift20→trunk20, solo in-sample)
+- Procesos activos y recursos: ninguno
+- Siguiente acción exacta: revisión del usuario sobre `docs/S52_INFORME_CONSOLIDADO.md`. Requieren autorización expresa: commit de la etapa (incluir `configs/candidata_s29_shift20_experimental.json` si entra el selector S51; excluir `salidas/` regenerables), destino de candidatas, S36 webcam física (Anexo A del informe) y S38 validación reservada (Anexo B, protocolo congelado allí). C2 sigue activo por defecto.
 
 ## Límites efectivos del plugin Goal (verificados localmente, sin modificar configuración)
 - Fuente: binario de OpenCode v2.4.5 (`@opencode/cli/bin/opencode.exe`, solo lectura) + estado real en BD local (clave `plugin:…goal:session:<id>`, lectura `mode=ro`). No hay fichero de configuración de Goal en `~/.config/opencode` ni en el repo.

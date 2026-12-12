@@ -39,7 +39,7 @@ from visor_comun import (  # el propio directorio está en sys.path
     crear_permanencia_multi,
     dibujar_resultado,
 )
-from motor_prueba import crear_motor_prueba
+from motor_prueba import PERFIL_POR_DEFECTO, PERFILES, crear_motor_prueba
 from evaluar_reglas_cacheadas import _read_event_cache
 from diagnostico_sombra import serializar_diagnostico
 from entrega_v2.contracts import Detection, Keypoint, Observation, State
@@ -617,7 +617,14 @@ class Reproductor:
             max_gap_s=self._args.max_gap_s,
             tolerar_huecos=self._args.tolerar_huecos,
         )
-        self._motor_sombra = crear_motor_prueba()
+        perfil = getattr(self._args, "perfil", PERFIL_POR_DEFECTO)
+        # El default conserva la llamada histórica sin argumentos; solo una
+        # elección explícita de otra candidata pasa el nombre a la factoría.
+        self._motor_sombra = (
+            crear_motor_prueba()
+            if perfil == PERFIL_POR_DEFECTO
+            else crear_motor_prueba(perfil=perfil)
+        )
         self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
         self._permanencia_tracks = {}
 
@@ -667,7 +674,12 @@ class Reproductor:
         self._inicio_video = time.perf_counter()
         self._inicio_video_ns = time.monotonic_ns()
         self._ritmo.reiniciar()
-        self._motor_sombra = crear_motor_prueba()
+        perfil = getattr(self._args, "perfil", PERFIL_POR_DEFECTO)
+        self._motor_sombra = (
+            crear_motor_prueba()
+            if perfil == PERFIL_POR_DEFECTO
+            else crear_motor_prueba(perfil=perfil)
+        )
         # Permanencia por track en modo cacheado: un GeometryEvaluator +
         # FloorTimer por identificador del multi-track, alimentados con las
         # detecciones cacheadas (sin YOLO) y solo desde la geometría de cada
@@ -1452,6 +1464,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--modo", choices=("inferencia", "cacheado"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual)")
     parser.add_argument("--manifiesto", type=Path, default=DIAGNOSTICO_CSV, help="manifiesto de diagnóstico train (cacheado) y fuente de vídeos por defecto en inferencia: columna video_local")
+    parser.add_argument(
+        "--perfil",
+        choices=sorted(PERFILES),
+        default=PERFIL_POR_DEFECTO,
+        help=(
+            "perfil del motor sombra (por defecto c2, el visor actual); el "
+            "resto (c8, c8gap, shift20, trunk20) son candidatas experimentales "
+            "no promocionadas: elegirlas es una decisión explícita"
+        ),
+    )
     agregar_argumentos_comunes(parser, incluir_sin_ventana=False)
     for accion in parser._actions:
         if accion.dest == "pesos":

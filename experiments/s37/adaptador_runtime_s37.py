@@ -59,16 +59,26 @@ PASO_NS = 125_000_000  # 8 FPS
 EPOCH_NS = 1_700_000_000_000_000_000  # época sintética fija (no es wall clock real)
 
 CONFIG_C2 = RAIZ / "configs" / "visor_prueba.json"
+CONFIG_C8 = RAIZ / "configs" / "candidata_s27_c8_experimental.json"
+CONFIG_C8GAP = RAIZ / "configs" / "candidata_s28_c8gap_experimental.json"
 CONFIG_CANDIDATA_S29 = (
     RAIZ / "configs" / "candidata_s29_c8gap_trunk20_experimental.json"
 )
+CONFIG_SHIFT20 = RAIZ / "configs" / "candidata_s29_shift20_experimental.json"
 RUTA_ZONAS_FICTICIAS = (
     RAIZ / "experiments" / "permanencia" / "ejemplo_zonas_FICTICIO.json"
 )
 SALIDA_ESCENARIOS = RAIZ / "experiments" / "s37" / "salidas" / "escenarios_s37.json"
 
+# Misma allowlist por nombre que scripts/motor_prueba.py (S51), más el nombre
+# previo ``candidata_s29`` que se conserva por compatibilidad. C2 es el
+# default; ninguna candidata está promocionada.
 PERFILES: Mapping[str, Path] = {
     "c2": CONFIG_C2,
+    "c8": CONFIG_C8,
+    "c8gap": CONFIG_C8GAP,
+    "shift20": CONFIG_SHIFT20,
+    "trunk20": CONFIG_CANDIDATA_S29,
     "candidata_s29": CONFIG_CANDIDATA_S29,
 }
 PERFIL_POR_DEFECTO = "c2"
@@ -132,9 +142,10 @@ def construir_runtime(
 ) -> RuntimeS37:
     """Construye el runtime experimental de un perfil.
 
-    ``perfil`` selecciona el JSON de ajustes ya existente (C2 por defecto). Las
-    zonas S31 están apagadas por defecto: solo si se pasan explícitamente se
-    envuelve el evaluador geométrico de la permanencia con ``EvaluadorConZonas``.
+    ``perfil`` es un nombre de la allowlist (C2 por defecto); un nombre
+    desconocido lanza ``ValueError`` sin fallback. Las zonas S31 están
+    apagadas por defecto: solo si se pasan explícitamente se envuelve el
+    evaluador geométrico de la permanencia con ``EvaluadorConZonas``.
     """
     try:
         ruta = PERFILES[perfil]
