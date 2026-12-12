@@ -1,0 +1,183 @@
+{
+ "condiciones": {
+  "8_c010": {
+   "confirmaciones": 626,
+   "motion_total": 431,
+   "postura_en_confirm_motion": {
+    "LYING": 274,
+    "SITTING": 23,
+    "STANDING": 104,
+    "UNKNOWN": 30
+   },
+   "frac_motion_estabilizada_LYING_al_confirmar": 0.6357,
+   "H3_todas_motion": {
+    "rec_original_s": {
+     "frac_TP_lt1s": 0.215,
+     "frac_FP_lt1s": 0.5,
+     "n_TP": 200,
+     "n_FP": 18,
+     "auc_inversa": {
+      "auc_orientado": 0.1949,
+      "auc_pos_mayor": 0.8051,
+      "n_pos": 200,
+      "n_neg": 18
+     }
+    },
+    "rec_erecta_s": {
+     "frac_TP_lt1s": 0.1397,
+     "frac_FP_lt1s": 0.4615,
+     "n_TP": 179,
+     "n_FP": 13,
+     "auc_inversa": {
+      "auc_orientado": 0.1485,
+      "auc_pos_mayor": 0.8515,
+      "n_pos": 179,
+      "n_neg": 13
+     }
+    },
+    "rec_erecta_sostenida500_s": {
+     "frac_TP_lt1s": 0.1274,
+     "frac_FP_lt1s": 0.5,
+     "n_TP": 157,
+     "n_FP": 10,
+     "auc_inversa": {
+      "auc_orientado": 0.1433,
+      "auc_pos_mayor": 0.8567,
+      "n_pos": 157,
+      "n_neg": 10
+     }
+    }
+   },
+   "H3_solo_estabilizada_LYING": {
+    "rec_original_s": {
+     "frac_TP_lt1s": 0.1667,
+     "frac_FP_lt1s": 0.25,
+     "n_TP": 138,
+     "n_FP": 8,
+     "auc_inversa": {
+      "auc_orientado": 0.2468,
+      "auc_pos_mayor": 0.7532,
+      "n_pos": 138,
+      "n_neg": 8
+     }
+    },
+    "rec_erecta_s": {
+     "frac_TP_lt1s": 0.1032,
+     "frac_FP_lt1s": 0.0,
+     "n_TP": 126,
+     "n_FP": 7,
+     "auc_inversa": {
+      "auc_orientado": 0.2307,
+      "auc_pos_mayor": 0.7693,
+      "n_pos": 126,
+      "n_neg": 7
+     }
+    },
+    "rec_erecta_sostenida500_s": {
+     "frac_TP_lt1s": 0.0901,
+     "frac_FP_lt1s": 0.0,
+     "n_TP": 111,
+     "n_FP": 5,
+     "auc_inversa": {
+      "auc_orientado": 0.2486,
+      "auc_pos_mayor": 0.7514,
+      "n_pos": 111,
+      "n_neg": 5
+     }
+    }
+   },
+   "frac_unknown_2s_media_motion": 0.0393,
+   "oscilaciones_2s_media_motion": 0.271
+  },
+  "max_c010": {
+   "confirmaciones": 795,
+   "motion_total": 501,
+   "postura_en_confirm_motion": {
+    "LYING": 25,
+    "SITTING": 89,
+    "STANDING": 300,
+    "UNKNOWN": 87
+   },
+   "frac_motion_estabilizada_LYING_al_confirmar": 0.0499,
+   "H3_todas_motion": {
+    "rec_original_s": {
+     "frac_TP_lt1s": 0.978,
+     "frac_FP_lt1s": 0.9429,
+     "n_TP": 410,
+     "n_FP": 35,
+     "auc_inversa": {
+      "auc_orientado": 0.5948,
+      "auc_pos_mayor": 0.4052,
+      "n_pos": 410,
+      "n_neg": 35
+     }
+    },
+    "rec_erecta_s": {
+     "frac_TP_lt1s": 0.9106,
+     "frac_FP_lt1s": 0.9,
+     "n_TP": 369,
+     "n_FP": 30,
+     "auc_inversa": {
+      "auc_orientado": 0.6112,
+      "auc_pos_mayor": 0.3888,
+      "n_pos": 369,
+      "n_neg": 30
+     }
+    },
+    "rec_erecta_sostenida500_s": {
+     "frac_TP_lt1s": 0.2263,
+     "frac_FP_lt1s": 0.4545,
+     "n_TP": 190,
+     "n_FP": 11,
+     "auc_inversa": {
+      "auc_orientado": 0.2383,
+      "auc_pos_mayor": 0.7617,
+      "n_pos": 190,
+      "n_neg": 11
+     }
+    }
+   },
+   "H3_solo_estabilizada_LYING": {
+    "rec_original_s": {
+     "frac_TP_lt1s": 0.3333,
+     "frac_FP_lt1s": 0.0,
+     "n_TP": 6,
+     "n_FP": 1,
+     "auc_inversa": {
+      "auc_orientado": 0.5,
+      "auc_pos_mayor": 0.5,
+      "n_pos": 6,
+      "n_neg": 1
+     }
+    },
+    "rec_erecta_s": {
+     "frac_TP_lt1s": 0.3333,
+     "frac_FP_lt1s": 0.0,
+     "n_TP": 6,
+     "n_FP": 1,
+     "auc_inversa": {
+      "auc_orientado": 0.5,
+      "auc_pos_mayor": 0.5,
+      "n_pos": 6,
+      "n_neg": 1
+     }
+    },
+    "rec_erecta_sostenida500_s": {
+     "frac_TP_lt1s": 0.3333,
+     "frac_FP_lt1s": 0.0,
+     "n_TP": 6,
+     "n_FP": 1,
+     "auc_inversa": {
+      "auc_orientado": 0.5,
+      "auc_pos_mayor": 0.5,
+      "n_pos": 6,
+      "n_neg": 1
+     }
+    }
+   },
+   "frac_unknown_2s_media_motion": 0.0479,
+   "oscilaciones_2s_media_motion": 1.146
+  }
+ },
+ "segundos": 78.1
+}

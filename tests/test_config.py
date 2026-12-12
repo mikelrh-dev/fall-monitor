@@ -17,7 +17,7 @@ from entrega_v2.config import ConfigError, load_profile, verify_weights_hash
 RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
 CONFIGS = RAIZ_PROYECTO / "configs"
 
-HASH_S1280 = "a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646"
+HASH_S1280 = "62bb56ea4d5c3d2969bb4418ccfb99cb705412f8b87eff5b1fa260e8494e855d"
 
 
 def perfil_valido():
@@ -67,6 +67,7 @@ class PerfilDesdeDiscoTest(unittest.TestCase):
         self.assertEqual(perfil.weights.imgsz, 1280)
         self.assertEqual(perfil.weights.conf, 0.25)
         self.assertEqual(perfil.weights.batch, 1)
+        self.assertEqual(perfil.weights.inference_device, "cuda")
         self.assertEqual(perfil.timing.persistence_s, 120)
         self.assertEqual(perfil.timing.rearm_s, 2)
         self.assertEqual(perfil.timing.max_gap_s, 0.2)

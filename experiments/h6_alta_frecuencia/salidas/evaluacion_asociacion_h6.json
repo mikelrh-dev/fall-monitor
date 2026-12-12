@@ -1,0 +1,58 @@
+{
+ "agrupado": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 504
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute02_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1
+  }
+ },
+ "shift20": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 504
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute02_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1
+  }
+ },
+ "gap1500": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 501
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute02_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1
+  }
+ },
+ "shift20_gap1500": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 501
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute02_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1
+  }
+ }
+}

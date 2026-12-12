@@ -1,0 +1,43 @@
+{
+  "posture": {
+    "lying_trunk_min_deg": 25.0,
+    "lying_bbox_aspect_min": 0.8,
+    "keypoint_confidence_threshold": 0.15,
+    "sitting_wins_side_conflict": true
+  },
+  "tracking": {
+    "bootstrap_selection_mode": "dominant",
+    "bootstrap_dominance_ratio": 1.05,
+    "pose_eligibility_enabled": false,
+    "minimum_body_keypoints": 2,
+    "min_iou": 0.05,
+    "max_center_shift": 1.5,
+    "max_gap_ns": 750000000,
+    "multi_track_enabled": true,
+    "multi_track_min_hits": 2,
+    "static_track_suppression_enabled": true,
+    "duplicate_grouping_enabled": true,
+    "fall_dedup_window_ns": 15000000000,
+    "fall_dedup_max_center_dist_rel": 0.75
+  },
+  "stabilization": {
+    "confirmation_ns": 125000000,
+    "max_gap_ns": 750000000
+  },
+  "fall": {
+    "min_motion_window_ns": 100000000,
+    "lying_confirmation_ns": 62500000,
+    "min_descent_ratio": 0.05,
+    "min_trunk_rotation_deg": 5.0,
+    "min_compression_ratio": 0.05,
+    "candidate_unknown_tolerance_ns": 2500000000,
+    "candidate_recovery_tolerance_ns": 750000000,
+    "candidate_timeout_ns": 4000000000,
+    "pose_gap_tolerance_ns": 2500000000,
+    "require_posture_cue": false,
+    "recumbent_activation_enabled": true,
+    "recumbent_min_descent_ratio": 0.3,
+    "motion_activation_mode": "single_vertical_cue",
+    "recovery_ns": 2000000000
+  }
+}

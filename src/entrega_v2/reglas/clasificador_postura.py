@@ -60,6 +60,23 @@ def _lying_matches(
     )
 
 
+def _is_bent_over(side: SidePoseFeatures, settings: PostureRuleSettings) -> bool:
+    """Bent-over signature: vertical thigh, straight knee, flexed hip.
+
+    Reuses existing thresholds (standing thigh/knee, sitting hip max): a
+    person pitched forward over their legs passes the LYING trunk gate but
+    is not lying. Measured in cache15 (medicion_flexion_h6): present in
+    4.7% of LYING-classified detections in not-fallen events.
+    """
+    if None in (side.thigh_angle_deg, side.knee_angle_deg, side.hip_angle_deg):
+        return False
+    return (
+        side.thigh_angle_deg <= settings.standing_thigh_max_deg
+        and side.knee_angle_deg >= settings.standing_knee_min_deg
+        and side.hip_angle_deg <= settings.sitting_hip_max_deg
+    )
+
+
 def _classify_side(
     side: SidePoseFeatures,
     bbox_aspect_ratio: float | None,
@@ -70,6 +87,8 @@ def _classify_side(
         return None
 
     if _lying_matches(trunk, bbox_aspect_ratio, settings):
+        if settings.bent_over_abstains_lying and _is_bent_over(side, settings):
+            return Posture.UNKNOWN
         return Posture.LYING
 
     angles = (side.knee_angle_deg, side.hip_angle_deg, side.thigh_angle_deg)
@@ -157,5 +176,12 @@ def classify_posture(
                 and margin >= active_settings.lying_conflict_min_trunk_margin
             ):
                 return PostureResult(Posture.LYING, None, features)
+        # Opt-in sentado asimétrico: un lado SITTING completo gana a un
+        # lado STANDING (pierna extendida al sentarse). Nunca gana a LYING.
+        if (
+            active_settings.sitting_wins_side_conflict
+            and set(side_results) == {Posture.STANDING, Posture.SITTING}
+        ):
+            return PostureResult(Posture.SITTING, None, features)
         return PostureResult(Posture.UNKNOWN, "lados_en_conflicto", features)
     return PostureResult(side_results[0], None, features)

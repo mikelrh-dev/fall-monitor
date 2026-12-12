@@ -1,0 +1,80 @@
+{
+ "dedup": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 477
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute06_cam3": 2,
+   "mcfd__chute07_cam3": 2,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute05_cam4": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute06_cam3": true,
+   "mcfd__chute07_cam3": true,
+   "mcfd__chute01_cam1": true,
+   "mcfd__chute05_cam4": true,
+   "gmdcsa24__Subject_1_Fall_07": true,
+   "le2i__Office_video_23": true
+  }
+ },
+ "minage2s": {
+  "metricas": {
+   "TP": 240,
+   "FP": 29,
+   "FN": 153,
+   "episodios": 314
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute06_cam3": 2,
+   "mcfd__chute07_cam3": 1,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute05_cam4": 0,
+   "gmdcsa24__Subject_1_Fall_07": 1,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute06_cam3": true,
+   "mcfd__chute07_cam3": true,
+   "mcfd__chute01_cam1": true,
+   "mcfd__chute05_cam4": false,
+   "gmdcsa24__Subject_1_Fall_07": true,
+   "le2i__Office_video_23": true
+  }
+ },
+ "minage4s": {
+  "metricas": {
+   "TP": 167,
+   "FP": 23,
+   "FN": 226,
+   "episodios": 217
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 1,
+   "mcfd__chute06_cam3": 1,
+   "mcfd__chute07_cam3": 1,
+   "mcfd__chute01_cam1": 1,
+   "mcfd__chute05_cam4": 0,
+   "gmdcsa24__Subject_1_Fall_07": 0,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute06_cam3": true,
+   "mcfd__chute07_cam3": true,
+   "mcfd__chute01_cam1": true,
+   "mcfd__chute05_cam4": false,
+   "gmdcsa24__Subject_1_Fall_07": false,
+   "le2i__Office_video_23": true
+  }
+ }
+}

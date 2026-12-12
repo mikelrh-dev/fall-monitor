@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Sequence
 
 from entrega_v2.contracts import Detection
+from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas
 from entrega_v2.reglas.clasificador_postura import (
     Posture,
     PostureResult,
@@ -16,6 +17,7 @@ from entrega_v2.reglas.configuracion import (
 from entrega_v2.reglas.evento_caida import (
     CandidateTrace,
     FallDetector,
+    FallEvent,
     FallStatus,
     FallUpdate,
     MotionSample,
@@ -67,11 +69,32 @@ class ShadowRuleUpdate:
 
 
 @dataclass
+class _PendingConfirmation:
+    """Fall event held until the stabilized posture is LYING (opt-in gate)."""
+
+    event: FallEvent
+    trace: CandidateTrace | None
+    deadline_ns: int
+    session_id: str
+
+
+@dataclass
 class _TrackContext:
     """One person's own posture history and fall detector."""
 
     stabilizer: PostureStabilizer
     detector: FallDetector
+    # Corrección C3: primera observación del track (madurez por tiempo).
+    first_seen_ns: int | None = None
+    # Estadística de desplazamiento para supresión de estáticos (C5b).
+    cx_min: float | None = None
+    cx_max: float | None = None
+    cy_min: float | None = None
+    cy_max: float | None = None
+    conf_sum: float = 0.0
+    height_sum: float = 0.0
+    n_obs: int = 0
+    gate_pending: _PendingConfirmation | None = None
 
 
 _FALL_RANK = {
@@ -125,6 +148,9 @@ class ShadowRuleEngine:
             else None
         )
         self._track_contexts: dict[int, _TrackContext] = {}
+        self._dedup_last: tuple[int, tuple[float, float, float, float]] | None = None
+        self._dedup_session: str | None = None
+        self._single_gate_pending: _PendingConfirmation | None = None
 
     def reset(self) -> None:
         self._tracker.reset()
@@ -133,6 +159,103 @@ class ShadowRuleEngine:
         if self._multi_tracker is not None:
             self._multi_tracker.reset()
         self._track_contexts.clear()
+        self._dedup_last = None
+        self._dedup_session = None
+        self._single_gate_pending = None
+
+    def _apply_event_dedup(
+        self,
+        fall: FallUpdate,
+        *,
+        bbox: tuple[float, float, float, float],
+        event_ns: int,
+        session_id: str,
+    ) -> FallUpdate:
+        """Suppress duplicate episodes by spatial + temporal continuity.
+
+        Opt-in (fall_dedup_window_ns=0 disables): a second event inside
+        the window AND near the previous event's box (same physical fall
+        fragmented across track IDs, chute03 live tracks 1 then 2) keeps
+        its CONFIRMED status but carries no event. A far-away or late
+        event (another person, a second real fall) is never suppressed.
+        """
+        window = self._settings.tracking.fall_dedup_window_ns
+        if window <= 0 or fall.event is None:
+            return fall
+        if self._dedup_session != session_id:
+            self._dedup_session = session_id
+            self._dedup_last = None
+        if self._dedup_last is not None:
+            last_ns, last_bbox = self._dedup_last
+            if event_ns - last_ns < window:
+                cx = (bbox[0] + bbox[2]) / 2
+                cy = (bbox[1] + bbox[3]) / 2
+                last_cx = (last_bbox[0] + last_bbox[2]) / 2
+                last_cy = (last_bbox[1] + last_bbox[3]) / 2
+                scale = max(bbox[3] - bbox[1], last_bbox[3] - last_bbox[1], 1e-6)
+                dist_rel = ((cx - last_cx) ** 2 + (cy - last_cy) ** 2) ** 0.5 / scale
+                if dist_rel <= self._settings.tracking.fall_dedup_max_center_dist_rel:
+                    return FallUpdate(
+                        fall.status,
+                        None,
+                        "episodio_duplicado_suprimido",
+                        candidate_trace=fall.candidate_trace,
+                    )
+        self._dedup_last = (event_ns, tuple(bbox))
+        return fall
+
+    def _gate_stabilized_confirmation(
+        self,
+        fall: FallUpdate,
+        pending: _PendingConfirmation | None,
+        *,
+        stabilized_posture: Posture,
+        event_ns: int,
+        session_id: str,
+    ) -> tuple[FallUpdate, _PendingConfirmation | None]:
+        """Hold a raw-confirmed event until the stabilized posture is LYING.
+
+        Opt-in (fall_confirm_require_stabilized_lying): closes the
+        raw-vs-stabilized path where a flexed/bent posture flickers raw
+        LYING while the stabilized posture stays STANDING (Office_23
+        live FP). Real falls emit ~stabilizer-confirmation later; if the
+        stabilized LYING never arrives within the timeout, the held
+        event is dropped.
+        """
+        if not self._settings.tracking.fall_confirm_require_stabilized_lying:
+            return fall, pending
+        if pending is not None and pending.session_id != session_id:
+            pending = None
+        if fall.event is not None:
+            if stabilized_posture is Posture.LYING:
+                return fall, None
+            held = FallUpdate(
+                fall.status,
+                None,
+                "confirmacion_en_espera_estabilizada",
+                candidate_trace=fall.candidate_trace,
+            )
+            return held, _PendingConfirmation(
+                event=fall.event,
+                trace=fall.candidate_trace,
+                deadline_ns=event_ns
+                + self._settings.tracking.fall_confirm_stabilized_timeout_ns,
+                session_id=session_id,
+            )
+        if pending is not None:
+            if stabilized_posture is Posture.LYING:
+                return (
+                    FallUpdate(
+                        FallStatus.CONFIRMED,
+                        pending.event,
+                        None,
+                        candidate_trace=pending.trace,
+                    ),
+                    None,
+                )
+            if event_ns > pending.deadline_ns:
+                return fall, None
+        return fall, pending
 
     def interrupt(self, reason: str) -> ShadowRuleUpdate:
         """Invalidate temporal evidence after capture failure or stale input."""
@@ -149,6 +272,14 @@ class ShadowRuleEngine:
         event_ns: int,
         session_id: str,
     ) -> ShadowRuleUpdate:
+        tracking_settings = self._settings.tracking
+        if tracking_settings.duplicate_grouping_enabled:
+            detections = agrupar_duplicadas(
+                detections,
+                iou_min=tracking_settings.duplicate_grouping_iou_min,
+                dist_max=tracking_settings.duplicate_grouping_max_kp_dist,
+                min_common=tracking_settings.duplicate_grouping_min_common,
+            )
         if self._multi_tracker is not None:
             return self._update_multi(
                 detections, event_ns=event_ns, session_id=session_id
@@ -206,6 +337,20 @@ class ShadowRuleEngine:
                 )
             )
 
+        if self._settings.tracking.fall_dedup_window_ns > 0:
+            track_updates = [
+                replace(
+                    tu,
+                    fall=self._apply_event_dedup(
+                        tu.fall,
+                        bbox=tu.detection.bbox,
+                        event_ns=event_ns,
+                        session_id=session_id,
+                    ),
+                )
+                for tu in track_updates
+            ]
+
         seen_ids = {observation.track_id for observation in observations}
         for track_id, context in self._track_contexts.items():
             if track_id in seen_ids:
@@ -233,13 +378,21 @@ class ShadowRuleEngine:
                 tuple(absent_candidates),
             )
 
-        primary = max(
-            track_updates,
-            key=lambda item: (
-                _FALL_RANK[item.fall.status],
-                _bbox_area(item.detection),
-            ),
-        )
+        if self._settings.tracking.primary_selection == "pose_quality":
+            # Corrección C5 (opt-in): desempate por calidad de pose.
+            from entrega_v2.reglas.seleccion_primaria import elegir_primaria
+
+            primary = track_updates[
+                elegir_primaria(track_updates, modo="pose_quality")
+            ]
+        else:
+            primary = max(
+                track_updates,
+                key=lambda item: (
+                    _FALL_RANK[item.fall.status],
+                    _bbox_area(item.detection),
+                ),
+            )
         return ShadowRuleUpdate(
             TrackingResult(
                 primary.detection,
@@ -273,7 +426,38 @@ class ShadowRuleEngine:
             event_ns=event_ns,
             session_id=session_id,
         )
-        if observation.hits < min_hits:
+        if context.first_seen_ns is None:
+            context.first_seen_ns = event_ns
+        _x1, _y1, _x2, _y2 = detection.bbox
+        _cx, _cy = (_x1 + _x2) / 2, (_y1 + _y2) / 2
+        context.cx_min = _cx if context.cx_min is None else min(context.cx_min, _cx)
+        context.cx_max = _cx if context.cx_max is None else max(context.cx_max, _cx)
+        context.cy_min = _cy if context.cy_min is None else min(context.cy_min, _cy)
+        context.cy_max = _cy if context.cy_max is None else max(context.cy_max, _cy)
+        context.conf_sum += detection.confidence
+        context.height_sum += (_y2 - _y1)
+        context.n_obs += 1
+        _ts = self._settings.tracking
+        _estatico = False
+        if _ts.static_track_suppression_enabled and context.n_obs >= 2:
+            _edad = event_ns - context.first_seen_ns
+            _altura_media = context.height_sum / context.n_obs
+            _rango = max(context.cx_max - context.cx_min,
+                         context.cy_max - context.cy_min)
+            _estatico = (
+                _edad >= _ts.static_track_min_dur_ns
+                and _altura_media > 0
+                and (_rango / _altura_media) < _ts.static_track_max_range_rel
+                and (context.conf_sum / context.n_obs) < _ts.static_track_max_conf
+            )
+        min_age_ns = self._settings.tracking.multi_track_min_age_ns
+        if min_age_ns > 0:
+            joven = event_ns - context.first_seen_ns < min_age_ns
+        else:
+            joven = observation.hits < min_hits
+        if _estatico:
+            fall = FallUpdate(FallStatus.NORMAL, None, "estatico_suprimido")
+        elif joven:
             fall = FallUpdate(FallStatus.NORMAL, None, "track_joven")
         else:
             motion_sample = self._motion_sample(
@@ -290,6 +474,13 @@ class ShadowRuleEngine:
                 )
             else:
                 fall = context.detector.update(motion_sample)
+                fall, context.gate_pending = self._gate_stabilized_confirmation(
+                    fall,
+                    context.gate_pending,
+                    stabilized_posture=stabilized.posture,
+                    event_ns=event_ns,
+                    session_id=session_id,
+                )
         return TrackRuleUpdate(
             track_id=observation.track_id,
             detection=detection,
@@ -353,6 +544,19 @@ class ShadowRuleEngine:
             )
         else:
             fall = self._fall_detector.update(motion_sample)
+            fall, self._single_gate_pending = self._gate_stabilized_confirmation(
+                fall,
+                self._single_gate_pending,
+                stabilized_posture=stabilized.posture,
+                event_ns=event_ns,
+                session_id=session_id,
+            )
+        fall = self._apply_event_dedup(
+            fall,
+            bbox=tracking.detection.bbox,
+            event_ns=event_ns,
+            session_id=session_id,
+        )
         return ShadowRuleUpdate(tracking, raw_posture, stabilized, fall)
 
     def _fall_without_sample(

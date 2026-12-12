@@ -207,6 +207,21 @@ class LectorSinBuffer:
             return self._descartados
 
     @property
+    def negociado(self) -> tuple[float, int, int] | None:
+        """(fps, ancho, alto) negociados con la cámara, si se pueden leer."""
+        with self._condicion:
+            captura = self._captura
+        if captura is None:
+            return None
+        try:
+            fps = float(captura.get(cv2.CAP_PROP_FPS))
+            ancho = int(captura.get(cv2.CAP_PROP_FRAME_WIDTH))
+            alto = int(captura.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        except Exception:
+            return None
+        return (fps, ancho, alto) if fps > 0 and ancho > 0 and alto > 0 else None
+
+    @property
     def instante_ns(self) -> int | None:
         """`monotonic_ns` de captura del último fotograma dado por `nueva()`.
 
@@ -794,6 +809,18 @@ def dibujar_resultado(
                 AMARILLO,
             )
         )
+    # Estado actual en el propio vídeo (misma prioridad que el banner web):
+    # una sola palabra grande derivada de los tracks de ESTE fotograma.
+    if shadow_update is not None:
+        _estados = [t.fall.status.value for t in shadow_update.tracks]
+        if "CONFIRMED" in _estados:
+            lineas_panel.insert(0, ("CAIDA DETECTADA", 0.85 * escala_texto, 2, ROJO))
+        elif "CANDIDATE" in _estados:
+            lineas_panel.insert(0, ("POSIBLE CAIDA", 0.8 * escala_texto, 2, AMARILLO))
+        elif shadow_update.stabilized_posture.posture.value == "UNKNOWN":
+            lineas_panel.insert(0, ("SIN EVIDENCIA SUFICIENTE", 0.7 * escala_texto, 2, BLANCO))
+        else:
+            lineas_panel.insert(0, ("SIN CAIDA", 0.7 * escala_texto, 2, VERDE))
     anchura_panel = 0
     for texto, tamanyo, grosor, _color in lineas_panel:
         (ancho_texto, _), _ = cv2.getTextSize(

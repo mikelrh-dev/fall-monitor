@@ -1,4 +1,6 @@
 @echo off
+rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10
+rem C2 sigue siendo el default; candidatas experimentales sin promover.
 rem Visor web con la camara del movil (app IP Webcam) y la pose dibujada.
 rem Vive en lanzadores\, junto a config_camara.txt.
 rem Lee de ahi la IP del movil y los puertos; no hay que escribir nada mas.
@@ -55,9 +57,13 @@ rem
 rem Mismos umbrales que el lanzador de videos (--tolerar-huecos y los valores
 rem por defecto del visor): la decision tiene que ser la misma en los dos. La
 rem camara solo aporta otro reloj y otra escena, no otras reglas.
+rem Default de doble click: acumulativo agrupado (opt-in en codigo; --perfil c2 vuelve al original).
 "%PY%" scripts\probar_web.py ^
     --pesos models\best.pt ^
     --dispositivo cuda ^
+    --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup ^
+    --conf 0.10 ^
+    --fps-objetivo 15 ^
     --camara "http://%MOVIL%:%PUERTO_MOVIL%/video" ^
     --tolerar-huecos ^
     --host 0.0.0.0 ^

@@ -67,7 +67,21 @@ def main(argv: list[str] | None = None) -> int:
         "--fps-objetivo",
         type=float,
         default=8.0,
-        help="cadencia máxima de decisión; 0 no limita",
+        help=(
+            "cadencia máxima de decisión; 0 no limita. Si el procesado va "
+            "más lento, manda el último fotograma (sin ráfaga de recuperación) "
+            "y los intermedios se descartan: el objetivo no garantiza la "
+            "cadencia real, que se muestra en pantalla y en el resumen"
+        ),
+    )
+    parser.add_argument(
+        "--perfil",
+        default=None,
+        help=(
+            "perfil del motor sombra (allowlist de motor_prueba; por "
+            "defecto c2). Para las candidatas H6 a 15 FPS usar "
+            "--conf 0.10 --fps-objetivo 15 además."
+        ),
     )
     parser.add_argument(
         "--duracion-s",
@@ -95,6 +109,11 @@ def main(argv: list[str] | None = None) -> int:
 
     alto, ancho = primer_frame.shape[:2]
     print(f"Cámara: {ancho}x{alto}; umbral provisional {args.persistencia_s:.0f} s")
+    negociado = getattr(lector, "negociado", None)
+    if negociado is not None:
+        print(f"Cámara negociada: {negociado[1]}x{negociado[2]} a "
+              f"{negociado[0]:.1f} fps (objetivo de decisión: "
+              f"{args.fps_objetivo:g} fps)")
 
     from entrega_v2.pose import PoseAdapter
 
@@ -121,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         max_gap_s=args.max_gap_s,
         tolerar_huecos=args.tolerar_huecos,
     )
-    motor_sombra = crear_motor_prueba()
+    motor_sombra = (crear_motor_prueba() if getattr(args, "perfil", None) is None
+                    else crear_motor_prueba(perfil=args.perfil))
     permanencia_multi = crear_permanencia_multi(args, bilateral_sombra=True)
 
     print(
@@ -268,10 +288,34 @@ def main(argv: list[str] | None = None) -> int:
                     shadow_update=shadow_update,
                     permanencia_por_track=permanencia or None,
                 )
+                _fps_proc = frames / max(time.perf_counter() - inicio, 1e-6)
+                _alto_img = mostrado.shape[0]
+                _textos = [
+                    f"perfil {getattr(args, 'perfil', None) or 'c2'} | "
+                    f"objetivo {args.fps_objetivo:g} fps | "
+                    f"proceso {_fps_proc:.1f} fps | "
+                    f"descartados {getattr(lector, 'descartados', 0)}",
+                ]
+                if args.fps_objetivo > 0 and _fps_proc < 0.8 * args.fps_objetivo:
+                    _textos.append("AVISO: no sostiene la cadencia objetivo "
+                                   "(se procesa el ultimo fotograma)")
+                for _i, _texto in enumerate(_textos):
+                    cv2.putText(mostrado, _texto, (8, _alto_img - 30 + _i * 18),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                                (255, 255, 0), 2, cv2.LINE_AA)
                 cv2.imshow("entrega_v2 - prueba con camara", mostrado)
                 tecla = cv2.waitKey(1) & 0xFF
                 if tecla in (ord("q"), 27):
                     break
+
+            if time.perf_counter() - inicio - getattr(args, "_ultimo_resumen", 0) >= 5.0:
+                args._ultimo_resumen = time.perf_counter() - inicio
+                _fps_now = frames / max(time.perf_counter() - inicio, 1e-6)
+                print(f"cadencia: proceso {_fps_now:.1f} fps (objetivo "
+                      f"{args.fps_objetivo:g}), descartados "
+                      f"{getattr(lector, 'descartados', 0)}, "
+                      f"avisos_caida={avisos_caida} avisos_permanencia={avisos_permanencia}",
+                      flush=True)
 
             if args.duracion_s and time.perf_counter() - inicio >= args.duracion_s:
                 break

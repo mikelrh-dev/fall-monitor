@@ -1,0 +1,578 @@
+{
+ "series": {
+  "c2": {
+   "global": {
+    "8_c010": {
+     "TP": 363,
+     "FP": 52,
+     "recall": 0.9237,
+     "precision": 0.8747,
+     "F1": 0.8985
+    },
+    "15_c010": {
+     "TP": 374,
+     "FP": 62,
+     "recall": 0.9517,
+     "precision": 0.8578,
+     "F1": 0.9023
+    },
+    "max_c010": {
+     "TP": 375,
+     "FP": 67,
+     "recall": 0.9542,
+     "precision": 0.8484,
+     "F1": 0.8982
+    }
+   },
+   "por_dataset": {
+    "8_c010": {
+     "GMDCSA24": {
+      "TP": 36,
+      "FP": 11,
+      "recall": 0.973,
+      "precision": 0.766,
+      "F1": 0.8571
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 145,
+      "FP": 17,
+      "recall": 0.8951,
+      "precision": 0.8951,
+      "F1": 0.8951
+     },
+     "le2i": {
+      "TP": 58,
+      "FP": 14,
+      "recall": 0.8529,
+      "precision": 0.8056,
+      "F1": 0.8286
+     },
+     "mcfd": {
+      "TP": 118,
+      "FP": 0,
+      "recall": 0.9833,
+      "precision": 1.0,
+      "F1": 0.9916
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 10,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    },
+    "15_c010": {
+     "GMDCSA24": {
+      "TP": 36,
+      "FP": 11,
+      "recall": 0.973,
+      "precision": 0.766,
+      "F1": 0.8571
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 154,
+      "FP": 26,
+      "recall": 0.9506,
+      "precision": 0.8556,
+      "F1": 0.9006
+     },
+     "le2i": {
+      "TP": 59,
+      "FP": 14,
+      "recall": 0.8676,
+      "precision": 0.8082,
+      "F1": 0.8369
+     },
+     "mcfd": {
+      "TP": 119,
+      "FP": 0,
+      "recall": 0.9917,
+      "precision": 1.0,
+      "F1": 0.9958
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 11,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    },
+    "max_c010": {
+     "GMDCSA24": {
+      "TP": 36,
+      "FP": 13,
+      "recall": 0.973,
+      "precision": 0.7347,
+      "F1": 0.8372
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 155,
+      "FP": 30,
+      "recall": 0.9568,
+      "precision": 0.8378,
+      "F1": 0.8934
+     },
+     "le2i": {
+      "TP": 59,
+      "FP": 14,
+      "recall": 0.8676,
+      "precision": 0.8082,
+      "F1": 0.8369
+     },
+     "mcfd": {
+      "TP": 119,
+      "FP": 0,
+      "recall": 0.9917,
+      "precision": 1.0,
+      "F1": 0.9958
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 10,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    }
+   },
+   "por_estrato_fps": {
+    "8_c010": {
+     ">=29": {
+      "TP": 281,
+      "FP": 36,
+      "recall": 0.9336,
+      "precision": 0.8864,
+      "F1": 0.9094
+     },
+     "24-28": {
+      "TP": 76,
+      "FP": 14,
+      "recall": 0.8837,
+      "precision": 0.8444,
+      "F1": 0.8636
+     },
+     "<20": {
+      "TP": 6,
+      "FP": 2,
+      "recall": 1.0,
+      "precision": 0.75,
+      "F1": 0.8571
+     }
+    },
+    "15_c010": {
+     ">=29": {
+      "TP": 291,
+      "FP": 46,
+      "recall": 0.9668,
+      "precision": 0.8635,
+      "F1": 0.9122
+     },
+     "24-28": {
+      "TP": 77,
+      "FP": 14,
+      "recall": 0.8953,
+      "precision": 0.8462,
+      "F1": 0.8701
+     },
+     "<20": {
+      "TP": 6,
+      "FP": 2,
+      "recall": 1.0,
+      "precision": 0.75,
+      "F1": 0.8571
+     }
+    },
+    "max_c010": {
+     ">=29": {
+      "TP": 292,
+      "FP": 51,
+      "recall": 0.9701,
+      "precision": 0.8513,
+      "F1": 0.9068
+     },
+     "24-28": {
+      "TP": 77,
+      "FP": 14,
+      "recall": 0.8953,
+      "precision": 0.8462,
+      "F1": 0.8701
+     },
+     "<20": {
+      "TP": 6,
+      "FP": 2,
+      "recall": 1.0,
+      "precision": 0.75,
+      "F1": 0.8571
+     }
+    }
+   },
+   "discordantes": {
+    "15_c010->8_c010": {
+     "FP_eliminado|>=29": 12,
+     "TP_perdido|>=29": 10,
+     "TP_perdido|24-28": 1
+    },
+    "8_c010->max_c010": {
+     "FP_nuevo|>=29": 17,
+     "TP_ganado|>=29": 11,
+     "TP_ganado|24-28": 1
+    }
+   }
+  },
+  "c2_ratio06": {
+   "global": {
+    "15_c010": {
+     "TP": 351,
+     "FP": 40,
+     "recall": 0.8931,
+     "precision": 0.8977,
+     "F1": 0.8954
+    },
+    "max_c010": {
+     "TP": 359,
+     "FP": 42,
+     "recall": 0.9135,
+     "precision": 0.8953,
+     "F1": 0.9043
+    }
+   },
+   "por_dataset": {
+    "15_c010": {
+     "GMDCSA24": {
+      "TP": 34,
+      "FP": 9,
+      "recall": 0.9189,
+      "precision": 0.7907,
+      "F1": 0.85
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 135,
+      "FP": 8,
+      "recall": 0.8333,
+      "precision": 0.9441,
+      "F1": 0.8852
+     },
+     "le2i": {
+      "TP": 58,
+      "FP": 12,
+      "recall": 0.8529,
+      "precision": 0.8286,
+      "F1": 0.8406
+     },
+     "mcfd": {
+      "TP": 118,
+      "FP": 0,
+      "recall": 0.9833,
+      "precision": 1.0,
+      "F1": 0.9916
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 11,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    },
+    "max_c010": {
+     "GMDCSA24": {
+      "TP": 34,
+      "FP": 9,
+      "recall": 0.9189,
+      "precision": 0.7907,
+      "F1": 0.85
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 144,
+      "FP": 11,
+      "recall": 0.8889,
+      "precision": 0.929,
+      "F1": 0.9085
+     },
+     "le2i": {
+      "TP": 57,
+      "FP": 12,
+      "recall": 0.8382,
+      "precision": 0.8261,
+      "F1": 0.8321
+     },
+     "mcfd": {
+      "TP": 118,
+      "FP": 0,
+      "recall": 0.9833,
+      "precision": 1.0,
+      "F1": 0.9916
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 10,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    }
+   },
+   "por_estrato_fps": {
+    "15_c010": {
+     ">=29": {
+      "TP": 271,
+      "FP": 27,
+      "recall": 0.9003,
+      "precision": 0.9094,
+      "F1": 0.9048
+     },
+     "24-28": {
+      "TP": 75,
+      "FP": 12,
+      "recall": 0.8721,
+      "precision": 0.8621,
+      "F1": 0.8671
+     },
+     "<20": {
+      "TP": 5,
+      "FP": 1,
+      "recall": 0.8333,
+      "precision": 0.8333,
+      "F1": 0.8333
+     }
+    },
+    "max_c010": {
+     ">=29": {
+      "TP": 280,
+      "FP": 29,
+      "recall": 0.9302,
+      "precision": 0.9061,
+      "F1": 0.918
+     },
+     "24-28": {
+      "TP": 74,
+      "FP": 12,
+      "recall": 0.8605,
+      "precision": 0.8605,
+      "F1": 0.8605
+     },
+     "<20": {
+      "TP": 5,
+      "FP": 1,
+      "recall": 0.8333,
+      "precision": 0.8333,
+      "F1": 0.8333
+     }
+    }
+   },
+   "discordantes": {
+    "15_c010->max_c010": {
+     "FP_eliminado|>=29": 1,
+     "FP_nuevo|>=29": 3,
+     "TP_ganado|>=29": 9,
+     "TP_perdido|24-28": 1
+    }
+   }
+  },
+  "shift20_grouping": {
+   "global": {
+    "15_c010": {
+     "TP": 378,
+     "FP": 63,
+     "recall": 0.9618,
+     "precision": 0.8571,
+     "F1": 0.9065
+    },
+    "max_c010": {
+     "TP": 381,
+     "FP": 76,
+     "recall": 0.9695,
+     "precision": 0.8337,
+     "F1": 0.8965
+    }
+   },
+   "por_dataset": {
+    "15_c010": {
+     "GMDCSA24": {
+      "TP": 36,
+      "FP": 12,
+      "recall": 0.973,
+      "precision": 0.75,
+      "F1": 0.8471
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 157,
+      "FP": 24,
+      "recall": 0.9691,
+      "precision": 0.8674,
+      "F1": 0.9155
+     },
+     "le2i": {
+      "TP": 60,
+      "FP": 15,
+      "recall": 0.8824,
+      "precision": 0.8,
+      "F1": 0.8392
+     },
+     "mcfd": {
+      "TP": 119,
+      "FP": 0,
+      "recall": 0.9917,
+      "precision": 1.0,
+      "F1": 0.9958
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 12,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    },
+    "max_c010": {
+     "GMDCSA24": {
+      "TP": 36,
+      "FP": 15,
+      "recall": 0.973,
+      "precision": 0.7059,
+      "F1": 0.8182
+     },
+     "edf": {
+      "TP": 6,
+      "FP": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "F1": 1.0
+     },
+     "fallvision": {
+      "TP": 158,
+      "FP": 33,
+      "recall": 0.9753,
+      "precision": 0.8272,
+      "F1": 0.8952
+     },
+     "le2i": {
+      "TP": 62,
+      "FP": 15,
+      "recall": 0.9118,
+      "precision": 0.8052,
+      "F1": 0.8552
+     },
+     "mcfd": {
+      "TP": 119,
+      "FP": 0,
+      "recall": 0.9917,
+      "precision": 1.0,
+      "F1": 0.9958
+     },
+     "urfall": {
+      "TP": 0,
+      "FP": 13,
+      "recall": 0.0,
+      "precision": 0.0,
+      "F1": 0.0
+     }
+    }
+   },
+   "por_estrato_fps": {
+    "15_c010": {
+     ">=29": {
+      "TP": 294,
+      "FP": 46,
+      "recall": 0.9767,
+      "precision": 0.8647,
+      "F1": 0.9173
+     },
+     "24-28": {
+      "TP": 78,
+      "FP": 15,
+      "recall": 0.907,
+      "precision": 0.8387,
+      "F1": 0.8715
+     },
+     "<20": {
+      "TP": 6,
+      "FP": 2,
+      "recall": 1.0,
+      "precision": 0.75,
+      "F1": 0.8571
+     }
+    },
+    "max_c010": {
+     ">=29": {
+      "TP": 295,
+      "FP": 58,
+      "recall": 0.9801,
+      "precision": 0.8357,
+      "F1": 0.9021
+     },
+     "24-28": {
+      "TP": 80,
+      "FP": 16,
+      "recall": 0.9302,
+      "precision": 0.8333,
+      "F1": 0.8791
+     },
+     "<20": {
+      "TP": 6,
+      "FP": 2,
+      "recall": 1.0,
+      "precision": 0.75,
+      "F1": 0.8571
+     }
+    }
+   },
+   "discordantes": {
+    "15_c010->max_c010": {
+     "FP_nuevo|>=29": 12,
+     "TP_ganado|24-28": 2,
+     "FP_nuevo|24-28": 1,
+     "TP_ganado|>=29": 1
+    }
+   }
+  }
+ },
+ "faltantes": [
+  "c2_ratio06@8_c010",
+  "shift20_grouping@8_c010"
+ ]
+}

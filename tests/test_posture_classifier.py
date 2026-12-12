@@ -25,6 +25,8 @@ def pose_detection(
     )
 
 
+BENT_POINTS = ((140, 55), (60, 80), (55, 130), (55, 175))
+
 STANDING_POINTS = ((50, 20), (50, 70), (50, 120), (50, 170))
 SITTING_POINTS = ((50, 20), (50, 80), (90, 85), (90, 140))
 LYING_POINTS = ((20, 50), (70, 50), (110, 50), (150, 50))
@@ -94,6 +96,74 @@ class StaticPostureClassifierTest(unittest.TestCase):
 
         self.assertEqual(result.posture, Posture.UNKNOWN)
         self.assertIsNotNone(result.reason)
+
+    def test_sitting_wins_side_conflict_cuando_se_activa(self):
+        # Sentado asimétrico (ADL_04): un lado sentado completo y el otro
+        # de pie por pierna extendida. Con el opt-in resuelve SITTING.
+        detection = pose_detection(
+            STANDING_POINTS,
+            right_points=SITTING_POINTS,
+        )
+
+        result = classify_posture(
+            detection,
+            settings=PostureRuleSettings(sitting_wins_side_conflict=True),
+        )
+
+        self.assertEqual(result.posture, Posture.SITTING)
+        self.assertIsNone(result.reason)
+
+    def test_sitting_wins_no_gana_a_lying(self):
+        detection = pose_detection(
+            LYING_POINTS,
+            right_points=SITTING_POINTS,
+            bbox=(0.0, 0.0, 180.0, 80.0),
+        )
+
+        result = classify_posture(
+            detection,
+            settings=PostureRuleSettings(sitting_wins_side_conflict=True),
+        )
+
+        self.assertEqual(result.posture, Posture.UNKNOWN)
+        self.assertEqual(result.reason, "lados_en_conflicto")
+
+    def test_flexionado_sin_optin_sigue_siendo_lying(self):
+        # Control por defecto: el flexionado pasa el gate LYING (comportamiento
+        # actual C2); la abstención solo actúa con el flag activo.
+        detection = pose_detection(BENT_POINTS, bbox=(0.0, 0.0, 200.0, 190.0))
+
+        result = classify_posture(detection)
+
+        self.assertEqual(result.posture, Posture.LYING)
+
+    def test_flexionado_con_optin_se_abstiene(self):
+        detection = pose_detection(BENT_POINTS, bbox=(0.0, 0.0, 200.0, 190.0))
+
+        result = classify_posture(
+            detection,
+            settings=PostureRuleSettings(bent_over_abstains_lying=True),
+        )
+
+        self.assertEqual(result.posture, Posture.UNKNOWN)
+        self.assertEqual(result.reason, "evidencia_ambigua")
+
+    def test_tumbado_real_no_se_abstiene_con_optin_flexion(self):
+        detection = pose_detection(
+            LYING_POINTS,
+            bbox=(0.0, 0.0, 180.0, 80.0),
+        )
+
+        result = classify_posture(
+            detection,
+            settings=PostureRuleSettings(bent_over_abstains_lying=True),
+        )
+
+        self.assertEqual(result.posture, Posture.LYING)
+
+    def test_sitting_wins_side_conflict_debe_ser_bool(self):
+        with self.assertRaises(ValueError):
+            PostureRuleSettings(sitting_wins_side_conflict="si")
 
     def test_uses_classifiable_side_when_other_complete_side_is_ambiguous(self):
         detection = pose_detection(

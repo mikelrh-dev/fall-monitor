@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>entrega_v2 · prueba con vídeos</title>
 <style>
   :root {
@@ -24,15 +25,20 @@
     background: var(--fondo);
     color: var(--texto);
     font-family: "Segoe UI", system-ui, sans-serif;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    overflow: hidden;
   }
   header {
     display: flex;
     align-items: baseline;
     gap: 16px;
-    padding: 18px 24px;
+    padding: 10px 18px;
     border-bottom: 1px solid var(--borde);
+    flex-wrap: wrap;
   }
-  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 650; }
   header .nota { color: var(--suave); font-size: 13px; }
   .aviso {
     margin-left: auto;
@@ -42,13 +48,23 @@
     color: var(--amarillo);
     font-size: 12px;
   }
+  /* Rejilla principal: vídeo | diagnóstico | lista (sin scroll global de página). */
   main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 16px;
-    padding: 16px 24px;
-    max-width: 1500px;
-    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px) 310px;
+    gap: 12px;
+    padding: 12px 16px;
+    min-height: 0;
+    max-width: none;
+  }
+  @media (max-width: 1500px) {
+    main { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) auto; }
+    aside.panel { grid-column: 1 / -1; max-height: 210px; }
+  }
+  @media (max-width: 980px) {
+    body { height: auto; overflow: auto; }
+    main { grid-template-columns: 1fr; grid-template-rows: none; }
+    .columna { overflow: visible; }
   }
   .panel {
     background: var(--panel);
@@ -56,12 +72,13 @@
     border-radius: 12px;
     overflow: hidden;
   }
+  .columna { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
   .pantalla {
     background: #000;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 320px;
+    min-height: 200px;
   }
   /* La relación de aspecto la fija el JS con el tamaño real del clip:
      el stream MJPEG no siempre comunica su tamaño intrínseco al navegador. */
@@ -72,12 +89,13 @@
     aspect-ratio: 16 / 9;
     object-fit: contain;
     background: #000;
+    max-height: calc(100vh - 380px);
   }
   .barra {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px;
+    gap: 10px;
+    padding: 10px 12px;
     border-top: 1px solid var(--borde);
     flex-wrap: wrap;
   }
@@ -86,19 +104,28 @@
     color: var(--texto);
     border: 1px solid var(--borde);
     border-radius: 8px;
-    padding: 9px 14px;
+    padding: 8px 13px;
     font-size: 14px;
     cursor: pointer;
   }
   button:hover { border-color: var(--acento); }
   button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  /* Narración del episodio: la primera línea de lectura, en castellano claro. */
+  .narracion {
+    padding: 10px 14px;
+    border-top: 1px solid var(--borde);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .narracion.alerta { color: #ffb4ab; background: rgba(255, 92, 92, 0.08); }
+  .narracion.candidata { color: #ffd97a; background: rgba(245, 197, 66, 0.07); }
   .estado {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border-top: 1px solid var(--borde);
-    font-size: 14px;
+    font-size: 13px;
     flex-wrap: wrap;
   }
   .pastilla {
@@ -118,11 +145,12 @@
   .pastilla.CONFIRMED { background: var(--rojo); color: #fff; }
   .pastilla.NORMAL { background: var(--amarillo); }
   .dato { color: var(--suave); }
-  .dato b { color: var(--texto); font-weight: 600; }
-  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 16px 16px 8px; }
+  .dato b { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dato .sub { font-size: 11px; }
+  aside h2, .col-titulo { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 14px 16px 8px; }
   #lista { list-style: none; margin: 0; padding: 0 8px 8px; }
   #lista li {
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-radius: 8px;
     cursor: pointer;
     font-size: 13px;
@@ -134,7 +162,7 @@
   #lista li:hover { background: var(--panel-2); color: var(--texto); }
   #lista li.activo { background: var(--panel-2); color: var(--texto); border-left: 3px solid var(--acento); }
   .num { color: var(--gris); font-variant-numeric: tabular-nums; }
-  .error { color: var(--rojo); padding: 0 16px 16px; font-size: 13px; }
+  .error { color: var(--rojo); padding: 0 16px 12px; font-size: 13px; }
   .tarjeta-alerta {
     margin: 0 16px 12px;
     padding: 12px 14px;
@@ -189,9 +217,10 @@
     background: var(--amarillo);
   }
   .registro { list-style: none; margin: 0; padding: 0 8px 8px; font-size: 12px; color: var(--suave); }
-  .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; }
+  .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; cursor: pointer; border-radius: 6px; }
+  .registro li:hover { background: var(--panel-2); color: var(--texto); }
   .diagnostico {
-    margin: 0 16px 16px;
+    margin: 0 0 4px;
     padding: 12px;
     border: 1px solid var(--borde);
     border-radius: 8px;
@@ -200,7 +229,12 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--suave);
+    max-height: 320px;
+    overflow-y: auto;
   }
+  details.tecnico { margin: 0 16px 16px; }
+  details.tecnico summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 6px 0; }
+  details.tecnico summary:hover { color: var(--texto); }
   .resumen-diagnostico {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -258,13 +292,41 @@
     font-size: 11px;
     border: 1px solid var(--borde);
   }
-  .marca.caida { color: var(--verde); border-color: var(--verde); }
   #lista li .sub { display:block; font-size:11px; color: var(--suave); margin-left:28px; }
+  .marca.caida { color: var(--verde); border-color: var(--verde); }
   .marca.falsa { color: var(--rojo); border-color: var(--rojo); }
-  footer { color: var(--suave); font-size: 12px; padding: 0 24px 24px; max-width: 1500px; margin: 0 auto; }
-  @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; }
+  /* Línea temporal inferior: posición y salto hacia adelante por pasos (sin endpoint nuevo). */
+  #tl-pie {
+    border-top: 1px solid var(--borde);
+    background: var(--panel);
+    padding: 8px 16px 4px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
+  #tl-pie input[type="range"] { flex: 1; accent-color: var(--acento); }
+  #tl-fotograma { font-size: 13px; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #tl-aviso { font-size: 11px; color: var(--suave); white-space: nowrap; }
+  footer { color: var(--suave); font-size: 12px; padding: 4px 24px 10px; }
+  /* Banner de estado ACTUAL (un solo estado, sincronizado con el fotograma) */
+  .banner-estado { display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    border-radius: 10px; border: 3px solid var(--borde); background: #2a2f36; }
+  .banner-estado .banner-icono { font-size: 34px; line-height: 1; }
+  .banner-estado strong { display: block; font-size: 26px; letter-spacing: .04em; }
+  .banner-estado .banner-sub { display: block; font-size: 14px; opacity: .92; margin-top: 2px; }
+  .banner-estado .banner-postura { margin-left: auto; font-size: 19px; font-weight: 700;
+    white-space: nowrap; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.12); }
+  .banner-estado.caida { background: #a31616; border-color: #ff6b5e; color: #fff; }
+  .banner-estado.sospecha { background: #8a5a00; border-color: #ffb02e; color: #fff; }
+  .banner-estado.sin-caida { background: #14532d; border-color: #34d399; color: #eafff3; }
+  .banner-estado.sin-evidencia { background: #3a3f47; border-color: #8a93a1; color: #e8ecf1; }
+  .chips-estado { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 999px;
+    border: 2px solid var(--borde); background: var(--panel); color: var(--texto); }
+  .chip.alerta-permanencia { background: #8a5a00; border-color: #ffb02e; color: #fff; }
+  .chip.recuperado { background: #14532d; border-color: #34d399; color: #eafff3; }
+  .chip.problema { background: #5b2333; border-color: #fb7185; color: #ffe4e6; }
+  .tarjeta-alerta { border-style: dashed; opacity: .88; }
 </style>
 </head>
 <body>
@@ -275,27 +337,47 @@
 </header>
 
 <main>
-  <section class="panel">
+  <section class="panel columna">
     <div class="pantalla">
       <img id="directo" src="/video_feed" alt="Aún no llega el vídeo: recarga con Ctrl+F5 y asegúrate de que la dirección empieza por http://">
     </div>
+    <div class="banner-estado sin-evidencia" id="banner-estado" role="status">
+      <span class="banner-icono" id="banner-icono">⚪</span>
+      <div>
+        <strong id="banner-titulo">Sin evidencia suficiente</strong>
+        <span class="banner-sub" id="banner-sub">Esperando detección…</span>
+      </div>
+      <span class="banner-postura" id="banner-postura">❓ Postura desconocida</span>
+    </div>
+    <div class="chips-estado" aria-live="polite">
+      <span class="chip" id="chip-permanencia">⏱ Permanencia: 0,0 s</span>
+      <span class="chip" id="chip-seguimiento">Seguimiento: —</span>
+      <span class="chip recuperado" id="chip-recuperacion" hidden>✓ Se recuperó (ya no está en el suelo)</span>
+    </div>
+    <div class="narracion" id="narracion" aria-live="polite">Esperando el primer fotograma…</div>
     <div class="barra">
       <button id="anterior" title="Vídeo anterior (flecha izquierda)">◀ Anterior</button>
       <button id="pausa" title="Pausar o reanudar (espacio)">Pausar</button>
       <button id="paso-siguiente" title="Avanzar un fotograma (.)">Fotograma ▶</button>
+      <button id="paso-x10" title="Avanzar 10 fotogramas">×10</button>
       <button id="siguiente" class="principal" title="Vídeo siguiente (flecha derecha)">Siguiente ▶</button>
       <span class="dato" id="nombre"></span>
     </div>
     <div class="estado" aria-live="polite">
       <span class="pastilla" id="pastilla">—</span>
-      <span class="dato">acreditado: <b id="acreditado">0.0 s</b></span>
-      <span class="dato">avisos: <b id="avisos">0</b></span>
-      <span class="dato">confirmadas: <b id="confirmadas">0</b></span>
-      <span class="dato">falsas: <b id="falsas">0</b></span>
-      <span class="dato">sin juzgar: <b id="pendientes">0</b></span>
-      <span class="dato">proceso: <b id="fps">0.0 fps</b></span>
+      <span class="dato" title="Segundos acreditados en horizontal (permanencia)">acreditado: <b id="acreditado">0.0 s</b></span>
+      <span class="dato" title="Avisos emitidos en este vídeo">avisos: <b id="avisos">0</b></span>
+      <span class="dato" title="Avisos juzgados como caída real">juzgadas caída: <b id="confirmadas">0</b></span>
+      <span class="dato" title="Avisos juzgados como falsa alarma">juzgadas falsa: <b id="falsas">0</b></span>
+      <span class="dato" title="Avisos aún sin juzgar">sin juzgar: <b id="pendientes">0</b></span>
+      <span class="dato" title="Fotogramas procesados por segundo">proceso: <b id="fps">0.0 fps</b></span>
       <span class="dato" id="motivo"></span>
     </div>
+    <div class="error" id="error" hidden></div>
+  </section>
+
+  <section class="panel columna">
+    <h2 class="col-titulo">Diagnóstico por persona</h2>
     <div class="resumen-diagnostico" aria-live="polite">
       <div>
         <small>Postura instantánea → estabilizada</small>
@@ -327,11 +409,13 @@
       <button class="si" id="alerta-si">Sí, es caída</button>
       <button class="no" id="alerta-no">Falsa alarma</button>
     </div>
-    <div class="error" id="error" hidden></div>
-    <pre class="diagnostico" id="diagnostico-sombra" aria-live="polite">Esperando el primer fotograma de diagnóstico…</pre>
+    <details class="tecnico">
+      <summary>Detalles técnicos (evidencia y umbrales del detector)</summary>
+      <pre class="diagnostico" id="diagnostico-sombra" aria-live="polite">Esperando el primer fotograma de diagnóstico…</pre>
+    </details>
   </section>
 
-  <aside class="panel">
+  <aside class="panel columna">
     <h2 id="titulo-videos">Vídeos</h2>
     <ul id="lista"></ul>
     <h2>Registro de avisos</h2>
@@ -346,6 +430,13 @@
   </aside>
 </main>
 
+<footer id="tl-pie">
+  <span id="tl-fotograma">Fotograma —</span>
+  <input id="tl-rango" type="range" min="0" max="0" value="0"
+         aria-label="Posición en el evento (avanza por pasos; sin retroceso dentro del vídeo)">
+  <span id="tl-aviso">salto hacia adelante por pasos · clic en un aviso del registro para ir a su instante</span>
+</footer>
+
 <footer id="pie">
   Cada vídeo se repite en bucle. Teclas: ←/→ vídeos, espacio pausa, punto: avanzar fotograma.
   No se graba nada.
@@ -359,6 +450,42 @@ const ES_ARCHIVO = location.protocol === "file:";
 let reintentoStream = null;
 // Aviso que el operador está juzgando ahora mismo (el último sin veredicto).
 let alertaActual = null;
+// Último estado recibido y fotograma máximo visto (para la línea temporal).
+let ultimoEstado = null;
+let maxFotogramaVisto = 0;
+
+// Traducción de motivos técnicos a castellano claro. Lo desconocido se muestra
+// con su id original entre paréntesis: nunca se parafrasea lo no verificado.
+const TRAD_MOTIVO = {
+  pose_no_fiable: "la pose no es fiable para juzgar una caída",
+  pose_no_elegible: "la detección no es elegible para seguimiento",
+  pose_no_fiable_transitoria: "pose no fiable de forma transitoria",
+  evidencia_ambigua: "postura ambigua con los puntos visibles",
+  evidencia_insuficiente: "puntos insuficientes para juzgar la postura",
+  lados_en_conflicto: "los lados izquierdo y derecho no coinciden",
+  candidato_caducado: "la sospecha caducó sin confirmarse",
+  candidato_en_curso: "sospecha en curso",
+  recuperacion_observada: "se observó recuperación",
+  recuperacion_no_observada: "sin recuperación observada (sigue tendida)",
+  rearme_observado: "recuperación observada: episodio cerrado sin caída",
+  rearme_pendiente: "rearme pendiente del episodio anterior",
+  hueco_temporal: "hueco temporal entre observaciones",
+  sesion_nueva: "sesión nueva: la evidencia se reinicia",
+  timestamp_no_monotono: "marca temporal no monotónica: la evidencia se reinicia",
+  sin_deteccion: "sin detección",
+  track_ausente: "la persona ya no está visible",
+  track_expirado: "el seguimiento expiró",
+  track_joven: "seguimiento recién iniciado",
+  rasgos_de_movimiento_no_disponibles: "rasgos de movimiento no disponibles",
+  sin_candidato: "sin candidato",
+  sin_incidente: "sin incidencias",
+  sin_incidenta: "sin incidencias",
+};
+function tradMotivo(motivo) {
+  if (!motivo) return "";
+  const claro = TRAD_MOTIVO[motivo];
+  return claro ? `${claro} (${motivo})` : motivo;
+}
 
 function conectarStream() {
   if (reintentoStream) {
@@ -387,7 +514,96 @@ function mostrarError(texto) {
   caja.hidden = !texto;
 }
 
+const ICONOS_POSTURA = { STANDING: "🧍", SITTING: "🪑", LYING: "🛏️", UNKNOWN: "❓" };
+
+// Banner de estado ACTUAL: se deriva solo del diagnóstico de ESTE estado
+// (mismo fotograma/persona/sesión que tarjetas y chips). El historial de
+// avisos nunca se pinta como presente: vive en su tarjeta separada.
+function pintarBanner(datos) {
+  const banner = $("banner-estado");
+  if (!banner) return;
+  const d = datos.diagnostico_sombra;
+  const tracks = d?.tracks || [];
+  const trackConfirmado = tracks.find((t) => t.fall_status === "CONFIRMED");
+  const trackCandidato = tracks.find((t) => t.fall_status === "CANDIDATE");
+  const sinEvidencia = !d || d.stabilized_posture === "UNKNOWN" ||
+    String(d.fall_reason || "").includes("pose_no_fiable");
+  const clase = trackConfirmado || d?.fall_status === "CONFIRMED" ? "caida"
+    : trackCandidato || d?.fall_status === "CANDIDATE" ? "sospecha"
+    : sinEvidencia ? "sin-evidencia" : "sin-caida";
+  banner.className = "banner-estado " + clase;
+  $("banner-icono").textContent =
+    { caida: "🔴", sospecha: "🟠", "sin-caida": "🟢", "sin-evidencia": "⚪" }[clase];
+  $("banner-titulo").textContent =
+    { caida: "CAÍDA DETECTADA", sospecha: "POSIBLE CAÍDA",
+      "sin-caida": "SIN CAÍDA", "sin-evidencia": "SIN EVIDENCIA SUFICIENTE" }[clase];
+  const ref = trackConfirmado || trackCandidato ||
+    (d ? { track_id: d.track_id, posture: d.stabilized_posture } : null);
+  const posturaRef = ref?.posture || d?.stabilized_posture || "UNKNOWN";
+  $("banner-postura").textContent =
+    `${ICONOS_POSTURA[posturaRef] || "❓"} ${etiquetaPostura(posturaRef)}` +
+    (ref?.track_id != null ? ` · ID ${ref.track_id}` : "");
+  let sub = "";
+  if (clase === "caida") {
+    sub = "Confirmada en este fotograma" +
+      (d?.fall_reason ? ` (${tradMotivo(d.fall_reason)})` : "") + ".";
+  } else if (clase === "sospecha") {
+    sub = "Sospecha en curso: acumulando evidencia, aún no confirmada.";
+  } else if (clase === "sin-evidencia") {
+    sub = d ? "No se puede juzgar: " + tradMotivo(d.fall_reason || d.raw_reason || "sin_deteccion")
+            : "Esperando detección…";
+  } else {
+    sub = `Postura ${etiquetaPostura(posturaRef).toLowerCase()} · seguimiento ` +
+      `${d?.tracking_continuous ? "continuo" : "interrumpido"}.`;
+  }
+  $("banner-sub").textContent = sub;
+  const chipP = $("chip-permanencia");
+  const alertada = datos.estado === "ALERTED";
+  chipP.textContent = `⏱ Permanencia: ${Number(datos.acreditado_s || 0).toFixed(1)} s` +
+    (alertada ? " · ¡aviso emitido! (no es una caída)"
+      : datos.estado === "ACCUMULATING" ? " · contando (no es una caída)" : " · sin contar");
+  chipP.className = "chip" + (alertada ? " alerta-permanencia" : "");
+  const chipS = $("chip-seguimiento");
+  const problemaSeg = !!datos.error ||
+    (d && d.tracking_reason && d.tracking_reason !== "sin_deteccion");
+  chipS.textContent = "Seguimiento: " + (d
+    ? (d.tracking_reason ? tradMotivo(d.tracking_reason)
+       : (d.tracking_continuous ? "continuo" : "sin continuidad previa"))
+    : "—");
+  chipS.className = "chip" + (problemaSeg ? " problema" : "");
+  const razon = String(d?.fall_reason || "");
+  $("chip-recuperacion").hidden =
+    !(razon.includes("recuper") || razon.includes("rearme_observado"));
+}
+
+function narrar(datos) {
+  const el = $("narracion");
+  if (!el) return;
+  const d = datos.diagnostico_sombra;
+  el.className = "narracion";
+  if (!d) { el.textContent = "Esperando detección…"; return; }
+  const tracks = d.tracks || [];
+  if (d.fall_status === "CONFIRMED" || tracks.some((t) => t.fall_status === "CONFIRMED")) {
+    el.classList.add("alerta");
+    el.textContent = "Caída confirmada ahora mismo" +
+      (d.fall_reason ? ": " + tradMotivo(d.fall_reason) : "") + ".";
+  } else if (d.fall_status === "CANDIDATE" || tracks.some((t) => t.fall_status === "CANDIDATE")) {
+    el.classList.add("candidata");
+    el.textContent = "Posible caída en curso: aún no se confirma" +
+      (d.fall_reason ? " (" + tradMotivo(d.fall_reason) + ")" : "") + ".";
+  } else if (d.stabilized_posture === "UNKNOWN" ||
+             String(d.fall_reason || "").includes("pose_no_fiable")) {
+    el.textContent = "Sin evidencia suficiente para juzgar (" +
+      tradMotivo(d.fall_reason || d.raw_reason) + ").";
+  } else {
+    el.textContent = `Sin caída: postura ${etiquetaPostura(d.stabilized_posture).toLowerCase()} · ` +
+      `seguimiento ${d.tracking_continuous ? "continuo" : "interrumpido"}.`;
+  }
+}
+
 function pintar(datos) {
+  ultimoEstado = datos;
+  maxFotogramaVisto = Math.max(maxFotogramaVisto, datos.fotograma || 0);
   $("pastilla").textContent = datos.estado;
   $("pastilla").className = "pastilla " + datos.estado;
   const estadoSombra = datos.diagnostico_sombra?.fall_status || "—";
@@ -398,22 +614,23 @@ function pintar(datos) {
     ? `postura: ${etiquetaPostura(diagnostico.raw_posture)} → ${etiquetaPostura(diagnostico.stabilized_posture)}`
     : "Esperando detección";
   $("motivo-postura-sombra").textContent = diagnostico
-    ? `Instantánea: ${diagnostico.raw_reason || "sin motivo"} · estabilización: ${diagnostico.stabilized_reason || "sin motivo"}`
+    ? `Instantánea: ${tradMotivo(diagnostico.raw_reason) || "sin motivo"} · estabilización: ${tradMotivo(diagnostico.stabilized_reason) || "sin motivo"}`
     : "";
   $("seguimiento-sombra").textContent = diagnostico
     ? "seguimiento: " +
-      (diagnostico.tracking_reason ||
-        (diagnostico.tracking_continuous ? "continuo" : "sin continuidad previa"))
+      (diagnostico.tracking_reason
+        ? tradMotivo(diagnostico.tracking_reason)
+        : (diagnostico.tracking_continuous ? "continuo" : "sin continuidad previa"))
     : "seguimiento: —";
   pintarTracks(diagnostico?.tracks || []);
   $("motivo-sombra").textContent = diagnostico
-    ? diagnostico.fall_reason || (
+    ? tradMotivo(diagnostico.fall_reason || (
       diagnostico.fall_status === "CANDIDATE"
         ? "candidato activo"
         : diagnostico.fall_status === "CONFIRMED"
         ? "evento probable confirmado"
         : "sin candidato"
-    )
+    )) || "—"
     : "—";
   $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
   $("avisos").textContent = datos.avisos;
@@ -430,6 +647,8 @@ function pintar(datos) {
     $("siguiente").hidden = true;
     $("pausa").hidden = true;
     $("paso-siguiente").hidden = true;
+    $("paso-x10").hidden = true;
+    $("tl-pie").hidden = true;
     $("pie").textContent =
       "Cámara en directo: no hay lista ni bucle. No se graba nada.";
   }
@@ -458,10 +677,48 @@ function pintar(datos) {
   }
   pintarSuelo(datos);
   pintarAlertas(datos.alertas || []);
+  pintarBanner(datos);
+  narrar(datos);
+  const rango = $("tl-rango");
+  const fot = datos.fotograma || 0;
+  rango.max = Math.max(maxFotogramaVisto, 1);
+  rango.value = fot;
+  $("tl-fotograma").textContent = "Fotograma " + fot +
+    (maxFotogramaVisto > fot ? ` (máx. visto ${maxFotogramaVisto})` : "");
 
   document.querySelectorAll("#lista li").forEach((elemento, indice) => {
     elemento.classList.toggle("activo", indice === datos.indice);
   });
+}
+
+// Salto hacia adelante dentro del evento usando solo /paso (sin endpoint nuevo):
+// pausa si hace falta y avanza hasta el fotograma objetivo. Hacia atrás dentro
+// del evento reinicia el vídeo (/seleccionar) y avanza desde el inicio.
+async function saltarAFotograma(objetivo) {
+  if (!ultimoEstado) return;
+  if (objetivo < (ultimoEstado.fotograma || 0)) {
+    await accion("/seleccionar?i=" + ultimoEstado.indice);
+  }
+  if (ultimoEstado && !ultimoEstado.pausado) await accion("/pausa");
+  let guard = 0;
+  while (ultimoEstado && (ultimoEstado.fotograma || 0) < objetivo && guard++ < 4000) {
+    await accion("/paso");
+  }
+}
+
+async function saltarASegundo(segundo) {
+  if (!ultimoEstado) return;
+  const tActual = (ultimoEstado.diagnostico_sombra?.event_ns || 0) / 1e9;
+  if (segundo < tActual - 0.05) {
+    await accion("/seleccionar?i=" + ultimoEstado.indice);
+  }
+  if (ultimoEstado && !ultimoEstado.pausado) await accion("/pausa");
+  let guard = 0;
+  while (guard++ < 4000) {
+    const t = (ultimoEstado?.diagnostico_sombra?.event_ns || 0) / 1e9;
+    if (t >= segundo - 0.05) break;
+    await accion("/paso");
+  }
 }
 
 function textoDiagnostico(datos) {
@@ -557,7 +814,7 @@ function pintarTracks(tracks) {
       (track.continuous ? "continuo" : "discontinuidad observada");
     const motivo = document.createElement("p");
     motivo.textContent =
-      track.fall_reason || track.stabilized_reason || track.raw_reason ||
+      tradMotivo(track.fall_reason || track.stabilized_reason || track.raw_reason) ||
       "Sin motivo adicional.";
     tarjeta.append(encabezado, postura, persistencia);
     if (track.permanencia_estado) {
@@ -565,7 +822,7 @@ function pintarTracks(tracks) {
       permanencia.textContent =
         `Permanencia: ${track.permanencia_estado} · ` +
         `${Number(track.permanencia_acreditado_s || 0).toFixed(1)} s acreditados` +
-        (track.permanencia_motivo ? ` · ${track.permanencia_motivo}` : "");
+        (track.permanencia_motivo ? ` · ${tradMotivo(track.permanencia_motivo)}` : "");
       tarjeta.append(permanencia);
     }
     tarjeta.append(motivo);
@@ -611,7 +868,7 @@ function pintarSuelo(datos) {
     return;
   }
   $("suelo-texto").textContent =
-    "horizontal persistente: " + datos.acreditado_s.toFixed(1) + " / " +
+    "permanencia (no es una caída): horizontal " + datos.acreditado_s.toFixed(1) + " / " +
     datos.umbral_s + " s";
   const fraccion = datos.umbral_s > 0
     ? Math.min(1, datos.acreditado_s / datos.umbral_s)
@@ -627,7 +884,8 @@ function pintarAlertas(alertas) {
   const tarjeta = $("alerta");
   if (alertaActual) {
     $("alerta-texto").textContent =
-      (alertaActual.tipo === "permanencia" ? "ALERTA DE PERMANENCIA" : "ALERTA DE CAÍDA") +
+      "Último aviso (historial) — " +
+      (alertaActual.tipo === "permanencia" ? "PERMANENCIA" : "CAÍDA") +
       " a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
     tarjeta.hidden = false;
   } else {
@@ -645,6 +903,8 @@ function pintarAlertas(alertas) {
   // El más reciente arriba: es el que se está mirando en directo.
   alertas.slice().reverse().forEach((alerta) => {
     const fila = document.createElement("li");
+    fila.title = "Ir a este aviso (avanza fotograma a fotograma hasta su instante)";
+    fila.addEventListener("click", () => saltarASegundo(alerta.segundo));
     const texto = document.createElement("span");
     texto.textContent = alerta.segundo.toFixed(1) + " s · " + alerta.estado;
     const marca = document.createElement("span");
@@ -668,6 +928,14 @@ function juzgar(valor) {
 $("alerta-si").addEventListener("click", () => juzgar("caida"));
 $("alerta-no").addEventListener("click", () => juzgar("falsa"));
 
+function tradDiag(codigo) {
+  return ({
+    adl_sin_aviso: "sin aviso (era ADL)",
+    fall_detectada: "caída detectada",
+    fall_no_detectada: "caída no detectada",
+  })[codigo] || (codigo + " (código)");
+}
+
 async function cargarLista() {
   try {
     const respuesta = await fetch("/lista");
@@ -687,7 +955,7 @@ async function cargarLista() {
         // el resultado de una evaluación histórica anterior, no el actual.
         const etiquetaReal = ev.label === "fall" ? "caída real"
           : ev.label === "not_fallen" ? "no caída" : (ev.label || "");
-        sub.textContent = `${ev.dataset} · ${etiquetaReal} · diag. anterior: ${outcome ? outcome[1] : "—"}`;
+        sub.textContent = `${ev.dataset} · ${etiquetaReal} · diag. anterior: ${outcome ? tradDiag(outcome[1]) : "—"}`;
         elemento.title = `Evento: ${nombre}\nEtiqueta real: ${ev.label || "—"}\nEstrato: ${ev.stratum || "—"}\nDiagnóstico histórico: ${outcome ? outcome[1] : "—"}`;
         elemento.appendChild(sub);
       }
@@ -730,12 +998,18 @@ $("anterior").addEventListener("click", () => accion("/anterior"));
 $("siguiente").addEventListener("click", () => accion("/siguiente"));
 $("pausa").addEventListener("click", () => accion("/pausa"));
 $("paso-siguiente").addEventListener("click", () => accion("/paso"));
+$("paso-x10").addEventListener("click", async () => {
+  for (let i = 0; i < 10; i++) await accion("/paso");
+});
+$("tl-rango").addEventListener("change", (evento) => {
+  saltarAFotograma(parseInt(evento.target.value, 10));
+});
 
 document.addEventListener("keydown", (evento) => {
   if (evento.target.tagName === "INPUT" || evento.target.tagName === "TEXTAREA") return;
   if (evento.key === "ArrowRight") { evento.preventDefault(); accion("/siguiente"); }
   if (evento.key === "ArrowLeft") { evento.preventDefault(); accion("/anterior"); }
-  if (evento.key === " ") { evento.preventDefault(); accion("/pausa"); }
+  if (evento.key === " " || evento.key === "Spacebar") { evento.preventDefault(); accion("/pausa"); }
   if (evento.key === ".") { evento.preventDefault(); accion("/paso"); }
 });
 

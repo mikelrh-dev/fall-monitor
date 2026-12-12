@@ -53,6 +53,13 @@ PAGINA = RAIZ_ENTREGA / "assets" / "web" / "prueba.html"
 DIRECTORIO_VIDEOS = RAIZ_ENTREGA / "assets" / "videos"
 DIAGNOSTICO_CSV = RAIZ_ENTREGA / "data" / "manifests" / "diagnostico_train.csv"
 CACHE_ID = "b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96"
+# Modo cacheado15 (H6): cache derivada entera <=30 FPS (f2d423dc...), mismos
+# eventos train que el replay H6; imagenes desde los videos originales.
+CACHE15_ID = "f2d423dc8e375529cba9dfe7b392ac10b193b988973daee55611b670a592333a"
+CACHE15_ROOT = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia/cache15"
+                / CACHE15_ID / "train")
+MANIFIESTO670 = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia"
+                 / "manifest_train670.csv")
 
 
 def _detection_from_record(record):
@@ -93,6 +100,48 @@ def cargar_eventos_cache(manifiesto=DIAGNOSTICO_CSV):
             })
     if not eventos:
         raise ValueError(f"manifiesto vacío: {manifiesto}")
+    return eventos
+
+
+def cargar_eventos_cache15(manifiesto=None):
+    """Eventos train (670) para el modo cacheado15: predicciones de la cache
+    derivada f2d423dc y video original por evento (sin extraccion nueva).
+    Falla cerrado si falta cualquier fuente: nunca mezcla con otra cache."""
+    manifiesto = manifiesto or MANIFIESTO670
+    from entrega_v2.experimentacion.predicciones import load_video_events
+    resueltos = {e["event_id"]: e for e in load_video_events(
+        RAIZ_ENTREGA / "data/manifests/splits_v4.csv",
+        RAIZ_ENTREGA.parent / "pose-fall-monitor" / "data",
+        split="train",
+        event_allowlist_path=RAIZ_ENTREGA / "data/manifests/keypoints_l1280_split_v4.csv")}
+    eventos = []
+    with open(manifiesto, encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            evento_id = row["event_id"]
+            ruta_cache = (CACHE15_ROOT / row["dataset"] / row["group"]
+                          / f"{evento_id}.jsonl")
+            if not ruta_cache.is_file():
+                raise ValueError(f"cache15 ausente: {ruta_cache}")
+            resuelto = resueltos.get(evento_id)
+            if resuelto is None or resuelto.get("video_path") is None:
+                raise ValueError(f"sin video original para {evento_id}")
+            eventos.append({
+                "event_id": evento_id,
+                "dataset": row["dataset"],
+                "label": row["label"],
+                "subject": row["subject"],
+                "group": row["group"],
+                "stratum": "cache15_h6",
+                "camara_o_vista": "",
+                "carpeta_temporal": Path(""),
+                "ruta_cache": ruta_cache,
+                "video_path": str(resuelto["video_path"]),
+                "video_local": Path(""),
+                "estado_cache": "cache15",
+                "notas": "",
+            })
+    if not eventos:
+        raise ValueError("manifiesto cache15 vacío")
     return eventos
 
 
@@ -220,12 +269,18 @@ class _MuestreadorVideo:
         except (TypeError, ValueError):
             fps = 0.0
         self._fps_video = fps if math.isfinite(fps) and fps > 0 else 25.0
-        self._intervalo_ns = 1_000_000_000 / fps_objetivo
+        # Rejilla racional exacta: el paso flotante acumulaba deriva y
+        # seleccionaba de más en bordes exactos (mismo defecto que en H6).
+        from fractions import Fraction
+        self._intervalo_ns = Fraction(1_000_000_000, 1) / Fraction(str(fps_objetivo))
+        self._siguiente_ns = Fraction(0)
         self.reiniciar()
 
     def reiniciar(self) -> None:
         """Vuelta nueva de vídeo: rejilla e índice vuelven a cero."""
-        self._siguiente_ns = 0.0
+        from fractions import Fraction
+        self._siguiente_ns = Fraction(0)
+        self.seleccionados = 0
         self._indice = 0
         self._ultimo_ts_ns: int | None = None
 
@@ -254,8 +309,10 @@ class _MuestreadorVideo:
         if ts_ns is None:
             ts_ns = self._respaldo_ns(indice)
         self._ultimo_ts_ns = ts_ns
-        seleccionado = ts_ns + 0.5 >= self._siguiente_ns
+        from fractions import Fraction
+        seleccionado = Fraction(ts_ns) + Fraction(1, 2) >= self._siguiente_ns
         if seleccionado:
+            self.seleccionados += 1
             while self._siguiente_ns <= ts_ns:
                 self._siguiente_ns += self._intervalo_ns
         return seleccionado, ts_ns
@@ -349,6 +406,7 @@ class Reproductor:
         args: argparse.Namespace,
         camara: str | None = None,
         eventos_cache=None,
+        cacheado15: bool = False,
     ) -> None:
         if not rutas:
             raise ValueError("no hay vídeos para reproducir")
@@ -356,6 +414,11 @@ class Reproductor:
         self._camara = camara
         self._adaptador = adaptador
         self._eventos_cache = eventos_cache
+        self._cacheado15 = cacheado15
+        self._cache15_meta: dict | None = None
+        self._captura15 = None
+        self._ultimo_idx15 = -1
+        self._frame15 = None
         self._cache_frames = None
         self._cache_ts = []
         self._cache_pos = 0
@@ -484,6 +547,22 @@ class Reproductor:
                     ),
                 },
                 "modo_cacheado": self._eventos_cache is not None,
+                "cache15": (getattr(self, "_cache15_meta", None)
+                            if getattr(self, "_cacheado15", False) else None),
+                "perfil_cargado": getattr(
+                    getattr(self, "_args", None), "perfil", PERFIL_POR_DEFECTO),
+                "modelo_pesos": str(
+                    getattr(getattr(self, "_args", None), "pesos", "") or ""),
+                "imgsz": getattr(getattr(self, "_args", None), "imgsz", 1280),
+                "conf_inferencia": getattr(
+                    getattr(self, "_args", None), "conf", 0.25),
+                "dispositivo": getattr(
+                    getattr(self, "_args", None), "dispositivo", None),
+                "fps_objetivo": float(getattr(self._args, "fps_objetivo", 8.0)),
+                "fps_seleccion": (
+                    round(self._muestreador.seleccionados / self._instante_s, 2)
+                    if getattr(self, "_muestreador", None) is not None
+                    and self._instante_s > 0.5 else None),
                 "permanencia_tracks": [
                     {
                         "track_id": track_id,
@@ -503,7 +582,7 @@ class Reproductor:
                     {
                         k: str(v)
                         for k, v in self._eventos_cache[self._indice].items()
-                        if k not in ("carpeta_temporal", "ruta_cache", "video_local")
+                        if k not in ("carpeta_temporal", "ruta_cache", "video_local", "video_path")
                     }
                     if self._eventos_cache and self._indice < len(self._eventos_cache)
                     else None
@@ -517,6 +596,11 @@ class Reproductor:
         if self._captura is not None:
             self._captura.release()
             self._captura = None
+        if getattr(self, "_captura15", None) is not None:
+            self._captura15.release()
+            self._captura15 = None
+        self._ultimo_idx15 = -1
+        self._frame15 = None
         if self._lector is not None:
             self._lector.close()
             self._lector = None
@@ -563,7 +647,9 @@ class Reproductor:
             # El primer fotograma ya leído pasa por la misma rejilla que el
             # resto: con la rejilla en cero siempre entra (su ts es >= 0) y
             # queda fijado el timestamp de origen del vídeo.
-            self._muestreador = _MuestreadorVideo(fps_video=fps)
+            self._muestreador = _MuestreadorVideo(
+                fps_video=fps,
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0))
             _seleccionado, ts_inicial_ns = self._muestreador.considerar(
                 pos_msec_inicial
             )
@@ -628,6 +714,23 @@ class Reproductor:
         self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
         self._permanencia_tracks = {}
 
+    def _leer_frame_cache15(self, frame_index: int):
+        """Lee el fotograma original por índice (secuencial o con seek)."""
+        captura = self._captura15
+        if captura is None:
+            return None
+        if frame_index == self._ultimo_idx15:
+            return self._frame15
+        if frame_index != self._ultimo_idx15 + 1:
+            captura.set(cv2.CAP_PROP_POS_FRAMES, float(frame_index))
+            self._ultimo_idx15 = frame_index - 1
+        leida, frame = captura.read()
+        if not leida or frame is None:
+            return None
+        self._ultimo_idx15 = frame_index
+        self._frame15 = frame
+        return frame
+
     def _abrir_cacheado(self, evento) -> None:
         """Prepara un evento cacheado: JPEGs del temporal + detecciones de caché.
 
@@ -636,8 +739,13 @@ class Reproductor:
         """
         # cargar en memoria solo este evento (bajo consumo: tip. <500 frames)
         try:
-            _header, frames = _iter_cache_frames(evento["ruta_cache"])
-            imagenes = _leer_manifest_temporal(evento["carpeta_temporal"])
+            if self._cacheado15:
+                _header, frames = _iter_cache_frames(
+                    evento["ruta_cache"], cache_id=CACHE15_ID)
+                imagenes = {}
+            else:
+                _header, frames = _iter_cache_frames(evento["ruta_cache"])
+                imagenes = _leer_manifest_temporal(evento["carpeta_temporal"])
         except (ValueError, OSError, KeyError) as error:
             raise RuntimeError(
                 f"caché no válida para {evento['event_id']}: {error}"
@@ -647,13 +755,38 @@ class Reproductor:
         self._cache_ts = sorted(frames.keys())
         self._cache_pos = 0
         self._secuencia_vista = 0
-        self._fps_video = 8.0
-        # primer fotograma para tamaño
-        primero = None
-        if self._cache_ts:
-            nombre = imagenes.get(self._cache_ts[0])
-            if nombre:
-                primero = cv2.imread(str(evento["carpeta_temporal"] / nombre))
+        if self._cacheado15:
+            settings = _header.get("settings") or {}
+            dts = sorted(b - a for a, b in zip(self._cache_ts, self._cache_ts[1:]) if b > a)
+            mediana_dt = dts[len(dts) // 2] if dts else 0
+            fps_efectivo = round(1e9 / mediana_dt, 2) if mediana_dt else None
+            self._cache15_meta = {
+                "cache_id": CACHE15_ID,
+                "weights_sha256": settings.get("weights_sha256"),
+                "conf_inferencia": settings.get("confidence"),
+                "imgsz": settings.get("imgsz"),
+                "fps_efectivo": fps_efectivo,
+                "perfil": getattr(self._args, "perfil", PERFIL_POR_DEFECTO),
+            }
+            self._fps_video = fps_efectivo or 15.0
+            self._captura15 = cv2.VideoCapture(str(evento["video_path"]))
+            if not self._captura15.isOpened():
+                self._captura15.release()
+                self._captura15 = None
+                raise RuntimeError(
+                    f"sin vídeo original para {evento['event_id']}: "
+                    f"{evento.get('video_path')}")
+            primero = (self._leer_frame_cache15(frames[self._cache_ts[0]][0])
+                       if self._cache_ts else None)
+        else:
+            self._cache15_meta = None
+            self._fps_video = 8.0
+            # primer fotograma para tamaño
+            primero = None
+            if self._cache_ts:
+                nombre = imagenes.get(self._cache_ts[0])
+                if nombre:
+                    primero = cv2.imread(str(evento["carpeta_temporal"] / nombre))
         if primero is None:
             raise RuntimeError(f"sin fotogramas temporales para {evento['event_id']}")
         alto, ancho = primero.shape[:2]
@@ -865,7 +998,8 @@ class Reproductor:
         muestreador = getattr(self, "_muestreador", None)
         if muestreador is None:
             muestreador = _MuestreadorVideo(
-                fps_video=getattr(self, "_fps_video", 25.0)
+                fps_video=getattr(self, "_fps_video", 25.0),
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0),
             )
             self._muestreador = muestreador
         rebobinado = False
@@ -933,8 +1067,11 @@ class Reproductor:
         self._cache_pos += 1
         frame_index, detecciones = self._cache_frames[ts]
         evento = self._eventos_cache[self._indice]
-        nombre_img = self._cache_imagenes.get(ts)
-        imagen = cv2.imread(str(evento["carpeta_temporal"] / nombre_img)) if nombre_img else None
+        if self._cacheado15:
+            imagen = self._leer_frame_cache15(frame_index)
+        else:
+            nombre_img = self._cache_imagenes.get(ts)
+            imagen = cv2.imread(str(evento["carpeta_temporal"] / nombre_img)) if nombre_img else None
         if imagen is None:
             self._error = f"sin imagen temporal para ts={ts} en {evento['event_id']}"
             return self._ultimo_jpeg
@@ -1026,6 +1163,18 @@ class Reproductor:
                                     shadow_update=shadow_update,
                                     permanencia_por_track=permanencia or None)
         _dibujar_confianzas(anotado, detecciones, kconf)
+        if self._cacheado15 and self._cache15_meta:
+            meta = self._cache15_meta
+            lineas = [
+                f"perfil {meta.get('perfil')} | cache {meta['cache_id'][:8]} "
+                f"conf {meta.get('conf_inferencia')} fps_eff {meta.get('fps_efectivo')}",
+                f"pesos {(meta.get('weights_sha256') or '')[:12]}",
+            ]
+            alto_img = anotado.shape[0]
+            for i, texto in enumerate(lineas):
+                cv2.putText(anotado, texto, (8, alto_img - 34 + i * 18),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 2,
+                            cv2.LINE_AA)
         ok, bufer = cv2.imencode(".jpg", anotado, [int(cv2.IMWRITE_JPEG_QUALITY), getattr(self._args, "jpg_calidad", 90)])
         if ok:
             self._ultimo_jpeg = bufer.tobytes()
@@ -1215,6 +1364,17 @@ class Reproductor:
             _dibujar_confianzas(
                 anotado, resultado.detecciones, self._args.kconf
             )
+            _m = getattr(self, "_muestreador", None)
+            _sel = (round(_m.seleccionados / self._instante_s, 1)
+                    if _m is not None and self._instante_s > 0.5 else None)
+            _texto_muestreo = (
+                f"perfil {getattr(self._args, 'perfil', PERFIL_POR_DEFECTO)} | "
+                f"objetivo {float(getattr(self._args, 'fps_objetivo', 8.0)):g} fps | "
+                f"seleccion {_sel if _sel is not None else 'camara'} | "
+                f"proceso {self._fps_proceso:.1f} fps")
+            _alto_img = anotado.shape[0]
+            cv2.putText(anotado, _texto_muestreo, (8, _alto_img - 12),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 2, cv2.LINE_AA)
             ok, bufer = cv2.imencode(
                 ".jpg",
                 anotado,
@@ -1462,7 +1622,7 @@ def main(argv: list[str] | None = None) -> int:
         default=90,
         help="calidad JPEG del stream (1-100); el vídeo se re-codifica para dibujar la pose",
     )
-    parser.add_argument("--modo", choices=("inferencia", "cacheado"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual)")
+    parser.add_argument("--modo", choices=("inferencia", "cacheado", "cacheado15"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual); cacheado15: ídem sobre la caché derivada H6 (≤30 FPS, timestamps originales)")
     parser.add_argument("--manifiesto", type=Path, default=DIAGNOSTICO_CSV, help="manifiesto de diagnóstico train (cacheado) y fuente de vídeos por defecto en inferencia: columna video_local")
     parser.add_argument(
         "--perfil",
@@ -1474,11 +1634,24 @@ def main(argv: list[str] | None = None) -> int:
             "no promocionadas: elegirlas es una decisión explícita"
         ),
     )
+    parser.add_argument(
+        "--fps-objetivo",
+        type=float,
+        default=8.0,
+        help=(
+            "cadencia de decisión en modo inferencia (muestreo del vídeo); "
+            "15 para las candidatas H6 @15. No aplica a los modos cacheados "
+            "(manda la cadencia de la caché)"
+        ),
+    )
     agregar_argumentos_comunes(parser, incluir_sin_ventana=False)
     for accion in parser._actions:
         if accion.dest == "pesos":
             accion.required = False
     args = parser.parse_args(argv)
+    if not (args.fps_objetivo > 0):
+        print("error: --fps-objetivo debe ser positivo", file=sys.stderr)
+        return 2
     if args.modo == "inferencia":
         if args.pesos is None or not args.pesos.is_file():
             print(f"error: no existe el peso {args.pesos}", file=sys.stderr)
@@ -1510,12 +1683,21 @@ def main(argv: list[str] | None = None) -> int:
             print("error: no hay vídeos que reproducir", file=sys.stderr)
             return 2
 
-    if args.modo != "cacheado":
+    if args.modo not in ("cacheado", "cacheado15"):
         args.dispositivo = _dispositivo_con_margen(args.dispositivo)
 
     eventos_cache = None
     adaptador = None
-    if args.modo == "cacheado":
+    if args.modo == "cacheado15":
+        try:
+            eventos_cache = cargar_eventos_cache15()
+        except Exception as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        print(f"  modo cacheado15: {len(eventos_cache)} eventos desde cache "
+              f"{CACHE15_ID[:8]} (sin YOLO, CPU)", flush=True)
+        rutas = [Path(e["event_id"]) for e in eventos_cache]
+    elif args.modo == "cacheado":
         try:
             eventos_cache = cargar_eventos_cache(args.manifiesto)
         except Exception as error:
@@ -1535,7 +1717,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  fuente: cámara {urlparse(args.camara).netloc}", flush=True)
 
     try:
-        reproductor = Reproductor(rutas, adaptador, args, camara=args.camara if args.modo != "cacheado" else None, eventos_cache=eventos_cache)
+        reproductor = Reproductor(rutas, adaptador, args, camara=args.camara if args.modo not in ("cacheado", "cacheado15") else None, eventos_cache=eventos_cache, cacheado15=(args.modo == "cacheado15"))
     except (RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

@@ -1,0 +1,68 @@
+{
+ "dedup_kp015": {
+  "metricas": {
+   "TP": 362,
+   "FP": 38,
+   "FN": 31,
+   "episodios": 477
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1,
+   "gmdcsa24__Subject_1_ADL_04": 0,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute01_cam1": true,
+   "gmdcsa24__Subject_1_Fall_07": true,
+   "gmdcsa24__Subject_1_ADL_04": false,
+   "le2i__Office_video_23": true
+  }
+ },
+ "kp030": {
+  "metricas": {
+   "TP": 360,
+   "FP": 39,
+   "FN": 33,
+   "episodios": 474
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1,
+   "gmdcsa24__Subject_1_ADL_04": 0,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute01_cam1": true,
+   "gmdcsa24__Subject_1_Fall_07": true,
+   "gmdcsa24__Subject_1_ADL_04": false,
+   "le2i__Office_video_23": true
+  }
+ },
+ "kp050": {
+  "metricas": {
+   "TP": 356,
+   "FP": 38,
+   "FN": 37,
+   "episodios": 466
+  },
+  "episodios_objetivos": {
+   "mcfd__chute03_cam4": 2,
+   "mcfd__chute01_cam1": 1,
+   "gmdcsa24__Subject_1_Fall_07": 1,
+   "gmdcsa24__Subject_1_ADL_04": 0,
+   "le2i__Office_video_23": 1
+  },
+  "objetivos": {
+   "mcfd__chute03_cam4": true,
+   "mcfd__chute01_cam1": true,
+   "gmdcsa24__Subject_1_Fall_07": true,
+   "gmdcsa24__Subject_1_ADL_04": false,
+   "le2i__Office_video_23": true
+  }
+ }
+}

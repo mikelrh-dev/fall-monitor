@@ -1,0 +1,52 @@
+{
+ "base_equilibrado": {
+  "TP": 363,
+  "FP": 47,
+  "FN": 30,
+  "TN": 212
+ },
+ "suprimir_estatico_solo": {
+  "TP": 363,
+  "FP": 46,
+  "FN": 30,
+  "TN": 213
+ },
+ "suprimir_estatico_y_baja_conf": {
+  "TP": 363,
+  "FP": 47,
+  "FN": 30,
+  "TN": 212
+ },
+ "tracks_totales": 2903,
+ "tracks_estaticos": 313,
+ "tracks_estaticos_baja_conf": 119,
+ "TP_perdidos_por_supresion_ambos": [],
+ "TP_perdidos_por_supresion_solo_estatico": [],
+ "detalle_fall07": [
+  {
+   "event_id": "gmdcsa24__Subject_1_Fall_07",
+   "label": "fall",
+   "tracks": {
+    "1": {
+     "dur_s": 5.09,
+     "rango_rel": 2.1254,
+     "conf_mediana": 0.862,
+     "n_confirmaciones": 1
+    },
+    "2": {
+     "dur_s": 5.09,
+     "rango_rel": 0.0725,
+     "conf_mediana": 0.28,
+     "n_confirmaciones": 0
+    },
+    "3": {
+     "dur_s": 0.0,
+     "rango_rel": 0.0,
+     "conf_mediana": 0.108,
+     "n_confirmaciones": 0
+    }
+   }
+  }
+ ],
+ "segundos": 37.7
+}

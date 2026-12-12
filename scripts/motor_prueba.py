@@ -22,6 +22,17 @@ PERFILES = {
     "c8gap": ROOT / "configs" / "candidata_s28_c8gap_experimental.json",
     "trunk20": ROOT / "configs" / "candidata_s29_c8gap_trunk20_experimental.json",
     "shift20": ROOT / "configs" / "candidata_s29_shift20_experimental.json",
+    # Candidatas H6 @15 FPS (conf 0,10 en replay; opt-in, sin promover):
+    "h6_conservador": ROOT / "configs" / "candidata_h6_ratio06_lying125_experimental.json",
+    "h6_equilibrado": ROOT / "configs" / "candidata_h6_ratio03_experimental.json",
+    "h6_sensible": ROOT / "configs" / "candidata_h6_shift20grouping_experimental.json",
+    "h6_equilibrado_estatico": ROOT / "configs" / "candidata_h6_equilibrado_estatico_experimental.json",
+    "h6_equilibrado_estatico_sentado": ROOT / "configs" / "candidata_h6_equilibrado_estatico_sentado_experimental.json",
+    "h6_equilibrado_estatico_sentado_d005": ROOT / "configs" / "candidata_h6_equilibrado_estatico_sentado_d005_experimental.json",
+    "h6_equilibrado_estatico_sentado_d005_agrupado": ROOT / "configs" / "candidata_h6_equilibrado_estatico_sentado_d005_agrupado_experimental.json",
+    "h6_flexion_prueba": ROOT / "configs" / "candidata_h6_flexion_prueba_experimental.json",
+    "h6_equilibrado_estatico_sentado_d005_agrupado_dedup": ROOT / "configs" / "candidata_h6_equilibrado_estatico_sentado_d005_agrupado_dedup_experimental.json",
+    "h6_gate_prueba": ROOT / "configs" / "candidata_h6_gate_prueba_experimental.json",
 }
 PERFIL_POR_DEFECTO = "c2"
 

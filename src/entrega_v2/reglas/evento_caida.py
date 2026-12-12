@@ -95,6 +95,9 @@ class CandidateTrace:
     recumbent_min_descent_ratio: float | None = None
     require_posture_cue: bool | None = None
     pose_gap_start_ns: int | None = None
+    prior_upright_observed: bool | None = None
+    since_upright_ns: int | None = None
+    lying_continuity_ns: int | None = None
     candidate_outcome: str | None = None
 
 
@@ -120,6 +123,7 @@ class FallDetector:
         max_motion_window_ns: int = 1_200_000_000,
         max_gap_ns: int = 350_000_000,
         candidate_unknown_tolerance_ns: int = 0,
+        candidate_unknown_expiry_ns: int = 0,
         candidate_recovery_tolerance_ns: int = 0,
         pose_gap_tolerance_ns: int = 0,
         motion_activation_mode: str = "paired_vertical",
@@ -158,6 +162,14 @@ class FallDetector:
         ):
             raise ValueError(
                 "candidate_unknown_tolerance_ns debe ser un entero no negativo"
+            )
+        if (
+            isinstance(candidate_unknown_expiry_ns, bool)
+            or not isinstance(candidate_unknown_expiry_ns, int)
+            or candidate_unknown_expiry_ns < 0
+        ):
+            raise ValueError(
+                "candidate_unknown_expiry_ns debe ser un entero no negativo"
             )
         if (
             isinstance(candidate_recovery_tolerance_ns, bool)
@@ -248,6 +260,7 @@ class FallDetector:
         self._max_motion_window_ns = max_motion_window_ns
         self._max_gap_ns = max_gap_ns
         self._candidate_unknown_tolerance_ns = candidate_unknown_tolerance_ns
+        self._candidate_unknown_expiry_ns = candidate_unknown_expiry_ns
         self._candidate_recovery_tolerance_ns = candidate_recovery_tolerance_ns
         self._pose_gap_tolerance_ns = pose_gap_tolerance_ns
         self._motion_activation_mode = motion_activation_mode
@@ -426,6 +439,10 @@ class FallDetector:
                     unknown_duration_ns
                     <= self._candidate_unknown_tolerance_ns
                     and candidate_duration_ns <= self._candidate_timeout_ns
+                    and not (
+                        self._candidate_unknown_expiry_ns > 0
+                        and unknown_duration_ns > self._candidate_unknown_expiry_ns
+                    )
                 ):
                     self._lying_since_ns = None
                     trace = self._candidate_trace(
@@ -726,6 +743,15 @@ class FallDetector:
     ) -> CandidateTrace | None:
         if self._candidate_onset_ns is None and self._candidate_start_ns is None:
             return None
+        upright_times = [
+            s.event_ns for s in self._samples
+            if s.posture in (Posture.STANDING, Posture.SITTING)
+        ]
+        since_upright_ns = (
+            event_ns - max(upright_times)
+            if upright_times and event_ns >= max(upright_times)
+            else None
+        )
         return CandidateTrace(
             activation_source=self._trace_activation_source,
             onset_ns=self._candidate_onset_ns,
@@ -753,6 +779,13 @@ class FallDetector:
             recumbent_min_descent_ratio=self._recumbent_min_descent_ratio,
             require_posture_cue=self._require_posture_cue,
             pose_gap_start_ns=self._gap_start_ns,
+            prior_upright_observed=self._candidate_prior_upright_observed,
+            since_upright_ns=since_upright_ns,
+            lying_continuity_ns=(
+                event_ns - self._lying_since_ns
+                if self._lying_since_ns is not None and event_ns >= self._lying_since_ns
+                else None
+            ),
             candidate_outcome=outcome,
         )
 

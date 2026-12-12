@@ -32,27 +32,37 @@ def pct(vals, p):
 
 
 def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ids", choices=("piloto", "full"), default="piloto")
+    parser.add_argument("--cache-dir", default=None)
+    parser.add_argument("--cache-id", default=CACHE_ID)
+    args = parser.parse_args()
+    cache_dir = Path(args.cache_dir) if args.cache_dir else CACHE_DIR
+    cache_id = args.cache_id
+    man = HERE / ("manifest_piloto48.csv" if args.ids == "piloto" else "manifest_train670.csv")
     esperados = []
-    with (HERE / "manifest_piloto48.csv").open(encoding="utf-8") as fh:
+    with man.open(encoding="utf-8") as fh:
         for fila in csv.DictReader(fh):
             esperados.append(fila["event_id"])
 
     tiempos = {}
-    tpath = HERE / "salidas/tiempos_piloto.jsonl"
+    tpath = HERE / "salidas" / ("tiempos_piloto.jsonl" if args.ids == "piloto" else "tiempos_full.jsonl")
     if tpath.is_file():
         for linea in tpath.read_text(encoding="utf-8").splitlines():
             reg = json.loads(linea)
-            tiempos[reg["event_id"]] = reg
+            if reg.get("infer_s_aprox", 0) > 0:
+                tiempos[reg["event_id"]] = reg
 
     presentes = {}
     detalle = []
     errores = []
-    for ruta in sorted(CACHE_DIR.rglob("*.jsonl")):
+    for ruta in sorted(cache_dir.rglob("*.jsonl")):
         if ruta.name.endswith(".partial"):
             errores.append(f"partial sin completar: {ruta.name}")
             continue
         try:
-            header, frames = _read_event_cache(ruta, cache_id=CACHE_ID, split="train")
+            header, frames = _read_event_cache(ruta, cache_id=cache_id, split="train")
         except Exception as error:  # se registra, no se oculta
             errores.append(f"{ruta.stem}: {type(error).__name__}: {error}")
             continue
@@ -92,12 +102,12 @@ def main() -> int:
     total_dets = sum(d["detecciones"] for d in detalle)
     wall = sum(r["wall_s"] for r in tiempos.values())
     infer = sum(r["infer_s_aprox"] for r in tiempos.values())
-    bytes_cache = sum(p.stat().st_size for p in CACHE_DIR.rglob("*.jsonl") if not p.name.endswith(".partial"))
+    bytes_cache = sum(p.stat().st_size for p in cache_dir.rglob("*.jsonl") if not p.name.endswith(".partial"))
     # Proyección full: 246091 frames estimados en H6.0 (inventario).
     frames_full_est = 246091
     ms_frame_piloto = 1000 * infer / max(1, sum(r["frame_count"] for r in tiempos.values()))
     informe = {
-        "cache_id": CACHE_ID, "esperados": len(esperados), "presentes": len(presentes),
+        "cache_id": cache_id, "ids_modo": args.ids, "esperados": len(esperados), "presentes": len(presentes),
         "faltan": faltan, "sobran": sobran, "errores": errores,
         "frames_totales": total_frames, "detecciones_totales": total_dets,
         "frames_sin_deteccion": sum(d["frames_sin_deteccion"] for d in detalle),
@@ -111,7 +121,7 @@ def main() -> int:
         },
         "detalle": detalle,
     }
-    salida = HERE / "salidas/validacion_piloto.json"
+    salida = HERE / "salidas" / f"validacion_{args.ids}_{cache_id[:8]}.json"
     salida.write_text(json.dumps(informe, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"esperados={len(esperados)} presentes={len(presentes)} faltan={len(faltan)} sobran={len(sobran)} errores={len(errores)}")
     for e in errores[:10]:

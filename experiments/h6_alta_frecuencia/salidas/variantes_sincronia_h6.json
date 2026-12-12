@@ -1,0 +1,173 @@
+{
+ "variantes": {
+  "8_c010": {
+   "base_c2": {
+    "confusion": {
+     "TP": 363,
+     "FP": 52,
+     "FN": 30,
+     "TN": 207
+    },
+    "episodios": 626,
+    "alertas_conjunto_fijo_217": 215,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": false,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": null,
+     "p95": null,
+     "n": 0
+    }
+   },
+   "V2_puerta_estabilizada": {
+    "confusion": {
+     "TP": 358,
+     "FP": 49,
+     "FN": 35,
+     "TN": 210
+    },
+    "episodios": 609,
+    "alertas_conjunto_fijo_217": 215,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": false,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": 128.2,
+     "p95": 270.5,
+     "n": 609
+    }
+   },
+   "V3_supresion_recuperacion": {
+    "confusion": {
+     "TP": 357,
+     "FP": 45,
+     "FN": 36,
+     "TN": 214
+    },
+    "episodios": 585,
+    "alertas_conjunto_fijo_217": 213,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": false,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": null,
+     "p95": null,
+     "n": 0
+    }
+   },
+   "V1_condicional_no_erecta_previa": {
+    "confusion": {
+     "TP": 349,
+     "FP": 50,
+     "FN": 44,
+     "TN": 209
+    },
+    "episodios": 592,
+    "alertas_conjunto_fijo_217": 214,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": false,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "nota": "+250 ms solo en candidatas sin erecta previa (settings); no medida por evento en este replay"
+    }
+   }
+  },
+  "max_c010": {
+   "base_c2": {
+    "confusion": {
+     "TP": 375,
+     "FP": 67,
+     "FN": 18,
+     "TN": 192
+    },
+    "episodios": 795,
+    "alertas_conjunto_fijo_217": 216,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": true,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": null,
+     "p95": null,
+     "n": 0
+    }
+   },
+   "V2_puerta_estabilizada": {
+    "confusion": {
+     "TP": 369,
+     "FP": 66,
+     "FN": 24,
+     "TN": 193
+    },
+    "episodios": 765,
+    "alertas_conjunto_fijo_217": 213,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": true,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": 133.3,
+     "p95": 272.0,
+     "n": 765
+    }
+   },
+   "V3_supresion_recuperacion": {
+    "confusion": {
+     "TP": 364,
+     "FP": 62,
+     "FN": 29,
+     "TN": 197
+    },
+    "episodios": 720,
+    "alertas_conjunto_fijo_217": 212,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": true,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "p50": null,
+     "p95": null,
+     "n": 0
+    }
+   },
+   "V1_condicional_no_erecta_previa": {
+    "confusion": {
+     "TP": 369,
+     "FP": 61,
+     "FN": 24,
+     "TN": 198
+    },
+    "episodios": 727,
+    "alertas_conjunto_fijo_217": 216,
+    "RED_cotidianas_predichas_como_caida": {
+     "fallvision__nf_raw_b_1__B_N_121_resized": true,
+     "fallvision__nf_raw_b_1__B_N_141_resized": true,
+     "gmdcsa24__Subject_1_ADL_04": true,
+     "fallvision__nf_raw_c_1__C_D_0025": true
+    },
+    "latencia_anadida_ms": {
+     "nota": "+250 ms solo en candidatas sin erecta previa (settings); no medida por evento en este replay"
+    }
+   }
+  }
+ },
+ "segundos": 272.1
+}

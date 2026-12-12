@@ -173,6 +173,7 @@ def _entrenar(tensor_v, ventana_evento, longitudes, ids_train, ids_val, y, event
                 k = len(idx_por_evento[int(ev)])
                 logits_evento.append(logits_sub[cursor: cursor + k].max())
                 cursor += k
+            logits_evento = torch.stack(logits_evento)
             objetivo_y = torch.tensor([float(y_por_idx[int(ev)]) for ev in lote_eventos])
             pesos = torch.where(objetivo_y > 0.5, pos_weight, torch.tensor(1.0))
             perdida = torch.nn.functional.binary_cross_entropy_with_logits(

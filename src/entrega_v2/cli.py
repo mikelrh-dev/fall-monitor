@@ -110,6 +110,15 @@ def _construir_parser() -> argparse.ArgumentParser:
         help="activa el motor optativo de posturas y eventos en modo sombra",
     )
     camera.add_argument(
+        "--perfil-reglas",
+        type=str,
+        default=None,
+        help=(
+            "perfil de reglas explícito para el motor sombra (allowlist o "
+            "ruta .json); sin valor se declara el perfil de la superficie"
+        ),
+    )
+    camera.add_argument(
         "--session-id",
         type=str,
         default=None,
@@ -363,6 +372,7 @@ def _pipeline_de_camara(perfil: Profile, args: argparse.Namespace) -> Pipeline:
         session_id=session_id,
         target_decisions_per_s=perfil.timing.target_decisions_per_s,
         enable_shadow_rules=getattr(args, "shadow_rules", False),
+        shadow_perfil=getattr(args, "perfil_reglas", None),
     )
 
 

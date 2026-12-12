@@ -1,0 +1,16 @@
+{
+ "c2_visor": {
+  "rodando_en_cama_ya_tumbado": 1,
+  "sentarse_y_tumbarse_en_cama": 1,
+  "tumbado_voluntario_en_sofa": 1,
+  "flexion_confundida_tumbado": 1,
+  "caida_real_al_suelo_CONTROL": 1
+ },
+ "c2_ratio06": {
+  "rodando_en_cama_ya_tumbado": 1,
+  "sentarse_y_tumbarse_en_cama": 1,
+  "tumbado_voluntario_en_sofa": 1,
+  "flexion_confundida_tumbado": 1,
+  "caida_real_al_suelo_CONTROL": 1
+ }
+}

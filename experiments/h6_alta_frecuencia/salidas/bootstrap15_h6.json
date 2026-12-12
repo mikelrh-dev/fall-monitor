@@ -1,0 +1,978 @@
+{
+ "discordantes": {
+  "ratio06_15_vs_c2_15": {
+   "conteo": {
+    "TP_perdido": 23,
+    "FP_eliminado": 22
+   },
+   "n": 45,
+   "detalle": [
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0002",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0006_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0007_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_178_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_181",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_187",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_190",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_194_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_195_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_02_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_03",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_109",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_122",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_102",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_104",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_105",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_112",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_116_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_3__C_D_0004_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_119_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_128",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_129",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_130",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_141_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_02_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_03",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_07_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_102",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_107",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_109",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_111",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0003",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0009_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0011",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_108_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_111_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_112",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_1_ADL_04",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_ADL_14",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_06",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_17",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "le2i__Home_02_video_35",
+     "label": "fall",
+     "dataset": "le2i",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "le2i__Home_02_video_46",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "le2i__Home_02_video_60",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "mcfd__chute05_cam5",
+     "label": "fall",
+     "dataset": "mcfd",
+     "cambio": "TP_perdido"
+    }
+   ]
+  },
+  "ratio06_15_vs_c2_max": {
+   "conteo": {
+    "TP_perdido": 24,
+    "FP_eliminado": 28,
+    "FP_nuevo": 1
+   },
+   "n": 53,
+   "detalle": [
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0002",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0006_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0007_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_178_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_181",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_187",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_190",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_194_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_195_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_02_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_03",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_109",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_122",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_102",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_104",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_105",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_112",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_116_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_3__C_D_0004_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_s_2__S_M_06_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_118_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_119_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_128",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_129",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_130",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_141_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_02_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_03",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_07_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_102",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_105",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_107",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_108",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_109",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_111",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0003",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0009_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0011",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_108_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_111_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_112",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_114_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_1_ADL_04",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_ADL_03",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_ADL_09",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_ADL_14",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_06",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_17",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "le2i__Home_02_video_35",
+     "label": "fall",
+     "dataset": "le2i",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "le2i__Home_02_video_46",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "le2i__Home_02_video_60",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "mcfd__chute05_cam5",
+     "label": "fall",
+     "dataset": "mcfd",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "urfall__adl-38",
+     "label": "not_fallen",
+     "dataset": "urfall",
+     "cambio": "FP_nuevo"
+    }
+   ]
+  },
+  "ratio06_15_vs_c2_8c010": {
+   "conteo": {
+    "TP_perdido": 17,
+    "TP_ganado": 5,
+    "FP_eliminado": 15,
+    "FP_nuevo": 5
+   },
+   "n": 42,
+   "detalle": [
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0002",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0006_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_1__B_D_0007_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_181",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_187",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_2__B_N_194_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_02_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_03",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_109",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_b_4__B_M_122",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_105",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_107_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_ganado"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_111_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_ganado"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_112",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_2__C_N_116_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_c_3__C_D_0004_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "fallvision__f_raw_s_2__S_M_08_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_ganado"
+    },
+    {
+     "event_id": "fallvision__f_raw_s_3__S_N_100_resized",
+     "label": "fall",
+     "dataset": "fallvision",
+     "cambio": "TP_ganado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_119_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_120_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_nuevo"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_129",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_1__B_N_130",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_02_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_102",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_107",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_109",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_3__B_M_111",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0003",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_b_4__B_D_0009_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_1__C_D_0027",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_nuevo"
+    },
+    {
+     "event_id": "fallvision__nf_raw_c_3__C_N_108_resized",
+     "label": "not_fallen",
+     "dataset": "fallvision",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_1_ADL_04",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_ADL_14",
+     "label": "not_fallen",
+     "dataset": "GMDCSA24",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_06",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "gmdcsa24__Subject_3_Fall_17",
+     "label": "fall",
+     "dataset": "GMDCSA24",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "le2i__Home_02_video_46",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "le2i__Home_02_video_60",
+     "label": "not_fallen",
+     "dataset": "le2i",
+     "cambio": "FP_eliminado"
+    },
+    {
+     "event_id": "mcfd__chute05_cam5",
+     "label": "fall",
+     "dataset": "mcfd",
+     "cambio": "TP_perdido"
+    },
+    {
+     "event_id": "mcfd__chute10_cam8",
+     "label": "fall",
+     "dataset": "mcfd",
+     "cambio": "TP_ganado"
+    },
+    {
+     "event_id": "urfall__adl-38",
+     "label": "not_fallen",
+     "dataset": "urfall",
+     "cambio": "FP_nuevo"
+    },
+    {
+     "event_id": "urfall__fall-19",
+     "label": "mixed",
+     "dataset": "urfall",
+     "cambio": "FP_nuevo"
+    },
+    {
+     "event_id": "urfall__fall-27",
+     "label": "mixed",
+     "dataset": "urfall",
+     "cambio": "FP_nuevo"
+    }
+   ]
+  }
+ },
+ "bootstrap": {
+  "ratio06_15_vs_c2_15|G1": {
+   "dTP": {
+    "p2_5": -42.0,
+    "p97_5": -7.975,
+    "media": -22.9284
+   },
+   "dFP": {
+    "p2_5": -42.0,
+    "p97_5": -6.0,
+    "media": -22.0585
+   },
+   "dRecall": {
+    "p2_5": -0.0994,
+    "p97_5": -0.0213,
+    "media": -0.0583
+   }
+  },
+  "ratio06_15_vs_c2_15|G2": {
+   "dTP": {
+    "p2_5": -42.0,
+    "p97_5": -8.0,
+    "media": -23.1481
+   },
+   "dFP": {
+    "p2_5": -42.0,
+    "p97_5": -6.0,
+    "media": -22.1158
+   },
+   "dRecall": {
+    "p2_5": -0.1009,
+    "p97_5": -0.0212,
+    "media": -0.0586
+   }
+  },
+  "ratio06_15_vs_c2_max|G1": {
+   "dTP": {
+    "p2_5": -43.0,
+    "p97_5": -9.0,
+    "media": -23.9275
+   },
+   "dFP": {
+    "p2_5": -53.0,
+    "p97_5": -7.0,
+    "media": -27.0764
+   },
+   "dRecall": {
+    "p2_5": -0.1012,
+    "p97_5": -0.0242,
+    "media": -0.0608
+   }
+  },
+  "ratio06_15_vs_c2_max|G2": {
+   "dTP": {
+    "p2_5": -43.0,
+    "p97_5": -9.0,
+    "media": -24.1553
+   },
+   "dFP": {
+    "p2_5": -52.0,
+    "p97_5": -7.0,
+    "media": -27.1445
+   },
+   "dRecall": {
+    "p2_5": -0.1024,
+    "p97_5": -0.0243,
+    "media": -0.0611
+   }
+  },
+  "ratio06_15_vs_c2_8c010|G1": {
+   "dTP": {
+    "p2_5": -25.0,
+    "p97_5": 0.0,
+    "media": -11.9306
+   },
+   "dFP": {
+    "p2_5": -26.0,
+    "p97_5": -1.0,
+    "media": -12.0311
+   },
+   "dRecall": {
+    "p2_5": -0.0619,
+    "p97_5": 0.0,
+    "media": -0.0303
+   }
+  },
+  "ratio06_15_vs_c2_8c010|G2": {
+   "dTP": {
+    "p2_5": -25.0,
+    "p97_5": -1.0,
+    "media": -12.0258
+   },
+   "dFP": {
+    "p2_5": -25.0,
+    "p97_5": -2.0,
+    "media": -12.039
+   },
+   "dRecall": {
+    "p2_5": -0.0627,
+    "p97_5": -0.0022,
+    "media": -0.0305
+   }
+  }
+ }
+}

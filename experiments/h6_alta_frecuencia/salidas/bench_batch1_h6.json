@@ -1,0 +1,103 @@
+{
+ "eventos": {
+  "edf__jianjun_view1_rgb_jianjun_view1_rgb": {
+   "frames_medidos": 400,
+   "infer_ms": {
+    "p50": 33.23,
+    "p95": 42.43,
+    "p99": 45.88
+   },
+   "total_ms": {
+    "p50": 33.92,
+    "p95": 43.11,
+    "p99": 46.48
+   },
+   "decode_ms_p50": 0.4,
+   "motor_ms_p50": 0.28,
+   "detecciones_por_frame": null
+  },
+  "fallvision__f_raw_b_1__B_D_0016": {
+   "frames_medidos": 335,
+   "infer_ms": {
+    "p50": 36.64,
+    "p95": 48.44,
+    "p99": 52.19
+   },
+   "total_ms": {
+    "p50": 43.8,
+    "p95": 56.1,
+    "p99": 59.92
+   },
+   "decode_ms_p50": 6.7,
+   "motor_ms_p50": 0.3,
+   "detecciones_por_frame": null
+  },
+  "le2i__Office_video_29": {
+   "frames_medidos": 400,
+   "infer_ms": {
+    "p50": 37.21,
+    "p95": 49.94,
+    "p99": 55.74
+   },
+   "total_ms": {
+    "p50": 37.76,
+    "p95": 50.54,
+    "p99": 56.88
+   },
+   "decode_ms_p50": 0.28,
+   "motor_ms_p50": 0.28,
+   "detecciones_por_frame": null
+  },
+  "gmdcsa24__Subject_3_Fall_16": {
+   "frames_medidos": 66,
+   "infer_ms": {
+    "p50": 13.97,
+    "p95": 15.65,
+    "p99": 17.52
+   },
+   "total_ms": {
+    "p50": 16.3,
+    "p95": 18.31,
+    "p99": 19.61
+   },
+   "decode_ms_p50": 1.8,
+   "motor_ms_p50": 0.24,
+   "detecciones_por_frame": null
+  },
+  "mcfd__chute03_cam5": {
+   "frames_medidos": 400,
+   "infer_ms": {
+    "p50": 16.08,
+    "p95": 18.45,
+    "p99": 20.69
+   },
+   "total_ms": {
+    "p50": 16.78,
+    "p95": 19.05,
+    "p99": 21.27
+   },
+   "decode_ms_p50": 0.41,
+   "motor_ms_p50": 0.15,
+   "detecciones_por_frame": null
+  }
+ },
+ "warmup_frames": 25,
+ "max_frames": 400,
+ "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+ "global": {
+  "infer_ms": {
+   "p50": 32.59,
+   "p95": 46.85,
+   "p99": 52.14
+  },
+  "total_ms": {
+   "p50": 33.82,
+   "p95": 51.28,
+   "p99": 56.96
+  },
+  "presupuesto_30fps_ms": 33.33,
+  "presupuesto_25fps_ms": 40.0,
+  "sostiene_30fps_p99": false,
+  "sostiene_25fps_p99": false
+ }
+}

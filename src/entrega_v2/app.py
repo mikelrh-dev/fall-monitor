@@ -26,7 +26,9 @@ from entrega_v2.reglas import (
     TimerStatus,
     TimerUpdate,
 )
+from entrega_v2.reglas.configuracion import ShadowRuleSettings
 from entrega_v2.reglas.motor_sombra import ShadowRuleEngine, ShadowRuleUpdate
+from entrega_v2.reglas.resolucion_perfiles import PerfilResuelto, resolver_perfil
 from entrega_v2.source import FrameSource, FrameStatus
 from entrega_v2.telemetry import Telemetry, TelemetrySummary
 
@@ -135,6 +137,8 @@ class Pipeline:
         session_id: str = "live",
         target_decisions_per_s: float | None = None,
         enable_shadow_rules: bool = False,
+        shadow_rules_settings: ShadowRuleSettings | None = None,
+        shadow_perfil: str | None = None,
     ) -> None:
         if target_decisions_per_s is not None and target_decisions_per_s <= 0:
             raise ValueError("target_decisions_per_s debe ser positivo")
@@ -148,7 +152,18 @@ class Pipeline:
         self._device = device
         self._clock_ns = clock_ns
         self._session_id = session_id
-        self._shadow_rules = ShadowRuleEngine() if enable_shadow_rules else None
+        # Resolución explícita (C1): sin settings inyectados se resuelve el
+        # perfil declarado de esta superficie; por defecto son los defaults
+        # de código, exactamente como antes, pero ahora con procedencia.
+        self._perfil_resuelto: PerfilResuelto | None = None
+        self._shadow_rules = None
+        if enable_shadow_rules:
+            if shadow_rules_settings is not None:
+                self._perfil_resuelto = PerfilResuelto(
+                    shadow_rules_settings, "app", "inyectado-explicitamente")
+            else:
+                self._perfil_resuelto = resolver_perfil("app", shadow_perfil)
+            self._shadow_rules = ShadowRuleEngine(settings=self._perfil_resuelto.settings)
         self._source_generation = getattr(source, "generation", None)
         self._descartes_vistos = source.discarded_frames
         self._ultima_clave = "sin-asociacion"
@@ -163,6 +178,11 @@ class Pipeline:
         # siguiente al instante actual, nunca al turno perdido: así un
         # retraso no se recupera con una ráfaga.
         self._proximo_turno_ns = 0
+
+    @property
+    def perfil_resuelto(self) -> PerfilResuelto | None:
+        """Procedencia del perfil de reglas en uso (None si está apagado)."""
+        return self._perfil_resuelto
 
     def close(self) -> None:
         """Libera la fuente; idempotente."""

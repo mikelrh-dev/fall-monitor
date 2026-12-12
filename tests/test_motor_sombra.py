@@ -8,7 +8,13 @@ from entrega_v2.reglas.configuracion import (
     StabilizationRuleSettings,
     TrackingRuleSettings,
 )
-from entrega_v2.reglas.evento_caida import FallDetector, FallStatus, MotionSample
+from entrega_v2.reglas.evento_caida import (
+    FallDetector,
+    FallEvent,
+    FallStatus,
+    FallUpdate,
+    MotionSample,
+)
 from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
 
 
@@ -185,6 +191,132 @@ class ShadowRuleEngineTest(unittest.TestCase):
             {track.track_id for track in first.tracks},
             {track.track_id for track in second.tracks},
         )
+
+    def _dedup_engine(self):
+        return ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(
+                    fall_dedup_window_ns=15_000_000_000,
+                    fall_dedup_max_center_dist_rel=0.75,
+                )
+            )
+        )
+
+    def test_dedup_suprime_mismo_sitio_pronto_pero_no_lejos_ni_tarde(self):
+        engine = self._dedup_engine()
+        evento = FallEvent(
+            event_ns=1_000_000_000, onset_estimate_ns=0, session_id="clip"
+        )
+        caja = (0.0, 0.0, 100.0, 100.0)
+        caja_lejos = (400.0, 0.0, 500.0, 100.0)
+
+        def emitir(bbox, ns, sesion="clip"):
+            return engine._apply_event_dedup(
+                FallUpdate(FallStatus.CONFIRMED, evento, None),
+                bbox=bbox,
+                event_ns=ns,
+                session_id=sesion,
+            )
+
+        self.assertIsNotNone(emitir(caja, 1_000_000_000).event)
+        # Mismo sitio y dentro de ventana: duplicado suprimido.
+        duplicado = emitir((10.0, 5.0, 110.0, 105.0), 3_000_000_000)
+        self.assertIsNone(duplicado.event)
+        self.assertEqual(duplicado.reason, "episodio_duplicado_suprimido")
+        self.assertEqual(duplicado.status, FallStatus.CONFIRMED)
+        # Lejos (otra persona): la segunda caída sí emite.
+        self.assertIsNotNone(emitir(caja_lejos, 4_000_000_000).event)
+        # Mismo sitio pero tras la ventana: segunda caída real emite.
+        self.assertIsNotNone(emitir(caja, 30_000_000_000).event)
+        # Otra sesión: sin memoria del episodio anterior.
+        self.assertIsNotNone(emitir(caja, 31_000_000_000, sesion="otra").event)
+
+    def test_gate_estabilizada_retiene_y_emite_al_llegar_lying(self):
+        engine = ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(
+                    fall_confirm_require_stabilized_lying=True,
+                    fall_confirm_stabilized_timeout_ns=1_000_000_000,
+                )
+            )
+        )
+        evento = FallEvent(
+            event_ns=1_000_000_000, onset_estimate_ns=0, session_id="clip"
+        )
+        confirmado = FallUpdate(FallStatus.CONFIRMED, evento, None)
+        en_espera, pending = engine._gate_stabilized_confirmation(
+            confirmado,
+            None,
+            stabilized_posture=Posture.STANDING,
+            event_ns=1_000_000_000,
+            session_id="clip",
+        )
+        self.assertIsNone(en_espera.event)
+        self.assertEqual(en_espera.reason, "confirmacion_en_espera_estabilizada")
+        self.assertIsNotNone(pending)
+
+        emitido, pending = engine._gate_stabilized_confirmation(
+            FallUpdate(FallStatus.CONFIRMED, None, "recuperacion_no_observada"),
+            pending,
+            stabilized_posture=Posture.LYING,
+            event_ns=1_300_000_000,
+            session_id="clip",
+        )
+        self.assertIs(emitido.event, evento)
+        self.assertIsNone(pending)
+
+    def test_gate_estabilizada_descarta_si_no_llega_lying_en_plazo(self):
+        engine = ShadowRuleEngine(
+            settings=ShadowRuleSettings(
+                tracking=TrackingRuleSettings(
+                    fall_confirm_require_stabilized_lying=True,
+                    fall_confirm_stabilized_timeout_ns=500_000_000,
+                )
+            )
+        )
+        evento = FallEvent(
+            event_ns=1_000_000_000, onset_estimate_ns=0, session_id="clip"
+        )
+        _, pending = engine._gate_stabilized_confirmation(
+            FallUpdate(FallStatus.CONFIRMED, evento, None),
+            None,
+            stabilized_posture=Posture.STANDING,
+            event_ns=1_000_000_000,
+            session_id="clip",
+        )
+        self.assertIsNotNone(pending)
+        sin_evento, pending = engine._gate_stabilized_confirmation(
+            FallUpdate(FallStatus.CONFIRMED, None, "recuperacion_no_observada"),
+            pending,
+            stabilized_posture=Posture.STANDING,
+            event_ns=2_000_000_000,
+            session_id="clip",
+        )
+        self.assertIsNone(sin_evento.event)
+        self.assertIsNone(pending)
+
+    def test_gate_apagado_deja_pasar_el_evento(self):
+        engine = ShadowRuleEngine()
+        evento = FallEvent(
+            event_ns=1_000_000_000, onset_estimate_ns=0, session_id="clip"
+        )
+        salida, pending = engine._gate_stabilized_confirmation(
+            FallUpdate(FallStatus.CONFIRMED, evento, None),
+            None,
+            stabilized_posture=Posture.STANDING,
+            event_ns=1_000_000_000,
+            session_id="clip",
+        )
+        self.assertIs(salida.event, evento)
+        self.assertIsNone(pending)
+
+    def test_dedup_settings_invalidos_fallan(self):
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(fall_dedup_window_ns=-1)
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(fall_dedup_window_ns=True)
+        with self.assertRaises(ValueError):
+            TrackingRuleSettings(fall_dedup_max_center_dist_rel=6.0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+{
+ "off": {
+  "TP": 363,
+  "FP": 47,
+  "FN": 30,
+  "episodios": 632
+ },
+ "supresion_on": {
+  "TP": 363,
+  "FP": 47,
+  "FN": 30,
+  "episodios": 632
+ },
+ "segundos": 51.1
+}

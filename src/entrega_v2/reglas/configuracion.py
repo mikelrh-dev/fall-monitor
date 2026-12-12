@@ -44,6 +44,15 @@ class PostureRuleSettings:
     lying_score_floor: float = -0.25
     lying_wins_side_conflict: bool = False
     lying_conflict_min_trunk_margin: float = 0.0
+    # Desempate opt-in SITTING/STANDING (medido en ADL_04: sentado
+    # asimétrico con una pierna extendida quedaba UNKNOWN). Solo resuelve
+    # ese conflicto concreto; nunca gana a LYING. Apagado por defecto.
+    sitting_wins_side_conflict: bool = False
+    # Abstención opt-in ante flexionado (bent-over): si el lado cumple el
+    # gate LYING pero muslo vertical + rodilla recta + cadera flexionada,
+    # el lado se abstiene (UNKNOWN) en vez de decir LYING. Apagado por
+    # defecto (False = comportamiento actual).
+    bent_over_abstains_lying: bool = False
     standing_trunk_max_deg: float = 35.0
     standing_knee_min_deg: float = 150.0
     standing_hip_min_deg: float = 150.0
@@ -83,7 +92,9 @@ class PostureRuleSettings:
             or self.lying_bbox_aspect_min <= 0.0
         ):
             raise ValueError("lying_bbox_aspect_min debe ser finito y positivo")
-        for name in ("lying_score_enabled", "lying_wins_side_conflict"):
+        for name in ("lying_score_enabled", "lying_wins_side_conflict",
+                     "sitting_wins_side_conflict",
+                     "bent_over_abstains_lying"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} debe ser bool")
         _finite_range(
@@ -119,6 +130,39 @@ class TrackingRuleSettings:
     bootstrap_dominance_ratio: float = 1.3
     multi_track_enabled: bool = False
     multi_track_min_hits: int = 3
+    # Corrección C3 (opt-in): si >0, la madurez del track se mide por edad
+    # temporal (ns desde la primera observación) en vez de por conteo de
+    # hits, independiente de la tasa de muestreo. 0 = comportamiento actual.
+    multi_track_min_age_ns: int = 0
+    # Corrección C5 (opt-in): desempate de la primaria multi-track.
+    # "area" = comportamiento actual; "pose_quality" = calidad de pose.
+    primary_selection: str = "area"
+    # Supresión opt-in de tracks estáticos de baja confianza (fantasmas
+    # sobre muebles): si está activa, un track que desde su nacimiento
+    # apenas se desplaza (rango del centro < max_range_rel * altura media)
+    # durante >= min_dur_ns con confianza media < max_conf no se alimenta
+    # al detector. Apagada por defecto (False = comportamiento actual).
+    static_track_suppression_enabled: bool = False
+    static_track_min_dur_ns: int = 2_000_000_000
+    static_track_max_range_rel: float = 0.10
+    static_track_max_conf: float = 0.40
+    duplicate_grouping_enabled: bool = False
+    duplicate_grouping_iou_min: float = 0.30
+    duplicate_grouping_max_kp_dist: float = 0.15
+    duplicate_grouping_min_common: int = 8
+    # Dedup opt-in entre episodios (window 0 = off): un segundo evento se
+    # suprime solo si ocurre dentro de la ventana Y cerca de donde se
+    # emitió el anterior (centros de caja a menos de
+    # fall_dedup_max_center_dist_rel * altura mayor). Una caída lejana
+    # (otra persona) o tardía nunca se bloquea por esta vía.
+    fall_dedup_window_ns: int = 0
+    fall_dedup_max_center_dist_rel: float = 0.75
+    # Compuerta opt-in de estabilización en la confirmación: un evento del
+    # detector (postura cruda) solo se emite cuando la postura
+    # ESTABILIZADA es LYING; si no llega en el plazo se descarta. Cierra la
+    # vía raw-contra-estabilizada (FP flexionado en Office_23 en vivo).
+    fall_confirm_require_stabilized_lying: bool = False
+    fall_confirm_stabilized_timeout_ns: int = 1_000_000_000
 
     def __post_init__(self) -> None:
         _finite_range(self.min_iou, "min_iou", minimum=0.0, maximum=1.0)
@@ -161,6 +205,68 @@ class TrackingRuleSettings:
             or self.multi_track_min_hits < 1
         ):
             raise ValueError("multi_track_min_hits debe ser un entero >= 1")
+        if (
+            isinstance(self.multi_track_min_age_ns, bool)
+            or not isinstance(self.multi_track_min_age_ns, int)
+            or self.multi_track_min_age_ns < 0
+        ):
+            raise ValueError("multi_track_min_age_ns debe ser un entero no negativo")
+        if self.primary_selection not in ("area", "pose_quality"):
+            raise ValueError("primary_selection debe ser 'area' o 'pose_quality'")
+        if not isinstance(self.static_track_suppression_enabled, bool):
+            raise ValueError("static_track_suppression_enabled debe ser booleano")
+        _positive_integer(self.static_track_min_dur_ns, "static_track_min_dur_ns")
+        _finite_range(self.static_track_max_range_rel,
+                      "static_track_max_range_rel", minimum=0.0, maximum=1.0)
+        _finite_range(self.static_track_max_conf,
+                      "static_track_max_conf", minimum=0.0, maximum=1.0)
+        if not isinstance(self.duplicate_grouping_enabled, bool):
+            raise ValueError("duplicate_grouping_enabled debe ser booleano")
+        _finite_range(
+            self.duplicate_grouping_iou_min,
+            "duplicate_grouping_iou_min",
+            minimum=0.0,
+            maximum=1.0,
+        )
+        _finite_range(
+            self.duplicate_grouping_max_kp_dist,
+            "duplicate_grouping_max_kp_dist",
+            minimum=0.0,
+            maximum=1.0,
+        )
+        if (
+            isinstance(self.duplicate_grouping_min_common, bool)
+            or not isinstance(self.duplicate_grouping_min_common, int)
+            or not 1 <= self.duplicate_grouping_min_common <= _BODY_KEYPOINT_COUNT
+        ):
+            raise ValueError(
+                "duplicate_grouping_min_common debe estar entre 1 y "
+                f"{_BODY_KEYPOINT_COUNT}"
+            )
+        if (
+            isinstance(self.fall_dedup_window_ns, bool)
+            or not isinstance(self.fall_dedup_window_ns, int)
+            or self.fall_dedup_window_ns < 0
+        ):
+            raise ValueError("fall_dedup_window_ns debe ser un entero no negativo")
+        _finite_range(
+            self.fall_dedup_max_center_dist_rel,
+            "fall_dedup_max_center_dist_rel",
+            minimum=0.0,
+            maximum=5.0,
+        )
+        if not isinstance(self.fall_confirm_require_stabilized_lying, bool):
+            raise ValueError(
+                "fall_confirm_require_stabilized_lying debe ser booleano"
+            )
+        if (
+            isinstance(self.fall_confirm_stabilized_timeout_ns, bool)
+            or not isinstance(self.fall_confirm_stabilized_timeout_ns, int)
+            or self.fall_confirm_stabilized_timeout_ns < 0
+        ):
+            raise ValueError(
+                "fall_confirm_stabilized_timeout_ns debe ser un entero no negativo"
+            )
 
 
 @dataclass(frozen=True)
@@ -179,6 +285,10 @@ class FallRuleSettings:
     max_motion_window_ns: int = 1_200_000_000
     max_gap_ns: int = 350_000_000
     candidate_unknown_tolerance_ns: int = 0
+    # Corrección C2 (opt-in): si >0, una racha UNKNOWN más larga que este
+    # umbral caduca el candidato (la continuidad física no se acredita a
+    # través de la incertidumbre). 0 = comportamiento actual.
+    candidate_unknown_expiry_ns: int = 0
     candidate_recovery_tolerance_ns: int = 0
     pose_gap_tolerance_ns: int = 0
     motion_activation_mode: str = "paired_vertical"
@@ -223,6 +333,14 @@ class FallRuleSettings:
         ):
             raise ValueError(
                 "candidate_unknown_tolerance_ns debe ser un entero no negativo"
+            )
+        if (
+            isinstance(self.candidate_unknown_expiry_ns, bool)
+            or not isinstance(self.candidate_unknown_expiry_ns, int)
+            or self.candidate_unknown_expiry_ns < 0
+        ):
+            raise ValueError(
+                "candidate_unknown_expiry_ns debe ser un entero no negativo"
             )
         if (
             isinstance(self.candidate_recovery_tolerance_ns, bool)

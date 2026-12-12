@@ -212,6 +212,24 @@ class FallDetectorTest(unittest.TestCase):
         self.assertEqual(still_normal.status, FallStatus.NORMAL)
         self.assertIsNone(still_normal.event)
 
+    def test_recovery_larga_no_rearma_con_flicker_erguido(self):
+        # Con recovery_ns=2s (perfil acumulativo), un flicker erguido de
+        # 1,75s tras la confirmación NO rearma: sigue enlatado y no puede
+        # reconfirmar la misma caída (duplicados en chute01).
+        detector = FallDetector(recovery_ns=2_000_000_000)
+        _, confirmed = fall_sequence(detector)
+        self.assertEqual(confirmed.status, FallStatus.CONFIRMED)
+        self.assertEqual(
+            detector.update(sample(2_000_000_000, Posture.STANDING)).status,
+            FallStatus.CONFIRMED,
+        )
+        for ts in range(2_250_000_000, 4_000_000_000, 250_000_000):
+            update = detector.update(sample(ts, Posture.STANDING))
+            self.assertEqual(update.status, FallStatus.CONFIRMED)
+            self.assertIsNone(update.event)
+        rearmed = detector.update(sample(4_250_000_000, Posture.STANDING))
+        self.assertEqual(rearmed.status, FallStatus.NORMAL)
+
     def test_session_change_and_unknown_pose_clear_unconfirmed_candidate(self):
         detector = FallDetector()
         detector.update(sample(1_000_000_000, Posture.STANDING))
@@ -635,6 +653,48 @@ class FallDetectorTest(unittest.TestCase):
         self.assertAlmostEqual(trace.shoulder_speed_ratio, 2.0)
         self.assertFalse(trace.descent_fired)
         self.assertTrue(trace.shoulder_speed_fired)
+
+    def test_descenso_lento_no_activa_con_min_descent_005(self):
+        # Transición voluntaria lenta (estilo ADL_01): descenso 0,03 de la
+        # altura sin velocidad de hombro. Con el umbral 0,05 del perfil
+        # experimental no debe activarse candidata.
+        detector = FallDetector(
+            motion_activation_mode="single_vertical_cue",
+            require_posture_cue=False,
+            min_descent_ratio=0.05,
+        )
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        resultado = detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=103.0,
+                shoulder_y=51.0,
+            )
+        )
+
+        self.assertEqual(resultado.status, FallStatus.NORMAL)
+        self.assertIsNone(resultado.event)
+
+    def test_descenso_lento_si_activa_con_min_descent_001(self):
+        # Control: el mismo descenso sí activa con el umbral 0,01 del visor.
+        detector = FallDetector(
+            motion_activation_mode="single_vertical_cue",
+            require_posture_cue=False,
+            min_descent_ratio=0.01,
+        )
+        detector.update(sample(1_000_000_000, Posture.STANDING))
+        resultado = detector.update(
+            sample(
+                1_250_000_000,
+                Posture.LYING,
+                hip_y=103.0,
+                shoulder_y=51.0,
+            )
+        )
+
+        self.assertEqual(resultado.status, FallStatus.CANDIDATE)
+        self.assertIsNone(resultado.event)
 
     def test_candidate_trace_recumbent_activation(self):
         detector = FallDetector(recumbent_activation_enabled=True)

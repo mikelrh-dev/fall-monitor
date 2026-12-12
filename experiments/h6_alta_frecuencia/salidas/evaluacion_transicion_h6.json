@@ -1,0 +1,93 @@
+{
+ "eq_base": {
+  "metricas": {
+   "TP": 363,
+   "FP": 47,
+   "FN": 30,
+   "episodios": 632
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": true,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "descent005": {
+  "metricas": {
+   "TP": 362,
+   "FP": 40,
+   "FN": 31,
+   "episodios": 605
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": false,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "descent010": {
+  "metricas": {
+   "TP": 361,
+   "FP": 37,
+   "FN": 32,
+   "episodios": 587
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": false,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "descent018": {
+  "metricas": {
+   "TP": 358,
+   "FP": 36,
+   "FN": 35,
+   "episodios": 578
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": false,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "paired": {
+  "metricas": {
+   "TP": 358,
+   "FP": 32,
+   "FN": 35,
+   "episodios": 568
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": false,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "paired_d010": {
+  "metricas": {
+   "TP": 351,
+   "FP": 30,
+   "FN": 42,
+   "episodios": 541
+  },
+  "objetivos": {
+   "Subject_1_ADL_01": false,
+   "Subject_1_ADL_04": false,
+   "Subject_1_Fall_07": true,
+   "B_D_0002": true,
+   "B_D_0001": true
+  }
+ },
+ "segundos": 73.7
+}

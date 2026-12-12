@@ -1,14 +1,20 @@
 @echo off
+rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10 --fps-objetivo 15
+rem C2 sigue siendo el default; candidatas experimentales sin promover.
 rem Visor local de webcam con el motor de reglas seleccionado y GPU (CUDA) por defecto.
 cd /d "%~dp0.."
 
 call :elegir_python
 if errorlevel 1 exit /b 2
 
+rem Default de doble click: acumulativo agrupado @15 (opt-in en codigo; --perfil c2 vuelve al original).
 "%PY%" scripts\probar_camara.py ^
     --indice 0 ^
     --pesos models\best.pt ^
     --dispositivo cuda ^
+    --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup ^
+    --conf 0.10 ^
+    --fps-objetivo 15 ^
     --tolerar-huecos %*
 
 if errorlevel 1 pause
