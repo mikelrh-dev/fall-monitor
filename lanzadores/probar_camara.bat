@@ -15,6 +15,7 @@ rem Default de doble click: motor simple v1 @15 con filtro estatico anti-fantasm
     --perfil motor_simple_v1 ^
     --conf 0.10 ^
     --fps-objetivo 15 ^
+    --imgsz 640 ^
     --tolerar-huecos %*
 
 if errorlevel 1 pause

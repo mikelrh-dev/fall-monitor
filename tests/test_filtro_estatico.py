@@ -62,8 +62,8 @@ class FiltroEstaticoTest(unittest.TestCase):
     def test_libera_al_subir_confianza_sostenida(self):
         e = _engine()
         _run(e, 20, (100, 100, 220, 320), 0.35)
-        upd = _run(e, 20, (100, 100, 220, 320), 0.9, t0=20 * DT)
-        self.assertEqual(len(upd.tracks), 1)  # det media acumulada >= 0,50
+        upd = _run(e, 45, (100, 100, 220, 320), 0.9, t0=20 * DT)
+        self.assertEqual(len(upd.tracks), 1)  # det media acumulada >= 0,72
 
     def test_no_suprime_tumbado_estatico(self):
         e = _engine()

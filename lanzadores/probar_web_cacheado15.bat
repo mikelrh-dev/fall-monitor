@@ -12,7 +12,8 @@ rem Default de doble click: equilibrado (opt-in en codigo; --perfil c2 vuelve al
 "%PY%" scripts\probar_web.py ^
     --modo cacheado15 ^
     --dispositivo cpu ^
-    --perfil h6_equilibrado ^
+    --perfil motor_simple_v1 ^
+    --fps-objetivo 15 ^
     --conf 0.10 ^
     --puerto 8765 ^
     --abrir %*

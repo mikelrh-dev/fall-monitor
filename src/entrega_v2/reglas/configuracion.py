@@ -152,7 +152,7 @@ class TrackingRuleSettings:
     static_filter_enabled: bool = False
     static_filter_min_dur_ns: int = 400_000_000
     static_filter_max_range_rel: float = 0.10
-    static_filter_max_det_mean: float = 0.50
+    static_filter_max_det_mean: float = 0.72
     static_filter_max_aspect: float = 1.0
     duplicate_grouping_enabled: bool = False
     duplicate_grouping_iou_min: float = 0.30

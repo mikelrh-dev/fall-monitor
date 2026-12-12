@@ -43,7 +43,7 @@ class FiltroEstaticoPistas:
         enabled: bool = False,
         min_dur_ns: int = 400_000_000,
         max_range_rel: float = 0.10,
-        max_det_mean: float = 0.50,
+        max_det_mean: float = 0.72,
         max_aspect: float = 1.0,
     ) -> None:
         self._enabled = bool(enabled)
