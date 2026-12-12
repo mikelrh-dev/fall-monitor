@@ -146,6 +146,14 @@ class TrackingRuleSettings:
     static_track_min_dur_ns: int = 2_000_000_000
     static_track_max_range_rel: float = 0.10
     static_track_max_conf: float = 0.40
+    # Filtro de adaptador opt-in: replica la semantica de supresion estatica
+    # pero NO emitiendo las detecciones suprimidas ni al motor ni al visor,
+    # con liberacion reversible por confianza/movimiento.
+    static_filter_enabled: bool = False
+    static_filter_min_dur_ns: int = 400_000_000
+    static_filter_max_range_rel: float = 0.10
+    static_filter_max_det_mean: float = 0.50
+    static_filter_max_aspect: float = 1.0
     duplicate_grouping_enabled: bool = False
     duplicate_grouping_iou_min: float = 0.30
     duplicate_grouping_max_kp_dist: float = 0.15
@@ -229,6 +237,15 @@ class TrackingRuleSettings:
                       "static_track_max_range_rel", minimum=0.0, maximum=1.0)
         _finite_range(self.static_track_max_conf,
                       "static_track_max_conf", minimum=0.0, maximum=1.0)
+        if not isinstance(self.static_filter_enabled, bool):
+            raise ValueError("static_filter_enabled debe ser booleano")
+        _positive_integer(self.static_filter_min_dur_ns, "static_filter_min_dur_ns")
+        _finite_range(self.static_filter_max_range_rel,
+                      "static_filter_max_range_rel", minimum=0.0, maximum=1.0)
+        _finite_range(self.static_filter_max_det_mean,
+                      "static_filter_max_det_mean", minimum=0.0, maximum=1.0)
+        _finite_range(self.static_filter_max_aspect,
+                      "static_filter_max_aspect", minimum=0.0, maximum=10.0)
         if not isinstance(self.duplicate_grouping_enabled, bool):
             raise ValueError("duplicate_grouping_enabled debe ser booleano")
         _finite_range(

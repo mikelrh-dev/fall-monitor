@@ -7,12 +7,12 @@ cd /d "%~dp0.."
 call :elegir_python
 if errorlevel 1 exit /b 2
 
-rem Default de doble click: acumulativo agrupado @15 (opt-in en codigo; --perfil c2 vuelve al original).
+rem Default de doble click: motor simple v1 @15 con filtro estatico anti-fantasmas (configs\motor_simple_v1_experimental.json; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo).
 "%PY%" scripts\probar_camara.py ^
     --indice 0 ^
     --pesos models\best.pt ^
     --dispositivo cuda ^
-    --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup ^
+    --perfil motor_simple_v1 ^
     --conf 0.10 ^
     --fps-objetivo 15 ^
     --tolerar-huecos %*

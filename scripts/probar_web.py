@@ -1080,6 +1080,11 @@ class Reproductor:
         self._ancho = ancho; self._alto = alto
         try:
             shadow_update = self._motor_sombra.update(detecciones, event_ns=ts, session_id=self._sesion_base)
+            # Coherencia visor/motor: si el filtro estatico esta activo, lo
+            # dibujado es lo visible (admitidas sin sospechosos iniciales).
+            detecciones_vista = detecciones
+            if getattr(self._motor_sombra, "filtro_activo", False):
+                detecciones_vista = self._motor_sombra.detecciones_visibles
             # Permanencia por track, independiente del detector de caídas: cada
             # identificador reutiliza su GeometryEvaluator+FloorTimer y solo
             # acredita con sus propias observaciones FLOOR. El resumen visible
@@ -1109,7 +1114,7 @@ class Reproductor:
             bool(permanencia), es_cacheado=True
         )
         self._diagnostico_sombra = serializar_diagnostico(
-            shadow_update, detecciones,
+            shadow_update, detecciones_vista,
             confidence_threshold=self._motor_sombra._confidence_threshold,
             event_ns=ts, session_id=self._sesion_base, engine=self._motor_sombra,
             permanencia_por_track=permanencia or None,
@@ -1151,7 +1156,7 @@ class Reproductor:
         self._registrar_alertas_permanencia(permanencia, ts)
         from visor_comun import ResultadoFrame
 
-        resultado = ResultadoFrame(detecciones, observacion, actualizacion)
+        resultado = ResultadoFrame(detecciones_vista, observacion, actualizacion)
         self._frames_medidos += 1
         transcurrido = time.perf_counter() - self._inicio_medida
         if transcurrido >= 1.0:
@@ -1162,7 +1167,7 @@ class Reproductor:
                                     kconf=kconf, suavizador=self._suavizador,
                                     shadow_update=shadow_update,
                                     permanencia_por_track=permanencia or None)
-        _dibujar_confianzas(anotado, detecciones, kconf)
+        _dibujar_confianzas(anotado, detecciones_vista, kconf)
         if self._cacheado15 and self._cache15_meta:
             meta = self._cache15_meta
             lineas = [
@@ -1284,9 +1289,12 @@ class Reproductor:
                 bool(permanencia), es_cacheado=False
             )
             self._registrar_alertas_sombra(shadow_update, event_ns)
+            detecciones_vista = resultado.detecciones
+            if getattr(self._motor_sombra, "filtro_activo", False):
+                detecciones_vista = self._motor_sombra.detecciones_visibles
             self._diagnostico_sombra = serializar_diagnostico(
                 shadow_update,
-                resultado.detecciones,
+                detecciones_vista,
                 confidence_threshold=self._motor_sombra._confidence_threshold,
                 event_ns=event_ns,
                 session_id=self._procesador.sesion,
@@ -1349,6 +1357,9 @@ class Reproductor:
                 self._inicio_medida = time.perf_counter()
                 self._frames_medidos = 0
 
+            from visor_comun import ResultadoFrame as _RF
+
+            resultado = _RF(detecciones_vista, resultado.observacion, resultado.actualizacion)
             anotado = dibujar_resultado(
                 self._frame,
                 resultado,
@@ -1362,7 +1373,7 @@ class Reproductor:
                 permanencia_por_track=permanencia or None,
             )
             _dibujar_confianzas(
-                anotado, resultado.detecciones, self._args.kconf
+                anotado, detecciones_vista, self._args.kconf
             )
             _m = getattr(self, "_muestreador", None)
             _sel = (round(_m.seleccionados / self._instante_s, 1)

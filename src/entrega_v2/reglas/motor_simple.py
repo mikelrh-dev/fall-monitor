@@ -19,6 +19,7 @@ from typing import Sequence
 
 from entrega_v2.contracts import Detection
 from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas
+from entrega_v2.reglas.filtro_estatico import FiltroEstaticoPistas
 from entrega_v2.reglas.clasificador_postura import (
     Posture,
     PostureResult,
@@ -141,13 +142,42 @@ class SimpleRuleEngine:
         )
         self._contexts: dict[int, _SimpleContext] = {}
         self._graveyard: dict[int, tuple[int, _SimpleContext]] = {}
-        self._graveyard_session: str | None = None
+        self._graveyard_session = None
+        _tr = active.tracking
+        self._filtro = FiltroEstaticoPistas(
+            enabled=bool(_tr.static_filter_enabled),
+            min_dur_ns=int(_tr.static_filter_min_dur_ns),
+            max_range_rel=float(_tr.static_filter_max_range_rel),
+            max_det_mean=float(_tr.static_filter_max_det_mean),
+            max_aspect=float(_tr.static_filter_max_aspect),
+        )
+        self._admitidas: tuple = ()
+        self._visibles: tuple = ()
+        self._filtro_session: str | None = None
+
+    @property
+    def filtro_activo(self) -> bool:
+        return self._filtro.activo
+
+    @property
+    def detecciones_admitidas(self) -> tuple:
+        """Detecciones del ultimo frame admitidas por el filtro estatico."""
+        return self._admitidas
+
+    @property
+    def detecciones_visibles(self) -> tuple:
+        """Detecciones dibujables (las sospechosas aun no se dibujan)."""
+        return self._visibles
 
     def reset(self) -> None:
         self._tracker.reset()
         self._contexts.clear()
         self._graveyard.clear()
         self._graveyard_session = None
+        self._filtro.reset()
+        self._admitidas = ()
+        self._visibles = ()
+        self._filtro_session = None
 
     def interrupt(self, reason: str) -> ShadowRuleUpdate:
         self.reset()
@@ -589,6 +619,29 @@ class SimpleRuleEngine:
         observations = self._tracker.update(
             detections, event_ns=event_ns, session_id=session_id
         )
+        # Filtro estatico opt-in (fantasmas): las observaciones suprimidas
+        # no crean contexto ni llegan a tracks/permanencia; las visibles
+        # son las dibujables (una sospechosa joven aun se procesa).
+        if session_id != self._filtro_session:
+            self._filtro.reset()
+            self._filtro_session = session_id
+        if self._filtro.activo:
+            admitidas = []
+            visibles = []
+            for _obs in observations:
+                if self._filtro.actualizar(
+                    _obs.track_id, _obs.detection, event_ns
+                ):
+                    admitidas.append(_obs)
+                    if self._filtro.visible(_obs.track_id, event_ns):
+                        visibles.append(_obs.detection)
+            self._filtro.limpiar(self._tracker.active_ids)
+            self._admitidas = tuple(o.detection for o in admitidas)
+            self._visibles = tuple(visibles)
+            observations = admitidas
+        else:
+            self._admitidas = tuple(o.detection for o in observations)
+            self._visibles = self._admitidas
         for track_id in [
             tid for tid in self._contexts if tid not in self._tracker.active_ids
         ]:
