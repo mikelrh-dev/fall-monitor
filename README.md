@@ -44,15 +44,15 @@ Un hueco de un segundo supera las tolerancias de hueco de tracking y estabilizac
 
 ## Dos vídeos en el visor
 
-Estas capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y objetivo de 15 FPS. La cadencia de proceso que muestra la interfaz varía con la escena.
+Estas capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y objetivo de 15 FPS, abierto con la lista por defecto del manifiesto de diagnóstico. La cadencia de proceso que muestra la interfaz varía con la escena.
 
-![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/t11_caida_gmdcsa17_1280.png)
+![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/manifest_caida_gmdcsa3_fall05_1280.png)
 
-Caída de GMDCSA24 (sujeto 2, Fall 17). El cuerpo entero queda en la esterilla, la postura es LYING CONFIRMED y el historial guarda la caída a los 3,5 s. El proceso iba a 14,9 fps.
+Caída de GMDCSA24 (sujeto 3, Fall 05), de esa lista del manifiesto. El cuerpo queda tendido en la esterilla a cuadros, la postura es LYING CONFIRMED y el historial guarda la caída a los 4,0 s. El proceso iba a 15,0 fps.
 
-![Persona acostada sobre una cama con el esqueleto dibujado y el estado sin caída mientras la permanencia cuenta](docs/entrega_academica/capturas/t11_adl_1280.png)
+![Persona acostada sobre una cama con el esqueleto dibujado y el estado sin caída mientras la permanencia cuenta](docs/entrega_academica/capturas/manifest_adl_gmdcsa1_adl01_1280.png)
 
-Una actividad cotidiana de fallvision con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia (2,2 s acreditados en la captura), sin confirmar caída. El proceso iba a 15,1 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
+Una actividad cotidiana de GMDCSA24 (sujeto 1, ADL 01), también de esa lista, con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia (1,5 s acreditados en la captura), sin confirmar caída. El proceso iba a 14,9 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
 
 ## Pruébalo
 
