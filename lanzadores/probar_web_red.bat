@@ -31,13 +31,14 @@ echo.
 
 rem GPU (CUDA) por defecto con el peso especializado models\best.pt.
 rem Los argumentos de la linea de comandos se aplican despues y mandan.
-rem Default de doble click: acumulativo agrupado (opt-in en codigo; --perfil c2 vuelve al original).
+rem Default de doble click: motor_simple_v1 (unificado con camara/video; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo como referencia historica).
 "%PY%" scripts\probar_web.py ^
     --pesos models\best.pt ^
     --dispositivo cuda ^
-    --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup ^
+    --perfil motor_simple_v1 ^
     --conf 0.10 ^
     --fps-objetivo 15 ^
+    --imgsz 1280 ^
     --tolerar-huecos ^
     --host 0.0.0.0 ^
     --puerto %PUERTO% ^

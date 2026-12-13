@@ -62,14 +62,14 @@ La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el v�
 | Lanzador | Qué abre | Perfil | imgsz |
 |---|---|---|---:|
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
-| `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 640 |
-| `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 640 |
+| `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 1280 |
+| `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
 | `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO | `motor_simple_v1` | n/a |
-| `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | default del código | n/a |
-| `probar_web.bat` | Vídeo web local | acumulativo agrupado | 1280 |
-| `probar_web_red.bat` | Vídeo web en la red local | acumulativo agrupado | 1280 |
+| `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | `motor_simple_v1` | n/a |
+| `probar_web.bat` | Vídeo web local | `motor_simple_v1` | 1280 |
+| `probar_web_red.bat` | Vídeo web en la red local | `motor_simple_v1` | 1280 |
 
-Las rutas de cámara usan 640 para sostener la cadencia en tiempo real. El vídeo habitual usa 1280. Todavía no hemos medido cuánto de la diferencia entre cámara y vídeo viene de esa resolución y cuánto del encuadre. Está declarado como hipótesis abierta en el diagnóstico, no como conclusión.
+Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. El detalle está en `docs/entrega_academica/MEDICION_1280_V2.md`. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
 También puedes lanzar el visor a mano:
 
@@ -111,7 +111,7 @@ La lección que me quedó es de método, no de modelo: un peso sin procedencia m
 - Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
 - No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
 - Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
-- La resolución de cámara (640) frente a la de vídeo (1280) queda sin medir en igualdad de escenas.
+- La resolución ya no separa cámara de vídeo (ambas a 1280). Cuánto aporta el encuadre sigue sin medir en igualdad de escenas.
 - El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
 
 ![Visor de vídeos con una persona flexionada junto a una silla en le2i_Office_video_23: el banner marca POSIBLE CAÍDA en candidata aunque la postura estabilizada es de pie, y el historial guarda un aviso de permanencia](experiments/motor_simplificado/capturas/simple_Office23_flexion.png)
@@ -145,6 +145,7 @@ assets/web/             página del visor
 - `docs/entrega_academica/ESTADO_FASE0.md` cuenta el punto de partida: checkpoint, hashes y baseline.
 - `docs/entrega_academica/FASE2_DIAGNOSTICO.md` desarrolla la comparación cámara/vídeo, la simulación de cadencia y las comparativas T9/T10.
 - `docs/entrega_academica/VERIFICACION_T11.md` y `capturas/` guardan la corrida en vivo con Playwright y CUDA.
+- `docs/entrega_academica/MEDICION_1280_V2.md` detalla costes por etapa, calidad de keypoints 1280 frente a 640 y el contraste antes/después de la unificación.
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.

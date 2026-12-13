@@ -9,6 +9,7 @@ if errorlevel 1 exit /b 2
 
 "%PY%" scripts\probar_web.py ^
     --modo cacheado ^
+    --perfil motor_simple_v1 ^
     --dispositivo cpu ^
     --tolerar-huecos ^
     --puerto 8765 ^

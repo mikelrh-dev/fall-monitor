@@ -22,6 +22,7 @@ rem --perfil c2 vuelve al original y --perfil h6_equilibrado_estatico_sentado_d0
     --perfil motor_simple_v1 ^
     --conf 0.10 ^
     --fps-objetivo 15 ^
+    --imgsz 1280 ^
     --tolerar-huecos ^
     --puerto 8765 ^
     --abrir %*

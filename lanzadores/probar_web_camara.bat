@@ -64,7 +64,7 @@ rem Default de doble click: motor simple v1 con filtro estatico anti-fantasmas (
     --perfil motor_simple_v1 ^
     --conf 0.10 ^
     --fps-objetivo 15 ^
-    --imgsz 640 ^
+    --imgsz 1280 ^
     --camara "http://%MOVIL%:%PUERTO_MOVIL%/video" ^
     --tolerar-huecos ^
     --host 0.0.0.0 ^

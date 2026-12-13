@@ -18,13 +18,13 @@ Baseline a preservar: 352 TP/32 FP/41 FN/227 TN, 477 episodios incluyendo mixtos
 ## Tasks
 
 - T1 Fase 0 v2 — auditoría (git/AGENTS/Engram/lanzadores), checkpoint recuperable, colecta de contexto previo | S7 | inline (unico escritor) + explorer read-only | en curso
-- T2 §1 Resolución — unificar imgsz=1280 en camara/video, medir costes por etapa y FPS/latencia/huecos; 960/768 solo si 1280 no es estable | S1,S4 | inline | pendiente
+- T2 §1 Resolución — unificar imgsz=1280 en camara/video, medir costes por etapa y FPS/latencia/huecos | S1,S4 | inline | completada (1280 en todas las rutas de inferencia; coste y calidad medidos, sin cuello de botella demostrado; detalle MEDICION_1280_V2.md)
 - T3 §2 Coherencia temporal — simulaciones de cadencia irregular/perdidas/stalls/fases de muestreo sobre detecciones y video identicos; causas a nivel de candidaturas/tracking/identidad/recuperacion | S2 | inline | pendiente
 - T4 §2 Grabacion/replay sincronizado de sesiones (detecciones+timestamps+config) reutilizando formatos existentes, automatizado sin presencia | S2 | inline | pendiente
 - T5 §3 Motor generalista — agrupar fallos por causa comun (voluntarios cama/sofa, duplicados, fragmentacion, prematuras, omitidas, recuperacion) y soluciones generalizables TDD solo con evidencia | S3,S4 | inline | pendiente
 - T6 §3 Revision nueva de la excepcion SENTADO solo con evidencia nueva (p. ej. detecciones a 1280); preservar UNKNOWN/grouping/filtro con retencion visual y comprobar supresion de humanos inmoviles | S3 | inline | pendiente
 - T7 §4 Validacion por cambio — Playwright web ordinaria CUDA real sin cache (config efectiva activa), videos completos pos/neg/controles multi-dataset, replay670 con mixtos, suite y casos perdidos/ganados | S4 | inline | transversal (obligatorio por cambio)
-- T8 §5 Unificacion — todos los lanzadores habituales/defaults en motor_simple_v1; acumulativo solo opt-in historico explicito | S5 | inline | pendiente
+- T8 §5 Unificacion — todos los lanzadores habituales/defaults en motor_simple_v1; acumulativo solo opt-in historico explicito | S5 | inline | completada (defaults de probar_web/probar_web_red/cacheado a motor_simple_v1 + imgsz 1280 explicito; contraste Playwright antes/despues mismo video)
 - T9 §6 Limpieza — lotes .archive seguros con regresion e INDEX actualizado; mantener dudosos/reproducibilidad | S6 | inline | pendiente
 - T10 Cierre — manifiesto de entrega actualizado, README/instrucciones portables, protocolo webcam, verificacion independiente y informe final v2 | S4,S6,S8 | inline + verificador delegado al cierre | pendiente
 
@@ -46,4 +46,12 @@ Restricciones y entrega: ver S7/S8.
 - Skills cargadas por el padre: computer-vision-scientist, yolo-inference (ademas de git-workflow-and-versioning y test-driven-development de la sesion). CodeGraph: sin .codegraph/ en este worktree (declarado en v1; no se crea indice sin decision del usuario).
 - Proximo paso: con el mapa del explorador, T2 (medicion de costes 1280 vs 640 offline sobre video + unificacion BAT) y diseno de simulaciones T3.
 
-Risk: pendiente de cerrar por tarea; se nombra item en cada commit funcional.
+### L3 — T2 resolucion 1280 + T8 unificacion (2026-12-13)
+- Regla corregida por el usuario: el p95 <=66,7 ms NO es criterio excluyente para 1280. Decision conjunta: FPS efectivos sostenidos, huecos, latencia, descartes, calidad de keypoints y comportamiento del motor; costes por etapa y extremo a extremo con solapamiento; 960/768 solo con cuello de botella demostrado.
+- Costes offline (5 videos fall, rejilla 15, CUDA): total web secuencial media 33,07 ms a 1280 (rango por video 18,7-47,3) frente a 27,80 ms a 640; detect domina (29,5 vs 24,3 ms), resto geometria/temporizador ~0, render 1,4 ms, JPEG q90 2,2 ms; decodificacion por seleccionado 0,4-10,0 ms (fallvision 1100x1080 la mayor). En vivo a 1280 ya observado: proceso 13,9-19,7 fps segun escena (T11/T13) y 15,4/14,8 en el contraste v2. Sin cuello de botella demostrado a 1280.
+- Calidad (mismos frames): kp-conf comparable en fuentes >=720p (mcfd mejor a 1280, resto paridad), sin ganancia en 320x240 (edf/le2i) y peor en el cuadrado grande de fallvision a 1280; resultado del motor identico en 4/5 videos (difiere 1 episodio en el segmento inicial de edf, donde ambas resoluciones detectan 0,29/frame). Argumento decisivo de coherencia: el replay validado viene de detecciones a 1280; 640 en camara era otra distribucion no medida contra el motor.
+- Cambios: probar_camara.bat y probar_web_camara.bat --imgsz 640->1280; probar_web.bat/probar_web_red.bat perfil acumulativo->motor_simple_v1 (acumulativo queda opt-in historico en comentarios) + --imgsz 1280 explicito; probar_web_simple.bat --imgsz 1280 explicito; probar_web_cacheado.bat --perfil motor_simple_v1 explicito. Sin cambios de codigo del motor ni de perfiles.
+- Validacion: tests de BAT 4/4 OK; suite completa 824 mismos 4 fallos conocidos. Contraste Playwright mismo video GMDCSA24 Fall17 a 1280: antes (acumulativo) CAIDA DETECTADA avisos1 proceso15,4fps; despues (motor_simple_v1) CAIDA DETECTADA avisos1 proceso14,8fps, overlay de perfil visible en captura. Ambas capturas en capturas/v2_antes|despues. Detalle: docs/entrega_academica/MEDICION_1280_V2.md.
+- Explorador T1 entrego informe parcial (mapa A incompleto, B/C/D sin cerrar): las trazas que faltaban las completo el padre con lecturas acotadas (Procesador sin cronometraje interno, counters de probar_camara, imencode q90 en probar_web:1186, PoseAdapter.detect predict_options). Queda por cerrar en T9/T4 lo de archivo/grabacion con censo propio.
+
+Risk: item 3 (defaults de lanzadores que consumen otros) en el cambio de defaults T8, mitigado con contraste Playwright antes/despues sobre el mismo video y tests de BAT en verde; el resto de la entrada (mediciones offline) sin riesgo funcional nuevo.
