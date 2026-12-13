@@ -89,6 +89,22 @@ python -m unittest discover -s tests
 
 El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree. El registro de Fase 0 lista esos artefactos con tamaños y hashes.
 
+## Cómo llegué hasta aquí
+
+Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada en [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, desarrollado en la rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo (commits del 13 de diciembre de 2026): una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página. Las tres historias están en logbooks de `odd/tasks/`: `h6-alta-frecuencia.md`, `motor-simplificado.md` y `entrega-academica-coherencia-camara-video.md`.
+
+## El entrenamiento que no entró en la entrega
+
+Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también la primera que tuve que aparcar. Lo que hay documentado —con hash y procedencia— está en [`docs/MODELOS.md`](docs/MODELOS.md), y son tres piezas distintas que al principio yo mismo mezclaba:
+
+| Pieza | Qué fue | ¿Entró en esta entrega? |
+|---|---|---|
+| `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
+| Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
+| `models/best.pt` (local, no versionado) | El peso con el que corren el replay de arriba y los lanzadores de vídeo y cámara | Sí, pero ojo: no es el fine-tune de arriba, que tiene otro nombre y otro SHA (`77fff749…ed14a13`). Su procedencia no está documentada en este árbol con ese nivel de detalle, y no voy a atribuirlo a una corrida concreta sin evidencia |
+
+La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. Y por eso este capítulo lleva una tabla en vez de una foto de curvas: no hay ninguna curva de entrenamiento en el repositorio, y preferí contarlo con la procedencia que a inventar una imagen.
+
 ## Lo que todavía no hace
 
 - No distingue siempre tumbarse en una cama de caer al suelo. Los 4 tests rojos de `test_regresion_cama_36b117d` marcan esa familia.
@@ -97,6 +113,10 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 - Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
 - La resolución de cámara (640) frente a la de vídeo (1280) queda sin medir en igualdad de escenas.
 - El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
+
+![Visor de vídeos con una persona flexionada junto a una silla en le2i_Office_video_23: el banner marca POSIBLE CAÍDA en candidata aunque la postura estabilizada es de pie, y el historial guarda un aviso de permanencia](experiments/motor_simplificado/capturas/simple_Office23_flexion.png)
+
+Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído: con el motor simplificado queda en candidata sin confirmar —aun así dejó un aviso de permanencia en el historial—, y con el motor acumulativo anterior ese mismo clip llegó a ser un falso positivo confirmado en vivo ([`MOTOR_BASELINE.md`](MOTOR_BASELINE.md)). La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
 
 ## Estructura del repo
 
@@ -128,6 +148,7 @@ assets/web/             página del visor
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
+- `docs/MODELOS.md` separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
 - `docs/EVALUACION.md` describe el protocolo del paquete.
 - `.archive/INDEX.md` dice qué se retiró de la entrega activa y cómo restaurarlo.
 - `odd/tasks/entrega-academica-coherencia-camara-video.md` es el logbook de esta entrega.
