@@ -1,6 +1,6 @@
 @echo off
-rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10 --fps-objetivo 15
-rem C2 sigue siendo el default; candidatas experimentales sin promover.
+rem Default de doble click: motor_simple_v1 (ver la linea de ejecucion abajo).
+rem Perfiles opt-in: --perfil c2 (acumulativo original) | --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup (acumulativo agrupado) | resto de candidatas en scripts\motor_prueba.py.
 rem Visor local de webcam con el motor de reglas seleccionado y GPU (CUDA) por defecto.
 cd /d "%~dp0.."
 

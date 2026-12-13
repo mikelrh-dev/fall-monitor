@@ -1,6 +1,6 @@
 @echo off
 rem Reproductor web cacheado a <=30 FPS (cache derivada H6 f2d423dc, sin YOLO).
-rem Perfiles: --perfil c2 (default) | h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005
+rem Perfiles: --perfil motor_simple_v1 (default) | c2 | h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005
 rem Ejemplo: probar_web_cacheado15.bat --perfil h6_equilibrado
 rem El modo cacheado clasico (8 FPS, cache b2c1b714) sigue en probar_web_cacheado.bat.
 cd /d "%~dp0.."
@@ -8,7 +8,7 @@ cd /d "%~dp0.."
 call :elegir_python
 if errorlevel 1 exit /b 2
 
-rem Default de doble click: equilibrado (opt-in en codigo; --perfil c2 vuelve al original).
+rem Default de doble click: motor_simple_v1; --perfil c2 vuelve al acumulativo original.
 "%PY%" scripts\probar_web.py ^
     --modo cacheado15 ^
     --dispositivo cpu ^
