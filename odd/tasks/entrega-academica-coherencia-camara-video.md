@@ -19,13 +19,13 @@ Test runner: `python -m unittest discover -s tests` (entorno `pia-gpu`, Python 3
 ## Tasks
 
 - T1 Fase 0 — auditoría Git/AGENTS/config efectiva, checkpoint local, registro inicial de métricas/tests/dependencias/lanzadores/estructura | S1,S7 | inline (padre, único escritor) | completada (registro en docs/entrega_academica/ESTADO_FASE0.md; commit Fase 0)
-- T2 Fase 1 — inventario y clasificación con análisis de dependencias directas/transitivas/dinámicas, imports, configuraciones, rutas relativas y BAT | S2,S7 | delegado read-only (gentle-ai-explore ses_d93296530ffeAP0ZKrznLRPf2Z) + spot-check padre + censo de referencias del padre | en curso (mapa preliminar recibido; censo completo pendiente)
-- T3 Fase 1 — lotes de archivado a `.archive/` con regresión tras cada lote e INDEX.md | S2,S3 | inline | en curso (lote 1 commiteado; quedan lotes de docs/scripts/experiments dudosos)
+- T2 Fase 1 — inventario y clasificación con análisis de dependencias directas/transitivas/dinámicas, imports, configuraciones, rutas relativas y BAT | S2,S7 | delegado read-only (gentle-ai-explore ses_d93296530ffeAP0ZKrznLRPf2Z) + spot-check padre + censo de referencias del padre | completada (censo 139 unidades + verificacion whole-repo; dudosos documentados en .archive/INDEX.md)
+- T3 Fase 1 — lotes de archivado a `.archive/` con regresión tras cada lote e INDEX.md | S2,S3 | inline | en curso (lote 1 = 94717ac, lote 2 = aabd138; quedan s41-s49 y experiments/motor_simplificado como dudosos documentados)
 - T4 Fase 1 — actualizar README, estructura y lanzadores para la entrega | S8 | inline | pendiente
-- T5 Fase 2 — diferencias efectivas cámara vs vídeo (config, captura, timestamps, FPS, descartes, encuadre, tracking, estados) | S4 | inline + explorador | pendiente
-- T6 Fase 2 — simulación de cadencia regular/irregular, pérdidas y latencia sobre idénticas detecciones (`sin falsear timestamps`) | S4 | inline | pendiente
-- T7 Fase 2 — informe de causas demostradas vs hipótesis | S4,S8 | inline | pendiente
-- T8 Fase 3 — correcciones generalizables TDD con antes/después, solo si T6/T7 las justifican | S5 | inline | pendiente
+- T5 Fase 2 — diferencias efectivas cámara vs vídeo (config, captura, timestamps, FPS, descartes, encuadre, tracking, estados) | S4 | inline + explorador | completada (trazado en docs/entrega_academica/FASE2_DIAGNOSTICO.md §1)
+- T6 Fase 2 — simulación de cadencia regular/irregular, pérdidas y latencia sobre idénticas detecciones (`sin falsear timestamps`) | S4 | inline | completada (regular 352/32; stride2 344/29 −14; random20 346/30; burst1s 269/28 −96)
+- T7 Fase 2 — informe de causas demostradas vs hipótesis | S4,S8 | inline | completada (FASE2_DIAGNOSTICO.md §3-§5; H1 imgsz/H2 cama/H3 stalls reales quedan no medidas)
+- T8 Fase 3 — correcciones generalizables TDD con antes/después, solo si T6/T7 las justifican | S5 | inline | completada (fix rejilla camara-web f9dcc6c; sin tocar motor ni perfiles)
 - T9 Fase 3 — revisión con evidencia de la excepción pareada desde SENTADO (mantener/revertir) | S5 | inline | pendiente
 - T10 Fase 4 — suite completa vs baseline y replay 670 separando mixtos | S6 | inline | pendiente
 - T11 Fase 4 — Playwright inferencia real CUDA best.pt 1280 conf=0.10 15 FPS y lanzadores habituales | S6,S7 | inline (sin cámara física) | pendiente
@@ -117,4 +117,17 @@ Trabajar autónomamente. No detenerse en el análisis ni solicitar aprobación e
 - Lote 1 ejecutado con `git mv` a `.archive/configs/` (15 renames) + `.archive/INDEX.md` (original/destino/motivo/restauración + lista de dudosos no movidos). Regresión tras el lote: suite completa 819 con los mismos 4 fallos preexistentes (`test_regresion_cama_36b117d`); replay 670 idéntico OFF/ON TP352/FP32 gold 124→12, `lost[] gained[]`. Sin roturas: lote aceptado, commit local del lote.
 - Scratch sin trackear `experiments/regresion_36b/` (imports verificados) no depende de `experiments/motor_simplificado` ni de las configs movidas.
 
-Risk: pendiente de cerrar por tarea (ítems high-risk se nombran en cada commit de fase).
+### L6 — lote 2 de archivado + Fase 2 trazado/simulación (2026-12-13)
+- Lote 2 (commit `aabd138`): 21 docs históricos + pareja `diagnosticar_cache_train.py` y su CSV + `seleccionar_eventos_diagnostico.py` + config multitrack provisional a `.archive/` (25 renames). Verificación previa por `git grep` whole-repo: 4 docs con referencias de ejecución se quedan (`DIAGNOSTICO_VISOR_WEB`, `EVALUACION`, `INFORME_PROGRESO`, `PROPUESTAS_ESTRUCTURALES_S26`); cabeceras de s44/s46/s49 leídas (importan cadena s41/s43/s29): no se mueven sueltos. Regresión: suite 819 mismos 4 rojos, replay 670 idéntico.
+- Fase 2 trazado: vídeo selecciona en rejilla al leer y procesa exactamente una vez (`probar_web.py:986-1048,991-992`); cámara web (`--camara`) usaba lector sin buffer sin rejilla (:622-625,:996-997,:1213-1248 pre-fix), cadencia = coste de procesar; cámara local sí tenía rejilla. Detalle en `FASE2_DIAGNOSTICO.md`.
+- Fase 2 simulación (detecciones idénticas, `event_ns` original siempre): regular TP352/FP32; stride2 (~7,5 FPS) 344/29 (perdidos 14, ganados 2); stride3 331/28 (−31); random20 346/30 (−9); burst1s (hueco de 1 s al 40 %) 269/28 (−96). Causas demostradas C1 cadencia, C2 hueco >750 ms letal, C3 falta de rejilla en web-cámara. Hipótesis no medidas H1 imgsz 640 vs 1280, H2 acostarse en cama (familia de los 4 rojos), H3 frecuencia real de stalls (exige sesión física no autorizada).
+
+### L7 — Fase 3 corrección rejilla cámara-web (2026-12-13, commit `f9dcc6c`)
+- TDD: `CamaraRejillaTest` RED (`AttributeError: _seleccionar_frame_camara`) → GREEN. Hallazgo en el ciclo: sellos sintéticos a exactamente 30,000000 FPS caían a <1 ns del borde racional de la rejilla y el patrón degeneraba; con 29,97 FPS (tasa real) selecciona alternando en rejilla de 15. Segundo fallo real cazado por la suite: objetos `Reproductor` construidos sin `__init__` en tests → acceso con `getattr`.
+- Implementación: `_seleccionar_frame_camara(event_ns)` en `Reproductor` reutiliza `_MuestreadorVideo` con `fps_objetivo` sobre el sello de captura; `frame_jpeg` salta el procesado (sirve el último JPEG) si el frame no cruza la rejilla. A ritmo lento no descarta frames nuevos; backend compartido con el vídeo, sin perfil nuevo ni cambio de motor/perfiles.
+- Antes/después: tests probar_web+probar_camara 37/37; suite 821 mismos 4 fallos preexistentes; replay 670 idéntico TP352/FP32 (la ruta `--camara` no se ejercita en replay). Limitación: la rejilla no crea frames durante un stall (C2 sigue abierto hasta medir huecos reales, H3).
+- T9 (excepción pareada SENTADO) no revisada aún: evidencia disponible Fase 0 (352/32 con ella frente a 359/38 sin ella, medida antes del goal). Pendiente de comparativa propia en Fase 4.
+
+Risk: fix camara-web evaluado item a item = none (método nuevo confinado a la rama `--camara`; `visor_comun`/motor/perfiles intactos; suite y replay idénticos). Pendiente de cerrar al final de la feature: T9 puede cambiar esta valoración si se revierte la excepción.
+
+
