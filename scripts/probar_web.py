@@ -58,7 +58,7 @@ CACHE_ID = "b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96"
 CACHE15_ID = "f2d423dc8e375529cba9dfe7b392ac10b193b988973daee55611b670a592333a"
 CACHE15_ROOT = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia/cache15"
                 / CACHE15_ID / "train")
-MANIFIESTO670 = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia"
+MANIFIESTO670 = (RAIZ_ENTREGA / "data" / "manifests"
                  / "manifest_train670.csv")
 
 
