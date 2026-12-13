@@ -15,16 +15,16 @@ from typing import Any, Iterator
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from entrega_v2.contracts import FramePacket  # noqa: E402
-from entrega_v2.experimentacion.fuentes_video import (  # noqa: E402
+from fallmonitor.contracts import FramePacket  # noqa: E402
+from fallmonitor.experimentacion.fuentes_video import (  # noqa: E402
     iter_event_frames,
     source_files_sha256,
     urfall_source_coverage,
 )
-from entrega_v2.experimentacion.prediction_cache import (  # noqa: E402
+from fallmonitor.experimentacion.prediction_cache import (  # noqa: E402
     write_prediction_event,
 )
-from entrega_v2.experimentacion.predicciones import (  # noqa: E402
+from fallmonitor.experimentacion.predicciones import (  # noqa: E402
     InferenceSettings,
     cache_identity,
     load_video_events,
@@ -32,7 +32,7 @@ from entrega_v2.experimentacion.predicciones import (  # noqa: E402
     sampled_frames,
     sha256_file,
 )
-from entrega_v2.pose import PoseAdapter  # noqa: E402
+from fallmonitor.pose import PoseAdapter  # noqa: E402
 
 
 DEFAULT_VIDEO_ROOT = Path(r"C:\Users\mikel\Documents\pose-fall-monitor\data")

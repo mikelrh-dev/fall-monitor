@@ -13,11 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from entrega_v2.contracts import Detection, Keypoint, State
-from entrega_v2.reglas.permanencia import TimerStatus
-from entrega_v2.reglas.permanencia_multi import PermanenciaMultiTrack
-from entrega_v2.reglas.postura import GeometryCriteria, GeometryEvaluator
-from entrega_v2.reglas.zonas_superficie import (
+from fallmonitor.contracts import Detection, Keypoint, State
+from fallmonitor.reglas.permanencia import TimerStatus
+from fallmonitor.reglas.permanencia_multi import PermanenciaMultiTrack
+from fallmonitor.reglas.postura import GeometryCriteria, GeometryEvaluator
+from fallmonitor.reglas.zonas_superficie import (
     UMBRAL_CONFIANZA_CONTACTO,
     ZONA_SUELO,
     EvaluadorConZonas,

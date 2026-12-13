@@ -10,7 +10,7 @@ fotograma completo. No graba vídeo ni escribe ficheros.
 
 Uso, desde la raíz del repo:
 
-    python entrega_v2/scripts/probar_web.py --pesos models/pesos/yolo26s-pose.pt
+    python fallmonitor/scripts/probar_web.py --pesos models/pesos/yolo26s-pose.pt
 
 Después abre http://127.0.0.1:8765 en el navegador.
 """
@@ -42,12 +42,12 @@ from visor_comun import (  # el propio directorio está en sys.path
 from motor_prueba import PERFIL_POR_DEFECTO, PERFILES, crear_motor_prueba
 from evaluar_reglas_cacheadas import _read_event_cache
 from diagnostico_sombra import serializar_diagnostico
-from entrega_v2.contracts import Detection, Keypoint, Observation, State
-from entrega_v2.reglas.permanencia import TimerUpdate
+from fallmonitor.contracts import Detection, Keypoint, Observation, State
+from fallmonitor.reglas.permanencia import TimerUpdate
 
 import cv2
 
-from entrega_v2.contracts import State
+from fallmonitor.contracts import State
 
 PAGINA = RAIZ_ENTREGA / "assets" / "web" / "prueba.html"
 DIRECTORIO_VIDEOS = RAIZ_ENTREGA / "assets" / "videos"
@@ -108,7 +108,7 @@ def cargar_eventos_cache15(manifiesto=None):
     derivada f2d423dc y video original por evento (sin extraccion nueva).
     Falla cerrado si falta cualquier fuente: nunca mezcla con otra cache."""
     manifiesto = manifiesto or MANIFIESTO670
-    from entrega_v2.experimentacion.predicciones import load_video_events
+    from fallmonitor.experimentacion.predicciones import load_video_events
     resueltos = {e["event_id"]: e for e in load_video_events(
         RAIZ_ENTREGA / "data/manifests/splits_v4.csv",
         RAIZ_ENTREGA.parent / "pose-fall-monitor" / "data",
@@ -251,7 +251,7 @@ class _MuestreadorVideo:
     """Selecciona fotogramas en la rejilla de 8 FPS en tiempo de lectura.
 
     Replica la semántica de `sampled_frames`
-    (`entrega_v2.experimentacion.predicciones`): el primer fotograma en o
+    (`fallmonitor.experimentacion.predicciones`): el primer fotograma en o
     tras cada instante de la rejilla se selecciona y la rejilla avanza
     hasta superar su timestamp. No interpola ningún fotograma.
 
@@ -1140,7 +1140,7 @@ class Reproductor:
                 r.observacion.state is State.FLOOR for r in permanencia.values()
             )
         else:
-            from entrega_v2.reglas.permanencia import TimerStatus, TimerUpdate
+            from fallmonitor.reglas.permanencia import TimerStatus, TimerUpdate
 
             observacion = Observation(
                 event_ns=ts, session_id=self._sesion_base,
@@ -1743,7 +1743,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  modo cacheado: {len(eventos_cache)} eventos train desde {args.manifiesto} (sin YOLO, CPU)", flush=True)
         rutas = [Path(e["event_id"]) for e in eventos_cache]
     else:
-        from entrega_v2.pose import PoseAdapter
+        from fallmonitor.pose import PoseAdapter
         try:
             adaptador = PoseAdapter.from_weights(args.pesos)
         except Exception as error:
@@ -1810,7 +1810,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"AVISO: {host_configurado} no es una IP de este equipo. "
                     f"IPs detectadas: {', '.join(sorted(locales)) or 'ninguna'}. "
-                    "Revisa entrega_v2/lanzadores/config_red.txt."
+                    "Revisa fallmonitor/lanzadores/config_red.txt."
                 )
     print(f"Visor web en {url_abrir}  (Ctrl+C para parar)")
     if args.abrir:

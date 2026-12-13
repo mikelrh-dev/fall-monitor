@@ -15,7 +15,7 @@ for _path in (ROOT, ROOT / "src", ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from entrega_v2.reglas.configuracion import load_shadow_rule_settings
+from fallmonitor.reglas.configuracion import load_shadow_rule_settings
 from motor_prueba import CONFIG_PATH as VISOR_CONFIG_PATH
 from motor_prueba import crear_motor_prueba
 
@@ -177,7 +177,7 @@ class TrazarEventoTest(unittest.TestCase):
         self.assertTrue(frame_rows[2]["tracks_empty"])
 
     def test_candidate_trace_dict_helper_y_claves_en_filas(self):
-        from entrega_v2.reglas.evento_caida import CandidateTrace
+        from fallmonitor.reglas.evento_caida import CandidateTrace
         from experiments.s25_motor.trazar_cache_tracks import (
             _candidate_trace_dict,
         )

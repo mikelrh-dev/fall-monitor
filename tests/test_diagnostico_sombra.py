@@ -8,12 +8,12 @@ sys.path.insert(0, str(RAIZ_ENTREGA / "src"))
 sys.path.insert(0, str(RAIZ_ENTREGA / "scripts"))
 
 from diagnostico_sombra import serializar_diagnostico
-from entrega_v2.reglas.clasificador_postura import Posture, PostureResult
-from entrega_v2.reglas.configuracion import ShadowRuleSettings, TrackingRuleSettings
-from entrega_v2.reglas.evento_caida import FallStatus, FallUpdate
-from entrega_v2.reglas.motor_sombra import ShadowRuleUpdate
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
-from entrega_v2.reglas.seguimiento_postura import (
+from fallmonitor.reglas.clasificador_postura import Posture, PostureResult
+from fallmonitor.reglas.configuracion import ShadowRuleSettings, TrackingRuleSettings
+from fallmonitor.reglas.evento_caida import FallStatus, FallUpdate
+from fallmonitor.reglas.motor_sombra import ShadowRuleUpdate
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
+from fallmonitor.reglas.seguimiento_postura import (
     StabilizedPosture,
     TrackingResult,
 )
@@ -148,7 +148,7 @@ class DiagnosticoSombraTest(unittest.TestCase):
 
 
 def crear_deteccion(x_offset=0.0):
-    from entrega_v2.contracts import Detection, Keypoint
+    from fallmonitor.contracts import Detection, Keypoint
 
     return Detection(
         bbox=(10 + x_offset, 20, 50 + x_offset, 100),
@@ -161,7 +161,7 @@ def crear_deteccion(x_offset=0.0):
 
 
 def crear_rasgos():
-    from entrega_v2.reglas.rasgos_pose import PoseFeatures, SidePoseFeatures
+    from fallmonitor.reglas.rasgos_pose import PoseFeatures, SidePoseFeatures
 
     side = SidePoseFeatures(
         shoulder=(20.0, 30.0),

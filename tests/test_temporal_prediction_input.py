@@ -11,8 +11,8 @@ from scripts.evaluar_reglas_cacheadas import (
     _expected_event_ids_for_cache,
     main as evaluate_cached_rules,
 )
-from entrega_v2.experimentacion.prediction_cache import write_prediction_event
-from entrega_v2.experimentacion.predicciones import InferenceSettings, sampled_frames
+from fallmonitor.experimentacion.prediction_cache import write_prediction_event
+from fallmonitor.experimentacion.predicciones import InferenceSettings, sampled_frames
 
 
 class ExtractedPredictionInputTest(unittest.TestCase):

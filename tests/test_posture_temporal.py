@@ -1,9 +1,9 @@
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import TrackingRuleSettings
-from entrega_v2.reglas.seguimiento_postura import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import TrackingRuleSettings
+from fallmonitor.reglas.seguimiento_postura import (
     MultiPersonTracker,
     PostureStabilizer,
     SinglePersonTracker,

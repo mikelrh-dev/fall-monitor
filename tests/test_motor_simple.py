@@ -4,8 +4,8 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.configuracion import (
     FallRuleSettings,
     PostureRuleSettings,
     ShadowRuleSettings,
@@ -13,8 +13,8 @@ from entrega_v2.reglas.configuracion import (
     TrackingRuleSettings,
     load_shadow_rule_settings,
 )
-from entrega_v2.reglas.evento_caida import FallStatus
-from entrega_v2.reglas.motor_simple import SimpleRuleEngine
+from fallmonitor.reglas.evento_caida import FallStatus
+from fallmonitor.reglas.motor_simple import SimpleRuleEngine
 
 DT = 66_666_667
 
@@ -223,8 +223,8 @@ class CoherenciaTemporalTest(unittest.TestCase):
         self.assertEqual(estados[-1], FallStatus.CONFIRMED)
 
     def test_herencia_no_transfiere_entre_tamanos_distintos(self):
-        from entrega_v2.reglas.motor_simple import _SimpleContext
-        from entrega_v2.reglas.seguimiento_postura import PostureStabilizer
+        from fallmonitor.reglas.motor_simple import _SimpleContext
+        from fallmonitor.reglas.seguimiento_postura import PostureStabilizer
 
         engine = SimpleRuleEngine(settings=settings())
         ctx = _SimpleContext(stabilizer=PostureStabilizer())

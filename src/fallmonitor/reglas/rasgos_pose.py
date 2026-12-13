@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import math
 
-from entrega_v2.contracts import Detection, Keypoint
+from fallmonitor.contracts import Detection, Keypoint
 
 
 _LEFT_INDICES = (5, 11, 13, 15)

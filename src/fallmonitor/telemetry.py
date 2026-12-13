@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from entrega_v2.contracts import FramePacket
+from fallmonitor.contracts import FramePacket
 
 
 class TelemetryError(ValueError):

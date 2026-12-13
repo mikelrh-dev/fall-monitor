@@ -1,4 +1,4 @@
-"""Modelo de configuración validado de `entrega_v2`.
+"""Modelo de configuración validado de `fallmonitor`.
 
 Un perfil es un JSON inmutable que declara pesos, umbrales de postura y
 temporización. El esquema es estricto: un campo desconocido no se ignora,

@@ -12,12 +12,12 @@ para el código de entrega (verificado por test contra motor_prueba).
 from dataclasses import dataclass
 from pathlib import Path
 
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.reglas.configuracion import (
     ShadowRuleSettings,
     load_shadow_rule_settings,
 )
 
-RAIZ = Path(__file__).resolve().parents[3]  # src/entrega_v2/reglas/<este> -> raíz
+RAIZ = Path(__file__).resolve().parents[3]  # src/fallmonitor/reglas/<este> -> raíz
 # Espejo de scripts/motor_prueba.py:19-26 (allowlist de perfiles de reglas).
 PERFILES = {
     "c2": RAIZ / "configs" / "visor_prueba.json",

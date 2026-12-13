@@ -17,7 +17,7 @@ for _path in (ROOT / "src", ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from entrega_v2.reglas.configuracion import (  # noqa: E402
+from fallmonitor.reglas.configuracion import (  # noqa: E402
     ShadowRuleSettings,
     load_shadow_rule_settings,
 )
@@ -80,7 +80,7 @@ class SnapshotBaseIntactoTest(unittest.TestCase):
 
 class DefaultsProduccionIntactosTest(unittest.TestCase):
     def test_defaults_de_shadow_rule_settings_sin_cambios(self):
-        # Verified against src/entrega_v2/reglas/configuracion.py:
+        # Verified against src/fallmonitor/reglas/configuracion.py:
         # PostureRuleSettings.lying_trunk_min_deg = 65.0,
         # PostureRuleSettings.lying_bbox_aspect_min = 1.0,
         # FallRuleSettings.min_motion_window_ns = 200_000_000.

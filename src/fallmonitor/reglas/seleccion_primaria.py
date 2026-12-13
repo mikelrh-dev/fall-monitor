@@ -7,8 +7,8 @@ objetos con `.fall.status` y `.detection` (p. ej. TrackRuleUpdate); el
 motor actual no la usa hasta su activación opt-in medida.
 """
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.evento_caida import FallStatus
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.evento_caida import FallStatus
 
 _RANK = {FallStatus.NORMAL: 0, FallStatus.CANDIDATE: 1, FallStatus.CONFIRMED: 2}
 _UMBRAL_FIABLE = 0.5

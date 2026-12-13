@@ -16,7 +16,7 @@ for _path in (ROOT, ROOT / "src", ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from entrega_v2.reglas.configuracion import FallRuleSettings  # noqa: E402
+from fallmonitor.reglas.configuracion import FallRuleSettings  # noqa: E402
 
 from experiments.s25_motor.replay_equivalencia_s26 import (  # noqa: E402
     OVERLAY_C2,

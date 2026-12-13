@@ -12,12 +12,12 @@ import unittest
 from dataclasses import asdict
 from pathlib import Path
 
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import (
     FallRuleSettings,
     load_shadow_rule_settings,
 )
-from entrega_v2.reglas.evento_caida import FallDetector, FallStatus, MotionSample
+from fallmonitor.reglas.evento_caida import FallDetector, FallStatus, MotionSample
 
 RAIZ = Path(__file__).resolve().parents[1]
 VISOR = load_shadow_rule_settings(RAIZ / "configs" / "visor_prueba.json").fall

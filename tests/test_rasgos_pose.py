@@ -1,7 +1,7 @@
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.rasgos_pose import extract_pose_features
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.rasgos_pose import extract_pose_features
 
 
 def deteccion_con_puntos(overrides=None, bbox=(0.0, 0.0, 100.0, 180.0)):

@@ -4,8 +4,8 @@ from dataclasses import dataclass
 import math
 from typing import Sequence
 
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.evento_caida import FallEvent
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.evento_caida import FallEvent
 
 
 _LABELS = (Posture.STANDING, Posture.SITTING, Posture.LYING)

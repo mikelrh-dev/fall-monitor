@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 import math
 
-from entrega_v2.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.clasificador_postura import Posture
 
 
 @dataclass(frozen=True)

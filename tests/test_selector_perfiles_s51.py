@@ -24,7 +24,7 @@ for _path in (ROOT / "src", ROOT / "scripts", ROOT / "experiments" / "s37"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from entrega_v2.reglas.configuracion import load_shadow_rule_settings  # noqa: E402
+from fallmonitor.reglas.configuracion import load_shadow_rule_settings  # noqa: E402
 
 import adaptador_runtime_s37  # noqa: E402
 import motor_prueba  # noqa: E402

@@ -1,8 +1,8 @@
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.configuracion import PostureRuleSettings
-from entrega_v2.reglas.clasificador_postura import Posture, classify_posture
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.configuracion import PostureRuleSettings
+from fallmonitor.reglas.clasificador_postura import Posture, classify_posture
 
 
 def pose_detection(

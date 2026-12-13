@@ -1,6 +1,6 @@
 import unittest
 
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.reglas.configuracion import (
     PostureRuleSettings,
     ShadowRuleSettings,
     TrackingRuleSettings,

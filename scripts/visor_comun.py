@@ -25,22 +25,22 @@ if str(RAIZ_ENTREGA / "src") not in sys.path:
 
 import cv2  # noqa: E402  (se importa tras ajustar sys.path)
 
-from entrega_v2.contracts import (  # noqa: E402
+from fallmonitor.contracts import (  # noqa: E402
     Detection,
     FramePacket,
     Observation,
     State,
 )
-from entrega_v2.pose import PoseAdapter  # noqa: E402
-from entrega_v2.reglas.clasificador_postura import Posture  # noqa: E402
-from entrega_v2.reglas import (  # noqa: E402
+from fallmonitor.pose import PoseAdapter  # noqa: E402
+from fallmonitor.reglas.clasificador_postura import Posture  # noqa: E402
+from fallmonitor.reglas import (  # noqa: E402
     FloorTimer,
     GeometryCriteria,
     GeometryEvaluator,
     TimerUpdate,
 )
-from entrega_v2.reglas.permanencia_multi import PermanenciaMultiTrack  # noqa: E402
-from entrega_v2.reglas.rasgos_pose import extract_pose_features  # noqa: E402
+from fallmonitor.reglas.permanencia_multi import PermanenciaMultiTrack  # noqa: E402
+from fallmonitor.reglas.rasgos_pose import extract_pose_features  # noqa: E402
 
 # Colores BGR de OpenCV.
 VERDE = (0, 200, 0)

@@ -3,9 +3,9 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.configuracion import PostureRuleSettings
-from entrega_v2.reglas.rasgos_pose import (
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.configuracion import PostureRuleSettings
+from fallmonitor.reglas.rasgos_pose import (
     PoseFeatures,
     SidePoseFeatures,
     extract_pose_features,

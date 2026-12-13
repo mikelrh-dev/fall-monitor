@@ -1,6 +1,6 @@
 import unittest
 
-from entrega_v2.experimentacion.evaluacion import event_level_metrics
+from fallmonitor.experimentacion.evaluacion import event_level_metrics
 
 
 class EventLevelMetricsTest(unittest.TestCase):

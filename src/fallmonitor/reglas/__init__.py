@@ -12,17 +12,17 @@ Ninguna de las dos mira la sala: el suelo es el fotograma completo, así que el
 mismo motor sirve en cualquier habitación y resolución.
 
 Se reexporta aquí lo público para que el resto del paquete y los visores
-importen por una sola puerta (`from entrega_v2.reglas import ...`) y no
+importen por una sola puerta (`from fallmonitor.reglas import ...`) y no
 dependan de cómo estén repartidos los módulos por dentro.
 """
 
-from entrega_v2.reglas.permanencia import (
+from fallmonitor.reglas.permanencia import (
     FloorTimer,
     TimerError,
     TimerStatus,
     TimerUpdate,
 )
-from entrega_v2.reglas.postura import (
+from fallmonitor.reglas.postura import (
     CRITERIOS_AGNOSTICOS,
     GeometryCriteria,
     GeometryError,

@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
-from entrega_v2.experimentacion.predicciones import (
+from fallmonitor.experimentacion.predicciones import (
     CACHE_SCHEMA_VERSION,
     InferenceSettings,
     cache_identity,
@@ -12,7 +12,7 @@ from entrega_v2.experimentacion.predicciones import (
     serialize_frame_prediction,
     sampled_frames,
 )
-from entrega_v2.contracts import Detection, Keypoint
+from fallmonitor.contracts import Detection, Keypoint
 
 
 class PredictionCacheTest(unittest.TestCase):

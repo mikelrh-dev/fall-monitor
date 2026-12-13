@@ -14,15 +14,15 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from entrega_v2.contracts import Detection, Keypoint  # noqa: E402
-from entrega_v2.experimentacion.evaluacion import event_level_metrics  # noqa: E402
-from entrega_v2.reglas.clasificador_postura import Posture  # noqa: E402
-from entrega_v2.reglas.configuracion import (  # noqa: E402
+from fallmonitor.contracts import Detection, Keypoint  # noqa: E402
+from fallmonitor.experimentacion.evaluacion import event_level_metrics  # noqa: E402
+from fallmonitor.reglas.clasificador_postura import Posture  # noqa: E402
+from fallmonitor.reglas.configuracion import (  # noqa: E402
     ShadowRuleSettings,
     shadow_rule_settings_from_mapping,
 )
-from entrega_v2.reglas.evento_caida import FallStatus  # noqa: E402
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine  # noqa: E402
+from fallmonitor.reglas.evento_caida import FallStatus  # noqa: E402
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine  # noqa: E402
 
 
 DEFAULT_MANIFEST = ROOT / "data" / "manifests" / "keypoints_l1280_split_v4.csv"

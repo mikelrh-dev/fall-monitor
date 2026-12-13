@@ -8,8 +8,8 @@ confianzas de keypoints.
 import unittest
 from types import SimpleNamespace
 
-from entrega_v2.contracts import FramePacket
-from entrega_v2.pose import PoseAdapter, PoseError
+from fallmonitor.contracts import FramePacket
+from fallmonitor.pose import PoseAdapter, PoseError
 
 
 class TensorFalso:

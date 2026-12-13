@@ -16,8 +16,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from entrega_v2.config import GeometryThresholds
-from entrega_v2.contracts import Detection, Keypoint, Observation, State
+from fallmonitor.config import GeometryThresholds
+from fallmonitor.contracts import Detection, Keypoint, Observation, State
 
 # Índices COCO-17 usados: hombros 5-6, caderas 11-12, rodillas 13-14,
 # tobillos 15-16.

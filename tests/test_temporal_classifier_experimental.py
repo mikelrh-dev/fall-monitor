@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "experiments"))
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.configuracion import load_shadow_rule_settings
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.configuracion import load_shadow_rule_settings
 from temporal_classifier.analizar_errores import clasificar_causas
 from temporal_classifier.caracteristicas import (
     ObservacionPose,

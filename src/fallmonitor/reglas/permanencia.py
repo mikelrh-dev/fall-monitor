@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from entrega_v2.contracts import FloorPersistenceEvent, Observation, State
+from fallmonitor.contracts import FloorPersistenceEvent, Observation, State
 
 
 class TimerError(ValueError):

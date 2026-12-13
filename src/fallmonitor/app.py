@@ -11,26 +11,26 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from entrega_v2.config import Timing
-from entrega_v2.contracts import (
+from fallmonitor.config import Timing
+from fallmonitor.contracts import (
     FloorPersistenceEvent,
     FramePacket,
     Observation,
     State,
     Trace,
 )
-from entrega_v2.pose import PoseAdapter
-from entrega_v2.reglas import (
+from fallmonitor.pose import PoseAdapter
+from fallmonitor.reglas import (
     FloorTimer,
     GeometryEvaluator,
     TimerStatus,
     TimerUpdate,
 )
-from entrega_v2.reglas.configuracion import ShadowRuleSettings
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine, ShadowRuleUpdate
-from entrega_v2.reglas.resolucion_perfiles import PerfilResuelto, resolver_perfil
-from entrega_v2.source import FrameSource, FrameStatus
-from entrega_v2.telemetry import Telemetry, TelemetrySummary
+from fallmonitor.reglas.configuracion import ShadowRuleSettings
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine, ShadowRuleUpdate
+from fallmonitor.reglas.resolucion_perfiles import PerfilResuelto, resolver_perfil
+from fallmonitor.source import FrameSource, FrameStatus
+from fallmonitor.telemetry import Telemetry, TelemetrySummary
 
 # Espejo de `configs/demo_synthetic.json`, para que `demo` funcione también
 # desde una instalación que no lleve el árbol de configuración al lado.

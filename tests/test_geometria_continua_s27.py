@@ -9,9 +9,9 @@ bbox aspect 0.8) because classify_posture defaults differ (65 deg / 1.0).
 import math
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.clasificador_postura import Posture, classify_posture
-from entrega_v2.reglas.configuracion import PostureRuleSettings
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.clasificador_postura import Posture, classify_posture
+from fallmonitor.reglas.configuracion import PostureRuleSettings
 
 # COCO-17 indices used by rasgos_pose per side chain.
 _LEFT = (5, 11, 13, 15)   # shoulder, hip, knee, ankle

@@ -7,10 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.permanencia import TimerStatus
-from entrega_v2.reglas.permanencia_multi import PermanenciaMultiTrack
-from entrega_v2.reglas.postura import GeometryCriteria
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.permanencia import TimerStatus
+from fallmonitor.reglas.permanencia_multi import PermanenciaMultiTrack
+from fallmonitor.reglas.postura import GeometryCriteria
 
 SEG = 1_000_000_000
 DT = SEG // 8  # cadencia de la caché: 8 FPS

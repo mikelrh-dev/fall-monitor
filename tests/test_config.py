@@ -1,4 +1,4 @@
-"""Pruebas del validador de perfiles de `entrega_v2`.
+"""Pruebas del validador de perfiles de `fallmonitor`.
 
 Cubren el rechazo de campos ajenos al perfil de ejecución, los rangos de
 los umbrales de geometría y temporización, y la distinción entre perfil
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from entrega_v2.config import ConfigError, load_profile, verify_weights_hash
+from fallmonitor.config import ConfigError, load_profile, verify_weights_hash
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
 CONFIGS = RAIZ_PROYECTO / "configs"

@@ -1,4 +1,4 @@
-"""Interfaz de línea de comandos de `entrega_v2`.
+"""Interfaz de línea de comandos de `fallmonitor`.
 
 `doctor`, `demo`, `camera` y `bench` ejecutan trabajo real. `evaluate` lee
 artefactos ya anotados y produce un informe offline; no abre cámara ni carga
@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from entrega_v2.app import (
+from fallmonitor.app import (
     DEFAULT_DEMO_TIMING,
     Pipeline,
     format_bench_report,
@@ -29,21 +29,21 @@ from entrega_v2.app import (
     run_trace,
     timer_from_timing,
 )
-from entrega_v2.contracts import ContractError, read_trace
-from entrega_v2.config import (
+from fallmonitor.contracts import ContractError, read_trace
+from fallmonitor.config import (
     ConfigError,
     Profile,
     load_profile,
     verify_weights_hash,
 )
-from entrega_v2.evaluation import EvaluationError, evaluate_files
-from entrega_v2.pose import PoseAdapter
-from entrega_v2.reglas import (
+from fallmonitor.evaluation import EvaluationError, evaluate_files
+from fallmonitor.pose import PoseAdapter
+from fallmonitor.reglas import (
     CRITERIOS_AGNOSTICOS,
     GeometryCriteria,
     GeometryEvaluator,
 )
-from entrega_v2.source import FrameSource, FrameStatus, OpenCvBackend, SourceError
+from fallmonitor.source import FrameSource, FrameStatus, OpenCvBackend, SourceError
 
 EXIT_OK = 0
 EXIT_ERROR = 2
@@ -53,7 +53,7 @@ VERSION_PYTHON_MINIMA = (3, 12)
 
 def _construir_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="entrega_v2",
+        prog="fallmonitor",
         description=(
             "Detector local de permanencia en el suelo (prototipo TFG). "
             "Modo de prueba: no graba imágenes ni emite avisos operativos."

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from entrega_v2.app import (
+from fallmonitor.app import (
     DEFAULT_DEMO_TIMING,
     Pipeline,
     format_bench_report,
@@ -18,8 +18,8 @@ from entrega_v2.app import (
     run_trace,
     timer_from_timing,
 )
-from entrega_v2.config import load_profile
-from entrega_v2.contracts import (
+from fallmonitor.config import load_profile
+from fallmonitor.contracts import (
     Detection,
     FramePacket,
     Keypoint,
@@ -28,14 +28,14 @@ from entrega_v2.contracts import (
     Trace,
     read_trace,
 )
-from entrega_v2.pose import PoseAdapter
-from entrega_v2.reglas import (
+from fallmonitor.pose import PoseAdapter
+from fallmonitor.reglas import (
     FloorTimer,
     GeometryCriteria,
     GeometryEvaluator,
     TimerStatus,
 )
-from entrega_v2.source import CapturedImage, FrameSource, FrameStatus
+from fallmonitor.source import CapturedImage, FrameSource, FrameStatus
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
 CONFIGS = RAIZ_PROYECTO / "configs"

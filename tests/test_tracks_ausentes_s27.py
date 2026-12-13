@@ -16,22 +16,22 @@ for _path in (ROOT, ROOT / "src", ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import (
     FallRuleSettings,
     PostureRuleSettings,
     ShadowRuleSettings,
     StabilizationRuleSettings,
     TrackingRuleSettings,
 )
-from entrega_v2.reglas.evento_caida import (
+from fallmonitor.reglas.evento_caida import (
     CandidateTrace,
     FallDetector,
     FallStatus,
     MotionSample,
 )
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
 from experiments.s25_motor.trazar_cache_tracks import (
     configuracion_con_overlay,
     trazar_evento,

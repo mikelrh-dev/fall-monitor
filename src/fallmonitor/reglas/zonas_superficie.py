@@ -26,7 +26,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Mapping
 
-from entrega_v2.contracts import Detection, Observation, State
+from fallmonitor.contracts import Detection, Observation, State
 
 ZONA_SUELO = "suelo"
 

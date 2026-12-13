@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from entrega_v2.evaluation import EvaluationError, evaluate_files
+from fallmonitor.evaluation import EvaluationError, evaluate_files
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
 FIXTURES = RAIZ_PROYECTO / "tests" / "fixtures" / "evaluacion"

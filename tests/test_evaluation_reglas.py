@@ -1,10 +1,10 @@
 import unittest
 
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.clasificador_postura import classify_posture
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.evento_caida import FallEvent
-from entrega_v2.reglas.evaluation_rules import (
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.clasificador_postura import classify_posture
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.evento_caida import FallEvent
+from fallmonitor.reglas.evaluation_rules import (
     FallReference,
     evaluate_fall_events,
     evaluate_postures,

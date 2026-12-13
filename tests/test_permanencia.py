@@ -8,8 +8,8 @@ mantener las pruebas rápidas.
 
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint, Observation, State
-from entrega_v2.reglas import (
+from fallmonitor.contracts import Detection, Keypoint, Observation, State
+from fallmonitor.reglas import (
     FloorTimer,
     GeometryCriteria,
     GeometryEvaluator,

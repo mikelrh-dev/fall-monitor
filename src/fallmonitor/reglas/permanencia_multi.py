@@ -23,9 +23,9 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable, Mapping
 
-from entrega_v2.contracts import Detection, Observation, State
-from entrega_v2.reglas.permanencia import FloorTimer, TimerStatus, TimerUpdate
-from entrega_v2.reglas.postura import GeometryCriteria, GeometryEvaluator
+from fallmonitor.contracts import Detection, Observation, State
+from fallmonitor.reglas.permanencia import FloorTimer, TimerStatus, TimerUpdate
+from fallmonitor.reglas.postura import GeometryCriteria, GeometryEvaluator
 
 
 @dataclass(frozen=True)

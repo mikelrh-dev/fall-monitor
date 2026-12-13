@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.agrupacion_duplicadas import agrupar_duplicadas
+from fallmonitor.reglas.configuracion import (
     TrackingRuleSettings,
     shadow_rule_settings_from_mapping,
 )
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
 
 
 def _deteccion(caja, confianza, desplazamiento=(0.0, 0.0), visibles=17):

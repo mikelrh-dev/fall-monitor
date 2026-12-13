@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from unittest import mock
 
-from entrega_v2.contracts import FramePacket
-from entrega_v2.source import (
+from fallmonitor.contracts import FramePacket
+from fallmonitor.source import (
     CapturedImage,
     FrameSource,
     FrameStatus,

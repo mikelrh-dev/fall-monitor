@@ -7,7 +7,7 @@ from unittest.mock import patch
 import warnings
 from zipfile import ZipFile
 
-from entrega_v2.experimentacion.fuentes_video import (
+from fallmonitor.experimentacion.fuentes_video import (
     iter_urfall_frames,
     iter_video_frames,
     read_timestamp_table,

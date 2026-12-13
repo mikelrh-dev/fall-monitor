@@ -1,7 +1,7 @@
 import unittest
 
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.evento_caida import (
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.evento_caida import (
     FallDetector,
     FallEvent,
     FallStatus,
@@ -554,7 +554,7 @@ class FallDetectorTest(unittest.TestCase):
         self.assertEqual(candidate.status, FallStatus.NORMAL)
 
     def test_candidate_trace_paired_activation_and_confirmation(self):
-        from entrega_v2.reglas.evento_caida import CandidateTrace
+        from fallmonitor.reglas.evento_caida import CandidateTrace
 
         detector = FallDetector()
         candidate, confirmed = fall_sequence(detector)

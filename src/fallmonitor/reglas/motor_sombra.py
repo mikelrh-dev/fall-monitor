@@ -3,18 +3,18 @@
 from dataclasses import asdict, dataclass, replace
 from typing import Sequence
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas
-from entrega_v2.reglas.clasificador_postura import (
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.agrupacion_duplicadas import agrupar_duplicadas
+from fallmonitor.reglas.clasificador_postura import (
     Posture,
     PostureResult,
     classify_posture,
 )
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.reglas.configuracion import (
     PostureRuleSettings,
     ShadowRuleSettings,
 )
-from entrega_v2.reglas.evento_caida import (
+from fallmonitor.reglas.evento_caida import (
     CandidateTrace,
     FallDetector,
     FallEvent,
@@ -22,7 +22,7 @@ from entrega_v2.reglas.evento_caida import (
     FallUpdate,
     MotionSample,
 )
-from entrega_v2.reglas.seguimiento_postura import (
+from fallmonitor.reglas.seguimiento_postura import (
     MultiPersonTracker,
     PostureStabilizer,
     SinglePersonTracker,
@@ -436,7 +436,7 @@ class ShadowRuleEngine:
 
         if self._settings.tracking.primary_selection == "pose_quality":
             # Corrección C5 (opt-in): desempate por calidad de pose.
-            from entrega_v2.reglas.seleccion_primaria import elegir_primaria
+            from fallmonitor.reglas.seleccion_primaria import elegir_primaria
 
             primary = track_updates[
                 elegir_primaria(track_updates, modo="pose_quality")

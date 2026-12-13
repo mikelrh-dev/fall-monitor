@@ -3,9 +3,9 @@
 from dataclasses import dataclass, replace
 import math
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import (
     StabilizationRuleSettings,
     TrackingRuleSettings,
 )

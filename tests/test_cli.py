@@ -1,4 +1,4 @@
-"""Pruebas de la CLI de `entrega_v2` para la fase 1.
+"""Pruebas de la CLI de `fallmonitor` para la fase 1.
 
 Comprueban `doctor` y `demo` sin cámara, sin pesos reales y sin backend de
 visión, además de los códigos de salida y el rechazo de trazas inválidas.
@@ -14,11 +14,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from entrega_v2.app import BenchReport
-from entrega_v2.cli import EXIT_ERROR, EXIT_OK, main
-from entrega_v2.contracts import State, read_trace
-from entrega_v2.evaluation import evaluate_files
-from entrega_v2.source import FrameStatus
+from fallmonitor.app import BenchReport
+from fallmonitor.cli import EXIT_ERROR, EXIT_OK, main
+from fallmonitor.contracts import State, read_trace
+from fallmonitor.evaluation import evaluate_files
+from fallmonitor.source import FrameStatus
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
 CONFIGS = RAIZ_PROYECTO / "configs"
@@ -258,12 +258,12 @@ class CameraYBenchValidacionTest(unittest.TestCase):
         )
 
         with mock.patch(
-            "entrega_v2.cli._perfil_y_pesos_verificados",
+            "fallmonitor.cli._perfil_y_pesos_verificados",
             return_value=(SimpleNamespace(profile_id="sala-prueba"), "a" * 64),
         ), mock.patch(
-            "entrega_v2.cli._pipeline_de_camara", return_value=pipeline
+            "fallmonitor.cli._pipeline_de_camara", return_value=pipeline
         ) as crear_pipeline, mock.patch(
-            "entrega_v2.cli.run_camera", return_value=0
+            "fallmonitor.cli.run_camera", return_value=0
         ):
             argumentos = [
                 "camera",
@@ -320,12 +320,12 @@ class CameraYBenchValidacionTest(unittest.TestCase):
             return 2
 
         with mock.patch(
-            "entrega_v2.cli._perfil_y_pesos_verificados",
+            "fallmonitor.cli._perfil_y_pesos_verificados",
             return_value=(SimpleNamespace(profile_id="sala-prueba"), "a" * 64),
         ), mock.patch(
-            "entrega_v2.cli._pipeline_de_camara", return_value=pipeline
+            "fallmonitor.cli._pipeline_de_camara", return_value=pipeline
         ), mock.patch(
-            "entrega_v2.cli.run_camera", side_effect=run_falso
+            "fallmonitor.cli.run_camera", side_effect=run_falso
         ):
             codigo, salida, _ = ejecutar(
                 [
@@ -350,7 +350,7 @@ class CameraYBenchValidacionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as carpeta:
             pesos = Path(carpeta) / "pesos.pt"
             pesos.write_bytes(b"pesos")
-            with mock.patch("entrega_v2.cli.OpenCvBackend") as backend:
+            with mock.patch("fallmonitor.cli.OpenCvBackend") as backend:
                 codigo, _, errores = ejecutar(
                     [
                         "camera",
@@ -371,7 +371,7 @@ class CameraYBenchValidacionTest(unittest.TestCase):
             pesos = Path(carpeta) / "pesos.pt"
             pesos.write_bytes(b"no coinciden con el hash")
             perfil = perfil_con_pesos(Path(carpeta), "0" * 64)
-            with mock.patch("entrega_v2.cli.OpenCvBackend") as backend:
+            with mock.patch("fallmonitor.cli.OpenCvBackend") as backend:
                 codigo, _, errores = ejecutar(
                     [
                         "camera",
@@ -392,7 +392,7 @@ class CameraYBenchValidacionTest(unittest.TestCase):
             pesos = Path(carpeta) / "pesos.pt"
             pesos.write_bytes(b"pesos")
             salida = Path(carpeta) / "informe.txt"
-            with mock.patch("entrega_v2.cli.OpenCvBackend") as backend:
+            with mock.patch("fallmonitor.cli.OpenCvBackend") as backend:
                 codigo, _, errores = ejecutar(
                     [
                         "bench",
@@ -421,7 +421,7 @@ class CameraYBenchValidacionTest(unittest.TestCase):
             perfil = perfil_con_pesos(Path(carpeta), sha)
             salida = Path(carpeta) / "informe.txt"
             salida.write_text("informe previo", encoding="utf-8")
-            with mock.patch("entrega_v2.cli.OpenCvBackend") as backend:
+            with mock.patch("fallmonitor.cli.OpenCvBackend") as backend:
                 codigo, _, errores = ejecutar(
                     [
                         "bench",
@@ -450,9 +450,9 @@ class CameraYBenchValidacionTest(unittest.TestCase):
             perfil = perfil_con_pesos(Path(carpeta), sha)
             url = "http://192.168.1.139:8080/video"
             with mock.patch(
-                "entrega_v2.cli.PoseAdapter.from_weights"
-            ), mock.patch("entrega_v2.cli.OpenCvBackend") as backend, mock.patch(
-                "entrega_v2.cli.run_camera", return_value=0
+                "fallmonitor.cli.PoseAdapter.from_weights"
+            ), mock.patch("fallmonitor.cli.OpenCvBackend") as backend, mock.patch(
+                "fallmonitor.cli.run_camera", return_value=0
             ):
                 codigo, salida, errores = ejecutar(
                     [
@@ -624,15 +624,15 @@ class RegistroDeAvisosTest(unittest.TestCase):
             )
 
             with mock.patch(
-                "entrega_v2.cli._perfil_y_pesos_verificados",
+                "fallmonitor.cli._perfil_y_pesos_verificados",
                 return_value=(
                     SimpleNamespace(profile_id="sala-prueba"),
                     "a" * 64,
                 ),
             ), mock.patch(
-                "entrega_v2.cli._pipeline_de_camara", return_value=pipeline
+                "fallmonitor.cli._pipeline_de_camara", return_value=pipeline
             ), mock.patch(
-                "entrega_v2.cli.run_camera", side_effect=run_falso
+                "fallmonitor.cli.run_camera", side_effect=run_falso
             ):
                 codigo, salida, errores = ejecutar(
                     [
@@ -673,9 +673,9 @@ class RegistroDeAvisosTest(unittest.TestCase):
             avisos = Path(carpeta) / "avisos.json"
             avisos.write_text("registro previo", encoding="utf-8")
             with mock.patch(
-                "entrega_v2.cli._perfil_y_pesos_verificados"
+                "fallmonitor.cli._perfil_y_pesos_verificados"
             ) as validar, mock.patch(
-                "entrega_v2.cli.run_camera"
+                "fallmonitor.cli.run_camera"
             ) as ejecutar_camara:
                 codigo, _, errores = ejecutar(
                     [

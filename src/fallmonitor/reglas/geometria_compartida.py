@@ -8,8 +8,8 @@ posturas: solo representa el cuerpo con la misma geometría para todos.
 
 from dataclasses import dataclass
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.rasgos_pose import PoseFeatures, extract_pose_features
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.rasgos_pose import PoseFeatures, extract_pose_features
 
 
 @dataclass(frozen=True)

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Protocol
 
-from entrega_v2.contracts import FramePacket
+from fallmonitor.contracts import FramePacket
 
 
 class SourceError(RuntimeError):

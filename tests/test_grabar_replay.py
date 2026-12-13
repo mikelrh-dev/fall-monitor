@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 
 import grabar_replay  # noqa: E402
 import reproducir_replay  # noqa: E402
-from entrega_v2.contracts import Detection, Keypoint  # noqa: E402
+from fallmonitor.contracts import Detection, Keypoint  # noqa: E402
 from tests.test_motor_simple import de_pie, tumbado  # noqa: E402
 
 DT = 66_666_667

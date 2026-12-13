@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
 
-from entrega_v2.contracts import Detection
+from fallmonitor.contracts import Detection
 
 
 CACHE_SCHEMA_VERSION = 1

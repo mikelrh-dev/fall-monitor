@@ -1,21 +1,21 @@
 import unittest
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import (
     FallRuleSettings,
     ShadowRuleSettings,
     StabilizationRuleSettings,
     TrackingRuleSettings,
 )
-from entrega_v2.reglas.evento_caida import (
+from fallmonitor.reglas.evento_caida import (
     FallDetector,
     FallEvent,
     FallStatus,
     FallUpdate,
     MotionSample,
 )
-from entrega_v2.reglas.motor_sombra import ShadowRuleEngine
+from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
 
 
 def lying_detection():
@@ -311,7 +311,7 @@ class ShadowRuleEngineTest(unittest.TestCase):
         self.assertIsNone(pending)
 
     def test_motion_sample_override_estabilizada_y_default_cruda(self):
-        from entrega_v2.reglas.clasificador_postura import classify_posture
+        from fallmonitor.reglas.clasificador_postura import classify_posture
 
         engine = ShadowRuleEngine()
         deteccion = lying_detection()
@@ -339,8 +339,8 @@ class ShadowRuleEngineTest(unittest.TestCase):
             TrackingRuleSettings(detector_use_stabilized_posture="si")
 
     def test_herencia_episodica_adopta_cerca_y_rechaza_lejos_o_tarde(self):
-        from entrega_v2.reglas.motor_sombra import _TrackContext
-        from entrega_v2.reglas.seguimiento_postura import PostureStabilizer
+        from fallmonitor.reglas.motor_sombra import _TrackContext
+        from fallmonitor.reglas.seguimiento_postura import PostureStabilizer
 
         engine = ShadowRuleEngine(
             settings=ShadowRuleSettings(

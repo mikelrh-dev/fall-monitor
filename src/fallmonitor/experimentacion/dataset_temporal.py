@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from typing import Any, Callable, Iterable, Mapping
 
-from entrega_v2.experimentacion.predicciones import sampled_frames
+from fallmonitor.experimentacion.predicciones import sampled_frames
 
 
 TEMPORAL_DATASET_SCHEMA_VERSION = 1

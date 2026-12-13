@@ -26,8 +26,8 @@ for _ruta in (RAIZ_ENTREGA / "src", RAIZ_ENTREGA / "scripts"):
 
 import cv2  # noqa: E402
 
-from entrega_v2.contracts import Detection, FramePacket, Keypoint  # noqa: E402
-from entrega_v2.pose import PoseAdapter  # noqa: E402
+from fallmonitor.contracts import Detection, FramePacket, Keypoint  # noqa: E402
+from fallmonitor.pose import PoseAdapter  # noqa: E402
 from probar_web import _MuestreadorVideo  # noqa: E402
 
 

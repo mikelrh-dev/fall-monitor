@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from entrega_v2.experimentacion.dataset_temporal import (
+from fallmonitor.experimentacion.dataset_temporal import (
     TemporalDatasetSettings,
     write_temporal_dataset_manifest,
     write_event_dataset,

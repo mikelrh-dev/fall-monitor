@@ -7,8 +7,8 @@ de evidencia.
 
 import unittest
 
-from entrega_v2.contracts import FramePacket
-from entrega_v2.telemetry import Telemetry, TelemetryError
+from fallmonitor.contracts import FramePacket
+from fallmonitor.telemetry import Telemetry, TelemetryError
 
 
 def paquete(frame_id, event_ns=1_000_000_000, received_ns=5_000_000_000):

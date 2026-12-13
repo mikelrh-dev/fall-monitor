@@ -18,19 +18,19 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from entrega_v2.experimentacion.dataset_temporal import (  # noqa: E402
+from fallmonitor.experimentacion.dataset_temporal import (  # noqa: E402
     TemporalDatasetSettings,
     temporal_dataset_id,
     write_temporal_dataset_manifest,
     write_event_dataset,
 )
-from entrega_v2.experimentacion.fuentes_video import (  # noqa: E402
+from fallmonitor.experimentacion.fuentes_video import (  # noqa: E402
     iter_event_frames,
     read_timestamp_table,
     source_files_sha256,
     urfall_source_coverage,
 )
-from entrega_v2.experimentacion.predicciones import (  # noqa: E402
+from fallmonitor.experimentacion.predicciones import (  # noqa: E402
     load_video_events,
     manifest_events_sha256,
     sampled_frames,

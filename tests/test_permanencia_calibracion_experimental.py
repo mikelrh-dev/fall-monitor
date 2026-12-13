@@ -7,8 +7,8 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "experiments" / "permanencia"))
 
-from entrega_v2.contracts import Detection, Keypoint, State
-from entrega_v2.reglas.postura import GeometryEvaluator
+from fallmonitor.contracts import Detection, Keypoint, State
+from fallmonitor.reglas.postura import GeometryEvaluator
 import calibrar_permanencia as calibracion
 
 

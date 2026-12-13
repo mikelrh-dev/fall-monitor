@@ -1,6 +1,6 @@
 """Read-only projection of the shadow engine output for the web viewer."""
 
-from entrega_v2.reglas.motor_sombra import ShadowRuleUpdate, ShadowRuleEngine
+from fallmonitor.reglas.motor_sombra import ShadowRuleUpdate, ShadowRuleEngine
 
 
 def serializar_diagnostico(

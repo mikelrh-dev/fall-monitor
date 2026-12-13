@@ -1,4 +1,4 @@
-"""Contratos de datos compartidos por el núcleo de `entrega_v2`.
+"""Contratos de datos compartidos por el núcleo de `fallmonitor`.
 
 Este módulo fija las estructuras de S2 (`FramePacket`, detecciones,
 `Observation` y evento de permanencia) y el lector de trazas sintéticas en

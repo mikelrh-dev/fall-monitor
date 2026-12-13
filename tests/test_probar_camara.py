@@ -33,7 +33,7 @@ class MainCamaraFalsaTest(unittest.TestCase):
     def test_main_usa_instante_de_captura_y_resumenifica_descartados(self):
         import numpy as np
 
-        from entrega_v2.contracts import State
+        from fallmonitor.contracts import State
 
         frame = np.zeros((8, 8, 3), dtype="uint8")
         instante_captura = 123_456_789_000
@@ -104,7 +104,7 @@ class MainCamaraFalsaTest(unittest.TestCase):
                 lambda args, bilateral_sombra=False: SimpleNamespace(
                     actualizar=lambda *a, **k: {}
                 ),
-            ), mock.patch("entrega_v2.pose.PoseAdapter") as pose:
+            ), mock.patch("fallmonitor.pose.PoseAdapter") as pose:
                 pose.from_weights.return_value = object()
                 with redirect_stdout(salida):
                     codigo = probar_camara.main(

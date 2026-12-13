@@ -3,13 +3,13 @@
 import unittest
 from unittest import mock
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas, es_duplicada
-from entrega_v2.reglas.configuracion import (
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.agrupacion_duplicadas import agrupar_duplicadas, es_duplicada
+from fallmonitor.reglas.configuracion import (
     TrackingRuleSettings,
     shadow_rule_settings_from_mapping,
 )
-import entrega_v2.reglas.motor_sombra as motor_sombra
+import fallmonitor.reglas.motor_sombra as motor_sombra
 
 
 def _det(caja, conf, dx=0.0, dy=0.0, visibles=17, kconf=0.9):

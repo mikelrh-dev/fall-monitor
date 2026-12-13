@@ -8,9 +8,9 @@ never invented: only real LYING MotionSamples accumulate. Off by default.
 
 import unittest
 
-from entrega_v2.reglas.clasificador_postura import Posture
-from entrega_v2.reglas.configuracion import FallRuleSettings
-from entrega_v2.reglas.evento_caida import FallDetector, FallStatus, MotionSample
+from fallmonitor.reglas.clasificador_postura import Posture
+from fallmonitor.reglas.configuracion import FallRuleSettings
+from fallmonitor.reglas.evento_caida import FallDetector, FallStatus, MotionSample
 
 S = 1_000_000_000
 

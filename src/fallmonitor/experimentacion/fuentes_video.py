@@ -10,7 +10,7 @@ from typing import Any, Callable, Iterator, Mapping
 import warnings
 from zipfile import ZipFile
 
-from entrega_v2.experimentacion.predicciones import sampled_frames, sha256_file
+from fallmonitor.experimentacion.predicciones import sampled_frames, sha256_file
 
 
 _URFALL_FRAME_NUMBER = re.compile(r"-(\d+)$")

@@ -5,7 +5,7 @@ con cajas, keypoints, estado y avisos. No graba imágenes ni escribe ficheros.
 
 Uso típico desde la raíz del repo:
 
-    python entrega_v2/scripts/probar_camara.py \
+    python fallmonitor/scripts/probar_camara.py \
         --pesos models/pesos/yolo26s-pose.pt \
         --url http://192.168.1.139:8080/video
 
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
               f"{negociado[0]:.1f} fps (objetivo de decisión: "
               f"{args.fps_objetivo:g} fps)")
 
-    from entrega_v2.pose import PoseAdapter
+    from fallmonitor.pose import PoseAdapter
 
     try:
         adaptador = PoseAdapter.from_weights(args.pesos)
@@ -325,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
                     cv2.putText(mostrado, _texto, (8, _alto_img - 30 + _i * 18),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                                 (255, 255, 0), 2, cv2.LINE_AA)
-                cv2.imshow("entrega_v2 - prueba con camara", mostrado)
+                cv2.imshow("fallmonitor - prueba con camara", mostrado)
                 tecla = cv2.waitKey(1) & 0xFF
                 if tecla in (ord("q"), 27):
                     break

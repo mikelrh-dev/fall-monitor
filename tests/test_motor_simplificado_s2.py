@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from entrega_v2.reglas.configuracion import load_shadow_rule_settings
+from fallmonitor.reglas.configuracion import load_shadow_rule_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "configs/candidata_h6_equilibrado_estatico_sentado_d005_agrupado_dedup_experimental.json"

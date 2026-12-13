@@ -12,8 +12,8 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.postura import intersection_over_union
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.postura import intersection_over_union
 
 # Confianza mínima para que un keypoint cuente como evidencia común. Es un
 # criterio de agrupación, no el umbral de postura del perfil.

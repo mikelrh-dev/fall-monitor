@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import preparar_dataset_temporal as prepare_dataset
-from entrega_v2.experimentacion.dataset_temporal import TemporalDatasetSettings
+from fallmonitor.experimentacion.dataset_temporal import TemporalDatasetSettings
 
 
 class TemporalDatasetCliTest(unittest.TestCase):

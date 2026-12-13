@@ -3,9 +3,9 @@
 import unittest
 from pathlib import Path
 
-from entrega_v2.contracts import Detection, Keypoint
-from entrega_v2.reglas.configuracion import load_shadow_rule_settings
-from entrega_v2.reglas.motor_simple import SimpleRuleEngine
+from fallmonitor.contracts import Detection, Keypoint
+from fallmonitor.reglas.configuracion import load_shadow_rule_settings
+from fallmonitor.reglas.motor_simple import SimpleRuleEngine
 
 RAIZ = Path(__file__).resolve().parents[1]
 DT = 66_666_667

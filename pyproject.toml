@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "entrega-v2"
+name = "fallmonitor"
 version = "0.1.0"
 description = "Detector local de permanencia en el suelo para el TFG (prototipo)"
 readme = "README.md"
@@ -13,7 +13,8 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
-entrega-v2 = "entrega_v2.cli:main"
+fallmonitor = "fallmonitor.cli:main"
+entrega-v2 = "fallmonitor.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

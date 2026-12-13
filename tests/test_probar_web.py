@@ -336,8 +336,8 @@ class DibujoProporcionalTest(unittest.TestCase):
     def test_panel_no_tapa_el_fotograma_pequeno(self):
         import numpy as np
 
-        from entrega_v2.contracts import Detection, Keypoint, Observation, State
-        from entrega_v2.reglas.permanencia import TimerStatus, TimerUpdate
+        from fallmonitor.contracts import Detection, Keypoint, Observation, State
+        from fallmonitor.reglas.permanencia import TimerStatus, TimerUpdate
         from visor_comun import ResultadoFrame
 
         puntos = tuple(Keypoint(x=160.0, y=120.0, confidence=0.9) for _ in range(17))
@@ -477,7 +477,7 @@ class MuestreadorVideoTest(unittest.TestCase):
         self.assertEqual(seleccionados[2][0], 8)
 
     def test_equivale_a_sampled_frames_en_secuencia_irregular(self):
-        from entrega_v2.experimentacion.predicciones import sampled_frames
+        from fallmonitor.experimentacion.predicciones import sampled_frames
 
         posiciones = [0.0, 10.0, 90.0, 130.0, 131.0, 260.0, 500.0, 501.0, 502.0, 1000.0, 1120.0, 2000.0]
         muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
@@ -758,7 +758,7 @@ class CamaraWebInstanteTest(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from entrega_v2.contracts import State
+        from fallmonitor.contracts import State
 
         frame = np.zeros((8, 8, 3), dtype="uint8")
         inicio_video = 1000.0

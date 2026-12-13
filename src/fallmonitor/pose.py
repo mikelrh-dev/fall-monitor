@@ -19,7 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol
 
-from entrega_v2.contracts import Detection, FramePacket, Keypoint
+from fallmonitor.contracts import Detection, FramePacket, Keypoint
 
 
 class PoseError(RuntimeError):

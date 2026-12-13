@@ -7,9 +7,9 @@ completo, así que no hay polígonos que probar.
 
 import unittest
 
-from entrega_v2.config import GeometryThresholds
-from entrega_v2.contracts import Detection, Keypoint, State
-from entrega_v2.reglas import (
+from fallmonitor.config import GeometryThresholds
+from fallmonitor.contracts import Detection, Keypoint, State
+from fallmonitor.reglas import (
     GeometryCriteria,
     GeometryError,
     GeometryEvaluator,

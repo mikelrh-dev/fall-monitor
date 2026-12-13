@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from entrega_v2.experimentacion.prediction_cache import write_prediction_event
+from fallmonitor.experimentacion.prediction_cache import write_prediction_event
 
 
 class PredictionCacheWriterTest(unittest.TestCase):

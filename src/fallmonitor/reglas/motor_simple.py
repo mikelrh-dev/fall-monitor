@@ -17,28 +17,28 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from typing import Sequence
 
-from entrega_v2.contracts import Detection
-from entrega_v2.reglas.agrupacion_duplicadas import agrupar_duplicadas
-from entrega_v2.reglas.filtro_estatico import FiltroEstaticoPistas
-from entrega_v2.reglas.clasificador_postura import (
+from fallmonitor.contracts import Detection
+from fallmonitor.reglas.agrupacion_duplicadas import agrupar_duplicadas
+from fallmonitor.reglas.filtro_estatico import FiltroEstaticoPistas
+from fallmonitor.reglas.clasificador_postura import (
     Posture,
     PostureResult,
     classify_posture,
 )
-from entrega_v2.reglas.configuracion import ShadowRuleSettings
-from entrega_v2.reglas.evento_caida import (
+from fallmonitor.reglas.configuracion import ShadowRuleSettings
+from fallmonitor.reglas.evento_caida import (
     CandidateTrace,
     FallEvent,
     FallStatus,
     FallUpdate,
 )
-from entrega_v2.reglas.motor_sombra import (
+from fallmonitor.reglas.motor_sombra import (
     AbsentTrackTrace,
     ShadowRuleUpdate,
     TrackRuleUpdate,
     _bbox_area,
 )
-from entrega_v2.reglas.seguimiento_postura import (
+from fallmonitor.reglas.seguimiento_postura import (
     MultiPersonTracker,
     PostureStabilizer,
     StabilizedPosture,
