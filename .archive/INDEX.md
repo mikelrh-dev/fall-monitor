@@ -54,6 +54,20 @@ mención narrativa en `odd/tasks/fall-rule-engine.md`). Restauración:
 | `configs/provisional_train_calibration_stage13_timing.json` | `.archive/configs/provisional_train_calibration_stage13_timing.json` | Idem, etapa 13 timing |
 | `configs/provisional_train_calibration_stage13b_frontier.json` | `.archive/configs/provisional_train_calibration_stage13b_frontier.json` | Idem, etapa 13b frontier |
 
+## Lote 2 — documentación histórica y scripts de diagnóstico (2026-12-13)
+
+Verificado con `git grep` en todo el repo: cero referencias de ejecución
+(`.py/.bat/.json`) a estos ficheros desde fuera del lote. Cuatro docs con
+sí referencias de ejecución quedan en su sitio (ver dudosos). Restauración:
+`git mv .archive/<ruta> <ruta>` por fichero o revert del commit del lote.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `docs/AUDITORIA_ESTADO_PROYECTO.md`, `docs/AUDITORIA_OLEADA0.md`, `docs/AUDITORIA_OLEADAS_1_7.md`, `docs/FASE4_MODELO_DEFINITIVO.md`, `docs/FASE5_COMPARATIVA_NANOS.md`, `docs/FASE6_DIAGNOSTICO_RECALIBRACION.md`, `docs/EXPERIMENTACION_TEMPORAL.md`, `docs/OPTIMIZACION_S25.md`, `docs/PLAN_AUDITORIA.md`, `docs/PLAN_AUTONOMO_S40_S52.md`, `docs/PLAN_INTEGRACION_RUNTIME.md`, `docs/PLAN_MAESTRO.md`, `docs/PLAN_MAESTRO_S40_S52.md`, `docs/PLAN_NOCTURNO.md`, `docs/PROTOCOLO_EJECUCION.md`, `docs/PROTOCOLO_S40_S52.md`, `docs/PROGRESO_S40_S52.md`, `docs/S27_RESULTADOS.md`, `docs/S39_INFORME_CONSOLIDADO.md`, `docs/S50_CONSOLIDACION.md`, `docs/S52_INFORME_CONSOLIDADO.md` (21) | `.archive/docs/` (mismo nombre) | Auditorías/planes superados de oleadas anteriores; sin referencias de ejecución; la verdad vigente vive en README/MOTOR_BASELINE/logbooks |
+| `scripts/diagnosticar_cache_train.py` + `data/manifests/diagnostico_eventos_train.csv` | `.archive/scripts/` + `.archive/data/manifests/` | Pareja histórica de diagnóstico de la caché clásica 8 FPS (`b2c1b714`); el script escribe ese CSV; sin uso en tests ni rutas habituales |
+| `scripts/seleccionar_eventos_diagnostico.py` | `.archive/scripts/seleccionar_eventos_diagnostico.py` | Selección provisional de eventos para diagnóstico visual (caché antigua); sin referencias entrantes |
+| `configs/provisional_train_multitrack_real_2026-12-11.json` | `.archive/configs/provisional_train_multitrack_real_2026-12-11.json` | Perfil provisional multitrack superado; solo menciones narrativas en docs/odd |
+
 ## Explícitamente NO archivado en el lote 1 (dudoso)
 
 - `experiments/motor_simplificado/` (62): scripts internos con referencias
@@ -61,8 +75,16 @@ mención narrativa en `odd/tasks/fall-rule-engine.md`). Restauración:
   la reproducibilidad de la evaluación expansion120. Se revisa en un lote
   posterior con análisis de referencias salientes.
 - Cadena `experiments/s41…s49`: referencias cruzadas entre grupos y desde
-  `experiments/h6_alta_frecuencia/permanencia_h6.py` (s41) — solo el
-  subgrupo completo tendría sentido, pendiente de leer cabeceras.
+  `experiments/h6_alta_frecuencia/permanencia_h6.py` (s41). Cabeceras leídas:
+  s44 importa `mil_s43` y lee `experiments/s43/salidas/features_e66d.npz`;
+  s46 lee salidas de s41; s49 reutiliza el protocolo de s41 y un overlay de
+  s29. No se mueven sueltos: o lote conjunto futuro (restaurando el árbol
+  para ejecutarlos) o se quedan.
+- Docs con referencias de ejecución (verificado por `git grep`):
+  `docs/DIAGNOSTICO_VISOR_WEB.md` (desde `scripts/visor_comun.py`),
+  `docs/EVALUACION.md` (desde `src/entrega_v2/evaluation.py`),
+  `docs/INFORME_PROGRESO.md` (desde tests),
+  `docs/PROPUESTAS_ESTRUCTURALES_S26.md` (desde scripts de s27).
 - `docs/entrega_academica/ESTADO_FASE0.md` y el logbook vigente en
   `odd/tasks/`: son documentación actual de la entrega (el censo los marcó
   por falta de referencias entrantes, que no es criterio de archivado).
