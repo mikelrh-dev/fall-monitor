@@ -24,6 +24,7 @@ from pathlib import Path
 from visor_comun import (
     LectorSinBuffer,
     Procesador,
+    ResultadoFrame,
     SuavizadorDibujo,
     agregar_argumentos_comunes,
     aviso_de_salida,
@@ -162,8 +163,16 @@ def main(argv: list[str] | None = None) -> int:
     # los textos usan el tiempo relativo a este origen (los deltas internos
     # del motor no cambian).
     origen_ns = time.monotonic_ns()
-    periodo_s = 1.0 / args.fps_objetivo if args.fps_objetivo > 0 else 0.0
-    siguiente_turno = inicio
+    # Rejilla de seleccion por timestamp de captura (misma semantica que la
+    # web): se procesa ~1 frame por intervalo objetivo, sin rafagas tras un
+    # retraso. El motor ve la misma cadencia que en los videos.
+    from fractions import Fraction
+
+    intervalo_ns = (
+        Fraction(1_000_000_000, 1) / Fraction(str(args.fps_objetivo))
+        if args.fps_objetivo > 0 else None
+    )
+    siguiente_rel_ns = Fraction(0)
     ultima_secuencia = lector.secuencia
 
     try:
@@ -183,6 +192,12 @@ def main(argv: list[str] | None = None) -> int:
             fallos_seguidos = 0
 
             event_ns = _instante_evento(lector)
+            if intervalo_ns is not None:
+                rel_ns = max(0, event_ns - origen_ns)
+                if Fraction(rel_ns) + Fraction(1, 2) < siguiente_rel_ns:
+                    continue  # fuera de la rejilla: se descarta al leer
+                while siguiente_rel_ns <= rel_ns:
+                    siguiente_rel_ns += intervalo_ns
             permanencia_todos = {}
             try:
                 resultado = procesador.procesar(
@@ -274,6 +289,13 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 print(f"  {resultado.observacion.state.value} (legacy){motivo}")
 
+            if getattr(motor_sombra, "filtro_activo", False):
+                # Dibujo coherente con la web: solo detecciones visibles
+                # (las sospechosas iniciales retenidas aun se procesan).
+                resultado = ResultadoFrame(
+                    motor_sombra.detecciones_visibles,
+                    resultado.observacion, resultado.actualizacion)
+
             if not args.sin_ventana:
                 transcurrido = max(time.perf_counter() - inicio, 1e-6)
                 mostrado = dibujar_resultado(
@@ -320,14 +342,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.duracion_s and time.perf_counter() - inicio >= args.duracion_s:
                 break
 
-            if periodo_s:
-                siguiente_turno += periodo_s
-                espera = siguiente_turno - time.perf_counter()
-                if espera > 0:
-                    time.sleep(espera)
-                else:
-                    # Un retraso no se recupera con una ráfaga.
-                    siguiente_turno = time.perf_counter()
+            # Sin sleep por reloj de pared: la rejilla por timestamp ya
+            # descarta los frames intermedios al leer (como en la web).
     except KeyboardInterrupt:
         print("\ncámara: detenida por el operador")
     finally:
