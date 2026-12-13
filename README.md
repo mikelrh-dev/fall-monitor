@@ -97,21 +97,38 @@ Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el mo
 
 Entre la primera versión del motor y esta entrega hubo una etapa larga de laboratorio en la que probé mecanismos y la mayoría no pasó su puerta. Los que sí quedaron cableados en el acumulativo fueron pocos y con evidencia mixta; el resto quedó como experimento apagado o directamente descartado:
 
-| Fase | Qué probé | Veredicto |
-|---|---|---|
-| S53–S55 | Anclas con telemetría y agrupación de detecciones duplicadas | Cableada apagada por defecto: solapamientos −33 %, 0 TP perdidos en C2 |
-| S54 | Separar flexión de caída por cadera/rodilla | Negativa: el mejor punto perdía 7 TP por eliminar 3 FP |
-| S58 | Zonas de superficie cama/sofá como contexto | Mecanismo completado sin calibrar: faltaba la sesión física para validarlo |
-| S59–S63 | Clasificadores ML sobre la pose: MIL, GRU, TCN y fusión | Ranking MIL estable; GRU, TCN y fusión negativos para utilidad conjunta en ambas particiones |
-| S64 | Retención y agrupación bajo degradación | Sin adopción: la degradación sub-4/burst seguía perdiendo observaciones |
+- **Duplicados (S53–S55):** agrupación de detecciones cableada pero apagada por defecto. Solapamientos −33 %, 0 TP perdidos en C2.
+- **Flexión (S54):** negativa. El mejor punto perdía 7 TP por eliminar 3 FP.
+- **Superficies (S58):** mecanismo completado sin calibrar. Faltaba la sesión física para validarlo.
+- **ML y secuenciales (S59–S63):** ranking MIL estable; GRU, TCN y fusión negativos para utilidad conjunta en ambas particiones.
+- **Robustez (S64):** sin adopción. La degradación sub-4/burst seguía perdiendo observaciones.
 
 El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se midió sobre la caché de train con el YOLO entrenado en ese mismo reparto, sin validación independiente, y las dos pruebas que faltaban —webcam física y validación reservada— quedaron expresamente sin ejecutar. La segunda es de método: ninguno de esos mecanismos entró en el motor simplificado sin pasar antes una puerta medida en ambas particiones.
 
+Lo que sigue es esa criba contada con sus dos experimentos ejecutados, pero hay una capa previa que conviene fijar antes: de dónde vienen los eventos que todo esto mide.
+
 Lo cerré también a la cadencia actual. Re-ejecuté MIL y la GRU a 15 FPS con el motor de hoy, como experimento nuevo y separado de los veredictos a 8 FPS: la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor, y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor.
 
-![Comparativa MIL: medianas AUPRC publicadas a 8 FPS frente a la extensión ejecutada a 15 FPS, por familia y partición](docs/readme-assets/mil15_vs_publicado.png)
+![Comparativa MIL pareada: círculos = medianas publicadas a 8 FPS, puntos = extensión a 15 FPS, por familia y partición; casi todos los deltas son negativos](docs/readme-assets/mil15_puntos.png)
 
 *Extensión a 15 FPS frente a lo publicado a 8 FPS, por familia y partición.*
+
+## De dónde vienen los datos
+
+Las métricas de este documento no salen de vídeos inventados: salen de una caché de predicciones sobre 670 eventos de train (`data/manifests/splits_v4.csv`), con detecciones de `best.pt` a 1280. Por fuente, los 652 binarios se reparten así (desglose de la Fase 4):
+
+| Fuente | Eventos binarios | Qué es |
+|---|---:|---|
+| FallVision | 321 | Caídas y actividades cotidianas en vídeo |
+| MCFD | 120 | Cámaras múltiples en sala (todas las cámaras de un chute van al mismo split) |
+| Le2i | 107 | Caídas escenificadas en cuatro escenarios (hogar, cafetería, oficina, aula); [página oficial UBFC/ImViA](https://search-data.ubfc.fr/imvia/FR-13002091000019-2024-04-09_Fall-Detection-Dataset.html) |
+| GMDCSA24 | 75 | Caídas y ADL de sujetos grabados en sala |
+| URFall | 23 (+18 mixtos) | Secuencias de la Universidad de Rzeszów; [página oficial](https://fenix.ur.edu.pl/mkepski/ds/uf.html) |
+| EDF | 6 | Escenas de caída del conjunto EDF |
+
+El reparto es por evento completo, nunca por fotograma: si las cámaras de un mismo chute cayeran en splits distintos, el modelo vería en train casi el mismo vídeo que en val. Los 18 mixtos de URFall quedan fuera de las métricas binarias porque su etiqueta no es defendible como caída o no-caída sin inventarla.
+
+Las características que usaron los experimentos ML salen del mismo sitio que las reglas: 147 agregados causales por ventana (fracciones de postura, transiciones, persistencias, series de ángulos y alturas relativas) definidos en el extractor archivado `experiments/temporal_classifier/caracteristicas.py`, calculados desde el mismo clasificador de postura del motor. Por eso heredan sus errores: si la postura ya se equivocó, la feature nace equivocada. El protocolo completo de particiones está en [`docs/EVALUACION.md`](docs/EVALUACION.md); su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
 
 ## La revisión que me obligó a parar
 
@@ -127,13 +144,29 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 |---|---|---|
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
-| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay de arriba y de los lanzadores. Y un aviso que me costó aceptar: en la Fase 4 (S24), con el motor congelado y la misma caché de train a 8 FPS, este definitivo **no superó** al provisional (`best_old.pt`): 341 TP/58 FP y recall 0,868 frente a 352/60 y 0,896, con la pérdida concentrada en FallVision. Ojo al régimen: son 8 FPS, `conf=0,25` y el motor de sombra congelado —no el replay a 15 FPS de arriba—, y es resultado en train (ambos pesos se entrenaron en ese reparto), no una medida de generalización. La procedencia completa está en el `models/LEEME.md` y el `docs/FASE4_MODELO_DEFINITIVO.md` del repositorio original |
+| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` y el informe de Fase 4 archivado en `.archive/docs/FASE4_MODELO_DEFINITIVO.md` |
 
-La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. La corrida sí dejó su curva, y ahora puedo enseñarla en vez de describirla:
+![Comparativa Fase 4: TP, FP y FN del provisional frente al definitivo con el motor congelado a 8 FPS](docs/readme-assets/fase4_comparativa.png)
 
-![Curvas de entrenamiento y validación del run n1280_split_v4_lr001_final: pérdidas de caja y pose descendiendo y métricas de pose (precisión, recall, mAP50 y mAP50-95) estabilizándose hacia la época 35](docs/readme-assets/entrenamiento_results.png)
+*Fase 4 (S24), mismo reparto de train a 8 FPS con `conf=0,25` y el motor de sombra congelado: el definitivo pierde 11 TP (concentrados en FallVision) y comete 2 FP menos. En permanencia bilateral empata a ruido (194 frente a 193 alertas sobre el conjunto fijo anterior, una falsa menos). La única mejora localizable es de seguimiento: los frames con fantasma en Fall_07 bajan de 37/41 a 24/41.*
 
-Las curvas del run `n1280_split_v4_lr001_final` (YOLO26n-pose a 1280, mejor época 27 con parada anticipada en la 35): arriba, losses de train y validación; a la derecha, precisión, recall y mAP de pose estabilizándose al cierre. Que el modelo entrene bien no garantiza que detecte mejor en el motor: la comparación congelada de la tabla lo demuestra en sentido contrario.
+La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash:
+
+![Métricas del run n1280_split_v4_lr001_final: precisión, recall y mAP de caja y de pose estabilizándose hacia la época 35](docs/readme-assets/entreno_metricas_recorte.png)
+
+Recorte de métricas del run (precisión, recall y mAP50/mAP50-95 de caja y de pose; el `results.png` completo queda en el run local). La validación de pose cierra con mAP50 ≈ 0,94. Que el modelo entrene bien no garantiza que detecte mejor en el motor: la comparativa de arriba lo demuestra en sentido contrario.
+
+### De dónde salen las etiquetas (y qué no fue destilación)
+
+El nano no se destiló con la pérdida oficial de Ultralytics. En los tres cuadernos de entrenamiento `distill_model` quedó apagada (`None`; el `args.yaml` del run canónico también dice `null`), y el propio cuaderno deja escrita la decisión: sin verificarla en precisión, no se activaba. Lo que sí transfirió conocimiento del profesor fueron las etiquetas: el `yolo26l-pose` grande generó los keypoints de entrenamiento (`data/keypoints_l1280_split_v4/`, script en `scripts/procedencia/extraer_keypoints.py`) y el nano a 1280 se ajustó contra ellas en el reparto `split_v4`.
+
+```mermaid
+graph LR
+    A["yolo26l-pose<br/>profesor"] --> B["keypoints_l1280<br/>etiquetas de entrenamiento"]
+    B --> C["yolo26n-pose @1280<br/>alumno (best.pt)"]
+```
+
+Dicho en corto: destilación por etiquetas del profesor, no por pérdida de destilación. La mejora afirmable es especialización en el dominio y en la partición, no una ganancia atribuible a `distill_model`, que nunca se activó.
 
 También probé —y descarté— cosas que una lista de éxitos no contaría. Un clasificador GRU como puerta previa al motor, en la campaña H6: no superó a su referencia en la comparación reportada y el piloto se cerró sin ampliarlo (ledger H6 del repositorio original). Y subir la cadencia de 8 a 15 FPS: ganó detecciones, sí, pero también falsas alarmas, hasta el punto de no promover ningún perfil nuevo solo por subir la frecuencia (informe H6). Aprender a no incorporar lo que no pasa su puerta me ahorró más trabajo del que parece.
 
