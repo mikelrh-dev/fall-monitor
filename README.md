@@ -48,15 +48,15 @@ Estas capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y 
 
 ![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/t11_caida_gmdcsa17_1280.png)
 
-Caída de GMDCSA24 (sujeto 2, Fall 17). El cuerpo entero queda en la esterilla, la postura es LYING CONFIRMED y el registro guarda la caída a los 3,2 s. El proceso iba a 14,9 fps.
+Caída de GMDCSA24 (sujeto 2, Fall 17). El cuerpo entero queda en la esterilla, la postura es LYING CONFIRMED y el historial guarda la caída a los 3,5 s. El proceso iba a 14,9 fps.
 
 ![Persona acostada sobre una cama con el esqueleto dibujado y el estado sin caída mientras la permanencia cuenta](docs/entrega_academica/capturas/t11_adl_1280.png)
 
-Una actividad cotidiana de fallvision con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia, sin confirmar caída. El proceso iba a 13,9 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
+Una actividad cotidiana de fallvision con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia (2,2 s acreditados en la captura), sin confirmar caída. El proceso iba a 15,1 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
 
 ## Pruébalo
 
-Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen.
+Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` no declara dependencias (Python ≥3.12, solo biblioteca estándar): el entorno de arriba es el del visor, la inferencia y la suite completa.
 
 ```bat
 python -m venv .venv
@@ -70,6 +70,7 @@ La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el v�
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
 | `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 1280 |
 | `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
+| `probar_web_camara_local.bat` | Webcam local en navegador, puerto 8090 | `motor_simple_v1` | 1280 |
 | `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO | `motor_simple_v1` | n/a |
 | `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | `motor_simple_v1` | n/a |
 | `probar_web.bat` | Vídeo web local | `motor_simple_v1` | 1280 |
@@ -87,7 +88,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. La plantilla `configs/s1280.json` declara 120 segundos de persistencia y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada en `.archive/`); el camino operativo hoy es el visor con `motor_simple_v1`. La interfaz lo indica en pantalla.
 
-Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 246 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
+La suite activa se ejecuta con el entorno de dependencias de arriba: importar todos sus módulos pide `cv2` y compañía, y ejecutarla solo con la biblioteca estándar termina en errores de importación. Con ese entorno, la ejecución observada en esta sesión fue de 271 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
 
 ```powershell
 $env:PYTHONPATH = "src;scripts"
@@ -217,7 +218,8 @@ configs/                motor_simple_v1_experimental.json, s1280.json
                         y candidatas experimentales
 tests/                  suite completa y fixtures
 docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
-                        verificación T11, informe final y capturas
+                        verificación T11, informe final, capturas
+                        y animación de entrega
 docs/readme-assets/     capturas del repositorio original que ilustran
                         los casos límite de este README
 .archive/               histórico retirado, con índice y restauración
@@ -226,6 +228,8 @@ odd/tasks/              logbooks de desarrollo
 data/manifests/         manifiestos de eventos y splits
 models/                 LEEME y best.pt local, no versionado
 assets/web/             página del visor
+pyproject.toml          paquete sin dependencias declaradas; el
+                        entorno del visor vive en requirements.txt
 ```
 
 ## Documentación
