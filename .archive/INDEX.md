@@ -100,6 +100,21 @@ en el shim `src/entrega_v2/__init__.py`.
 | `tests/test_evaluation_reglas.py`, `tests/test_zonas_superficie_s31.py` | `.archive/tests/` (mismo nombre) | Tests de los módulos anteriores |
 | `tests/test_adaptador_runtime_s37.py`, `tests/test_selector_perfiles_s51.py` | `.archive/tests/` (mismo nombre) | Dependían de `zonas_superficie` vía `experiments/s37`; se mueven con la oleada para dejar la suite en verde |
 
+## Oleada 2 — tooling offline de caché (2026-12-13, v2)
+
+Generación/evaluación offline de cachés: no lo usan los lanzadores
+habituales. Se quedan en su sitio `scripts/evaluar_reglas_cacheadas.py`
+(lo importa `probar_web` en modos cacheados) y
+`experimentacion/predicciones.py` (rejilla de muestreo equivalente).
+Verificado con grep en la superficie viva antes de mover; la suite baja
+de 754 a 730 tests por los 5 tests archivados, mismos 4 fallos conocidos.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `scripts/cache_video_predictions.py`, `scripts/preparar_dataset_temporal.py` | `.archive/scripts/` (mismo nombre) | Tooling de generación de cachés offline |
+| `src/fallmonitor/experimentacion/dataset_temporal.py`, `fuentes_video.py`, `prediction_cache.py` | `.archive/src/fallmonitor/experimentacion/` (mismo nombre) | Librería solo usada por el tooling anterior |
+| `tests/test_temporal_dataset.py`, `test_temporal_dataset_cli.py`, `test_temporal_prediction_input.py`, `test_video_sources.py`, `test_prediction_cache.py` | `.archive/tests/` (mismo nombre) | Tests de los módulos/scripts anteriores |
+
 ## Explícitamente NO archivado (dudoso, actualizado en v2)
 
 - `experiments/motor_simplificado/` (62): scripts internos con referencias
