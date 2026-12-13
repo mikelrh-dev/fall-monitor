@@ -26,23 +26,21 @@ from fallmonitor.reglas.clasificador_postura import (
     classify_posture,
 )
 from fallmonitor.reglas.configuracion import ShadowRuleSettings
-from fallmonitor.reglas.evento_caida import (
-    CandidateTrace,
-    FallEvent,
-    FallStatus,
-    FallUpdate,
-)
-from fallmonitor.reglas.motor_sombra import (
-    AbsentTrackTrace,
-    ShadowRuleUpdate,
-    TrackRuleUpdate,
-    _bbox_area,
-)
 from fallmonitor.reglas.seguimiento_postura import (
     MultiPersonTracker,
     PostureStabilizer,
     StabilizedPosture,
     TrackingResult,
+    _bbox_area,
+)
+from fallmonitor.reglas.tipos_evento import (
+    AbsentTrackTrace,
+    CandidateTrace,
+    FallEvent,
+    FallStatus,
+    FallUpdate,
+    ShadowRuleUpdate,
+    TrackRuleUpdate,
 )
 
 _FALL_RANK = {

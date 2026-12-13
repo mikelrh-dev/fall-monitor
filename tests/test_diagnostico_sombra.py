@@ -10,8 +10,7 @@ sys.path.insert(0, str(RAIZ_ENTREGA / "scripts"))
 from diagnostico_sombra import serializar_diagnostico
 from fallmonitor.reglas.clasificador_postura import Posture, PostureResult
 from fallmonitor.reglas.configuracion import ShadowRuleSettings, TrackingRuleSettings
-from fallmonitor.reglas.evento_caida import FallStatus, FallUpdate
-from fallmonitor.reglas.motor_sombra import ShadowRuleUpdate
+from fallmonitor.reglas.tipos_evento import FallStatus, FallUpdate, ShadowRuleUpdate
 from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
 from fallmonitor.reglas.seguimiento_postura import (
     StabilizedPosture,

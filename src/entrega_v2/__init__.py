@@ -41,6 +41,7 @@ _SUBMODULOS = [
     "reglas.resolucion_perfiles",
     "reglas.seguimiento_postura",
     "reglas.seleccion_primaria",
+    "reglas.tipos_evento",
 ]
 
 for _nombre in _SUBMODULOS:

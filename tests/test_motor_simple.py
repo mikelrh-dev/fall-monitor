@@ -13,7 +13,7 @@ from fallmonitor.reglas.configuracion import (
     TrackingRuleSettings,
     load_shadow_rule_settings,
 )
-from fallmonitor.reglas.evento_caida import FallStatus
+from fallmonitor.reglas.tipos_evento import FallStatus
 from fallmonitor.reglas.motor_simple import SimpleRuleEngine
 
 DT = 66_666_667

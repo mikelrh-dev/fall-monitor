@@ -14,13 +14,15 @@ from fallmonitor.reglas.configuracion import (
     PostureRuleSettings,
     ShadowRuleSettings,
 )
-from fallmonitor.reglas.evento_caida import (
+from fallmonitor.reglas.evento_caida import FallDetector, MotionSample
+from fallmonitor.reglas.tipos_evento import (
+    AbsentTrackTrace,
     CandidateTrace,
-    FallDetector,
     FallEvent,
     FallStatus,
     FallUpdate,
-    MotionSample,
+    ShadowRuleUpdate,
+    TrackRuleUpdate,
 )
 from fallmonitor.reglas.seguimiento_postura import (
     MultiPersonTracker,
@@ -31,41 +33,6 @@ from fallmonitor.reglas.seguimiento_postura import (
     TrackingResult,
     _bbox_area,
 )
-
-
-@dataclass(frozen=True)
-class TrackRuleUpdate:
-    """Per-person rule output when independent tracking is enabled."""
-
-    track_id: int
-    detection: Detection
-    continuous: bool
-    hits: int
-    raw_posture: PostureResult | None
-    stabilized_posture: StabilizedPosture
-    fall: FallUpdate
-
-
-@dataclass(frozen=True)
-class AbsentTrackTrace:
-    """Read-only candidate snapshot of a track absent in this frame.
-
-    Diagnostic only: it carries no decision and lives only in the returned
-    per-frame update, never inside the engine across frames.
-    """
-
-    track_id: int
-    trace: CandidateTrace
-
-
-@dataclass(frozen=True)
-class ShadowRuleUpdate:
-    tracking: TrackingResult
-    raw_posture: PostureResult | None
-    stabilized_posture: StabilizedPosture
-    fall: FallUpdate
-    tracks: tuple[TrackRuleUpdate, ...] = ()
-    absent_candidates: tuple[AbsentTrackTrace, ...] = ()
 
 
 @dataclass
