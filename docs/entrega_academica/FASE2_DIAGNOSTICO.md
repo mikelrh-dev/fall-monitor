@@ -113,3 +113,56 @@ reproducibilidad declarada en §5).
 - Suite completa: 821 tests, mismos 4 fallos preexistentes.
 - Replay 670: idéntico (TP352/FP32, `lost[] gained[]`) — esperado: la
   corrección solo toca la rama `--camara` web, que el replay no ejercita.
+
+## 7. T9 — Revisión de la excepción pareada desde SENTADO (2026-12-13)
+
+Comparativa sobre idénticas detecciones cacheadas (perfil v1, filtro activo),
+sin tocar el repo: la variante «pareada» replica la lógica actual y reproduce
+exacto al motor directo (`pareada == directo`); la variante «stock» replica
+la lógica previa a `f9fd183` (señal única también desde SENTADO) y reproduce
+el histórico medido antes de ese commit. Scripts/JSON fuera del repo:
+`…\entrega-academica-checkpoint\comparativa_sentado_mixtos.py/.json`.
+
+| Variante (652 binarios) | TP | FP | FN | TN | Episodios bin. |
+|---|---:|---:|---:|---:|---:|
+| Sin excepción (stock) | 359 | 38 | 34 | 221 | 477 |
+| Con excepción (actual) | 352 | 32 | 41 | 227 | 461 |
+
+- Caídas perdidas por la excepción (7): `gmdcsa24__Subject_3_Fall_13`,
+  `fallvision__f_raw_b_1__B_D_0008_resized`,
+  `fallvision__f_raw_c_2__C_N_100_resized`,
+  `fallvision__f_raw_c_2__C_N_101_resized`,
+  `fallvision__f_raw_c_2__C_N_111_resized`,
+  `fallvision__f_raw_s_3__S_N_102_resized`, `mcfd__chute11_cam7`.
+- FP salvados (6, todos ADL/no-caída): `gmdcsa24__Subject_1_ADL_06`,
+  `gmdcsa24__Subject_1_ADL_16`, `gmdcsa24__Subject_3_ADL_08`,
+  `fallvision__nf_raw_b_1__B_N_120_resized`,
+  `fallvision__nf_raw_c_1__C_D_0025`, `urfall__adl-19`.
+- Flips inversos: ninguno (la excepción nunca gana una caída ni crea un FP).
+- Por dataset (con → sin excepción): fallvision TP 138→143, FP 4→6;
+  GMDCSA24 TP 33→34, FP 4→7; mcfd TP 117→118; le2i y edf idénticos;
+  urfall (solo no-caídas binarias) FP 10→11.
+
+**Decisión T9: mantener `f9fd183` tal cual, sin cambio de código.** El coste
+es real y está acotado (7 caídas, mayormente frontales en fallvision donde la
+cadera apenas baja en imagen), pero los 6 FP evitados son exactamente la
+familia «sentarse/acostarse voluntario» que en cámara real disparaba la
+confirmación y que el usuario verificó corregida en webcam en la sesión
+previa (tumbarse suave: solo permanencia, sin «CAÍDA»). Revertir devolvería
+359/38 en replay a costa de reintroducir ese comportamiento. Limitación que
+queda documentada: una caída frontal desde sentado con escaso descenso de
+cadera proyectado puede no activar por esta vía; la red de permanencia sigue
+avisando si la persona queda tumbada e inmóvil.
+
+## 8. T10 — Replay de los 670 separando mixtos
+
+El manifiesto tiene 393 `fall` + 259 `not_fallen` + **18 `mixed`** (todos
+`urfall__fall-*`). Las métricas binarias de todo el documento son sobre los
+652. Los 18 mixtos, aparte, con el motor actual (y sin excepción, idéntico):
+
+- Con predicción de caída: **16/18** (1 episodio cada uno).
+- Sin predicción: `urfall__fall-03`, `urfall__fall-19`.
+- Episodios en mixtos: 16 (1 por evento predicho), en ambas variantes.
+
+Los mixtos no se puntúan como TP/FP (su etiqueta no es binaria); quedan
+registrados para que ningún total los esconda ni los cuente dos veces.

@@ -26,8 +26,8 @@ Test runner: `python -m unittest discover -s tests` (entorno `pia-gpu`, Python 3
 - T6 Fase 2 — simulación de cadencia regular/irregular, pérdidas y latencia sobre idénticas detecciones (`sin falsear timestamps`) | S4 | inline | completada (regular 352/32; stride2 344/29 −14; random20 346/30; burst1s 269/28 −96)
 - T7 Fase 2 — informe de causas demostradas vs hipótesis | S4,S8 | inline | completada (FASE2_DIAGNOSTICO.md §3-§5; H1 imgsz/H2 cama/H3 stalls reales quedan no medidas)
 - T8 Fase 3 — correcciones generalizables TDD con antes/después, solo si T6/T7 las justifican | S5 | inline | completada (fix rejilla camara-web f9dcc6c; sin tocar motor ni perfiles)
-- T9 Fase 3 — revisión con evidencia de la excepción pareada desde SENTADO (mantener/revertir) | S5 | inline | pendiente
-- T10 Fase 4 — suite completa vs baseline y replay 670 separando mixtos | S6 | inline | pendiente
+- T9 Fase 3 — revisión con evidencia de la excepción pareada desde SENTADO (mantener/revertir) | S5 | inline | completada (mantener f9fd183; comparativa en FASE2_DIAGNOSTICO.md §7, sin cambio de codigo)
+- T10 Fase 4 — suite completa vs baseline y replay 670 separando mixtos | S6 | inline | completada en replay+mixtos (652 binarios TP352/FP32; 18 mixtos 16/18 predichos, detalle FASE2 §8); comparativa de suite contra el codigo de 99ba025 queda para la verificacion final T12
 - T11 Fase 4 — Playwright inferencia real CUDA best.pt 1280 conf=0.10 15 FPS y lanzadores habituales | S6,S7 | inline (sin cámara física) | pendiente
 - T12 Fase 4/final — verificación independiente, informe de entrega con hashes/rutas/limitaciones | S6,S8 | delegado read-only (gentle-ai-verify) al cierre | pendiente
 - T13 Final — README de entrega y animaciones HyperFrames con métricas/predicciones YOLO | S9 | inline | pendiente (último, tras T12)
@@ -128,6 +128,11 @@ Trabajar autónomamente. No detenerse en el análisis ni solicitar aprobación e
 - Antes/después: tests probar_web+probar_camara 37/37; suite 821 mismos 4 fallos preexistentes; replay 670 idéntico TP352/FP32 (la ruta `--camara` no se ejercita en replay). Limitación: la rejilla no crea frames durante un stall (C2 sigue abierto hasta medir huecos reales, H3).
 - T9 (excepción pareada SENTADO) no revisada aún: evidencia disponible Fase 0 (352/32 con ella frente a 359/38 sin ella, medida antes del goal). Pendiente de comparativa propia en Fase 4.
 
-Risk: fix camara-web evaluado item a item = none (método nuevo confinado a la rama `--camara`; `visor_comun`/motor/perfiles intactos; suite y replay idénticos). Pendiente de cerrar al final de la feature: T9 puede cambiar esta valoración si se revierte la excepción.
+### L8 — T9 excepción SENTADO + T10 mixtos (2026-12-13)
+- Comparativa en Temp (`comparativa_sentado_mixtos.py/.json`), sin tocar el repo: subclase pareada reproduce exacto al motor directo (sanity True) y la stock reproduce el historico 359/38. Con excepcion: TP352/FP32/FN41/TN227 (461 episodios binarios); sin excepcion: 359/38/34/221 (477). Perdidos por la excepcion (7): gmdcsa24 Subject_3_Fall_13, fallvision B_D_0008/C_N_100/C_N_101/C_N_111/S_N_102, mcfd chute11_cam7. FP salvados (6, todos ADL/nf): gmdcsa ADL_06/ADL_16/Subject_3_ADL_08, fallvision nf B_N_120/C_D_0025, urfall adl-19. Flips inversos: ninguno.
+- Decision T9: mantener f9fd183 sin cambio de codigo. Motivo registrado en FASE2 §7 (coste acotado a caidas frontales con poco descenso de cadera en imagen frente a FP de acostarse voluntario, con verificacion webcam previa del usuario). Limitacion documentada, no oculta.
+- T10 mixtos: 18 urfall__fall-* label mixed fuera de las metricas binarias (652). Con prediccion 16/18 (1 episodio c/u), sin prediccion fall-03 y fall-19, identico en ambas variantes. Por dataset con excepcion: fallvision TP138/FN24/FP4, GMDCSA24 TP33/FN4/FP4, le2i TP58/FN10/FP14, mcfd TP117/FN3, edf TP6, urfall binario FP10/TN13.
+
+Risk: fix camara-web = none (L7). T9 sin cambio de codigo: la limitacion (caidas frontales desde sentado con poco descenso de cadera pueden no activar) queda documentada en FASE2 §7 como riesgo de fiabilidad conocido, no como defecto nuevo. Cierre de riesgo definitivo en T12 (verificador independiente).
 
 
