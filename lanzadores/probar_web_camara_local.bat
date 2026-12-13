@@ -22,7 +22,8 @@ echo Se abrira en http://127.0.0.1:8090/
     --camara-indice 0 ^
     --tolerar-huecos ^
     --abrir ^
-    --puerto 8090 %*
+    --puerto 8090 ^
+    --log-metricas logs\camara-web.jsonl %*
 
 if errorlevel 1 pause
 exit /b 0
