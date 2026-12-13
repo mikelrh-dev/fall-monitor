@@ -18,6 +18,14 @@ class SharedViewerEngineTest(unittest.TestCase):
         self.assertTrue(first._settings.tracking.multi_track_enabled)
         self.assertEqual(first._settings.tracking.multi_track_min_hits, 2)
 
+    def test_allowlist_solo_motor_simple(self):
+        import motor_prueba
+
+        self.assertEqual(set(motor_prueba.PERFILES), {"motor_simple_v1"})
+        self.assertEqual(motor_prueba.PERFIL_POR_DEFECTO, "motor_simple_v1")
+        with self.assertRaises(ValueError):
+            motor_prueba.ruta_perfil("motor_sombra_v1")
+
 
 if __name__ == "__main__":
     unittest.main()

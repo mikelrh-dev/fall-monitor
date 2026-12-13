@@ -81,7 +81,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
 
-Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 244 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
+Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 245 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
 
 ```bat
 python -m unittest discover -s tests
@@ -133,7 +133,7 @@ También probé —y descarté— cosas que una lista de éxitos no contaría. U
 
 ## Lo que todavía no hace
 
-- No distingue siempre tumbarse en una cama de caer al suelo. Los 4 tests rojos de `test_regresion_cama_36b117d` marcan esa familia.
+- No distingue siempre tumbarse en una cama de caer al suelo. Los 4 tests rojos históricos de `test_regresion_cama_36b117d` (archivados en la oleada 3 con el `FallDetector` acumulativo que ejercitaban) marcaban esa familia.
 - Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
 - No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
 - Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.

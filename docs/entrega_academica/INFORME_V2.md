@@ -3,6 +3,12 @@
 Rama `feature/entrega-academica`, desde `fde9c2b` (v1 entregada y publicada).
 Logbook: `odd/tasks/coherencia-1280-robustez-v2.md`. Sin push en esta feature.
 
+> Sucesor: la reestructuración `feature/reestructura-src` (renombre a
+> `fallmonitor` y oleadas de archivo 1–4, logbook
+> `odd/tasks/reestructura-fallmonitor.md`) archivó el CLI y el motor
+> acumulativo. Los conteos de suite de este informe (831 tests) son la
+> foto de v2; la suite activa posterior es de 245 tests sin fallos.
+
 ## Qué cambió
 
 1. **Resolución unificada a 1280** en todas las rutas de inferencia (cámara
