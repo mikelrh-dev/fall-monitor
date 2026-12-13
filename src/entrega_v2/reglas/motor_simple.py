@@ -358,7 +358,7 @@ class SimpleRuleEngine:
         speed: float | None = None
         onset: int | None = None
         if governing in (Posture.LYING, Posture.SITTING, Posture.STANDING):
-            for ref_ns, ref_hip, ref_shoulder, ref_height in reversed(
+            for ref_ns, ref_hip, ref_shoulder, ref_height, ref_posture in reversed(
                 ctx.upright_hist
             ):
                 dt_ns = event_ns - ref_ns
@@ -370,10 +370,20 @@ class SimpleRuleEngine:
                 cand_speed = (
                     (feats.shoulder_y - ref_shoulder) / ref_height
                 ) / (dt_ns / 1e9)
-                if (
-                    cand_descent >= fall.min_descent_ratio
-                    or cand_speed >= fall.min_shoulder_speed_ratio_per_s
-                ):
+                # Desde SENTADO se exigen ambas senales: reclinarse en una
+                # cama baja el hombro sin descenso de cadera (FP voluntario);
+                # caer desde una silla cumple ambas. Desde de pie, cualquiera.
+                if ref_posture is Posture.SITTING:
+                    _ok = (
+                        cand_descent >= fall.min_descent_ratio
+                        and cand_speed >= fall.min_shoulder_speed_ratio_per_s
+                    )
+                else:
+                    _ok = (
+                        cand_descent >= fall.min_descent_ratio
+                        or cand_speed >= fall.min_shoulder_speed_ratio_per_s
+                    )
+                if _ok:
                     source = "transicion_vertical"
                     descent = cand_descent
                     speed = cand_speed
@@ -592,7 +602,7 @@ class SimpleRuleEngine:
         max_window = self._settings.fall.max_motion_window_ns
         if raw_posture in (Posture.STANDING, Posture.SITTING):
             ctx.upright_hist.append(
-                (event_ns, feats.hip_y, feats.shoulder_y, feats.height)
+                (event_ns, feats.hip_y, feats.shoulder_y, feats.height, raw_posture)
             )
         elif raw_posture is Posture.LYING:
             ctx.lying_hist.append((event_ns, feats.hip_y, feats.torso))
