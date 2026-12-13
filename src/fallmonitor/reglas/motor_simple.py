@@ -34,7 +34,6 @@ from fallmonitor.reglas.seguimiento_postura import (
     _bbox_area,
 )
 from fallmonitor.reglas.tipos_evento import (
-    AbsentTrackTrace,
     CandidateTrace,
     FallEvent,
     FallStatus,
@@ -322,7 +321,7 @@ class SimpleRuleEngine:
             return None
         ctx.state = "CONFIRMED"
         trace = self._trace(ctx, event_ns=event_ns, outcome="confirmado")
-        self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+        self._remember_refs(ctx, raw_posture, feats, event_ns)
         return FallUpdate(
             FallStatus.CONFIRMED,
             FallEvent(
@@ -502,7 +501,7 @@ class SimpleRuleEngine:
                 )
                 if confirmado is not None:
                     return confirmado
-                self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+                self._remember_refs(ctx, raw_posture, feats, event_ns)
             status = (
                 FallStatus.CANDIDATE
                 if ctx.state == "CANDIDATE"
@@ -515,7 +514,7 @@ class SimpleRuleEngine:
         if ctx.state == "NORMAL" and not self._try_activate(
             ctx, governing, raw_posture, feats, event_ns
         ):
-            self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+            self._remember_refs(ctx, raw_posture, feats, event_ns)
             return FallUpdate(FallStatus.NORMAL, None, None)
 
         # CANDIDATE (recién activada o en curso)
@@ -525,7 +524,7 @@ class SimpleRuleEngine:
         ):
             trace = self._trace(ctx, event_ns=event_ns, outcome="candidato_caducado")
             ctx.reset_episode()
-            self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+            self._remember_refs(ctx, raw_posture, feats, event_ns)
             return FallUpdate(
                 FallStatus.NORMAL, None, "candidato_caducado", candidate_trace=trace
             )
@@ -557,7 +556,7 @@ class SimpleRuleEngine:
                     )
                     ctx.reset_episode()
                     self._remember_refs(
-                        ctx, governing, raw_posture, feats, event_ns
+                        ctx, raw_posture, feats, event_ns
                     )
                     return FallUpdate(
                         FallStatus.NORMAL,
@@ -567,7 +566,7 @@ class SimpleRuleEngine:
                     )
             elif raw_posture is Posture.LYING:
                 ctx.recovery_accum_ns = 0
-            self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+            self._remember_refs(ctx, raw_posture, feats, event_ns)
             return FallUpdate(FallStatus.CANDIDATE, None, None)
         ctx.recovery_start_ns = None
         ctx.recovery_accum_ns = 0
@@ -583,13 +582,12 @@ class SimpleRuleEngine:
         )
         if confirmado is not None:
             return confirmado
-        self._remember_refs(ctx, governing, raw_posture, feats, event_ns)
+        self._remember_refs(ctx, raw_posture, feats, event_ns)
         return FallUpdate(FallStatus.CANDIDATE, None, None)
 
     def _remember_refs(
         self,
         ctx: _SimpleContext,
-        governing: Posture,
         raw_posture: Posture,
         feats: _Features,
         event_ns: int,

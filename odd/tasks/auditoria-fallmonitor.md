@@ -40,3 +40,7 @@ Rama: `feature/reestructura-src`. Checkpoint inicial: tag local `checkpoint-pre-
 - Referencias históricas retiradas: S27/F5, S27/F3, S27/F4, ADL_04, Office_23, S2, fase 3, origen acumulativo y extracción en `tipos_evento`. La cifra 4,7 % de `clasificador_postura._is_bent_over` se conserva sin procedencia de campaña; los efectos medidos en ADL_04/Office_23 se conservan sin el nombre del experimento (textos retirados citados verbatim en el handoff del escritor).
 - Conservadas para decisión posterior (dudosas, no retiradas en silencio): etiquetas «Corrección C2/C3/C5», «Motor simplificado S1» e «I5» en `configuracion.py`, y «(I5)» en docstring/etiqueta de `motor_simple.py:189`.
 - Verificación: suite 245 OK dos veces (antes y tras el último ajuste de texto). Spot-check del padre: diff solo prosa + mensaje autorizado; sin cambios de código.
+
+### L5 — Oleada 2 ejecutada (2026-12-13)
+- `motor_simple.py`: fuera el import `AbsentTrackTrace` (solo aparecía en el import) y el parámetro `governing` de `_remember_refs`, que el cuerpo nunca leía. Siete call sites actualizados (no uno: el escritor detectó con grep propio un octavo pase multilinea en `:558` que su primer reemplazo había dejado; corrección incluida antes de verificar).
+- Probe blast-radius nivel 4 ejecutada antes/después sobre código real: `hasattr(m,'AbsentTrackTrace')` True→False y firma de `_remember_refs` sin `governing`. Hecho de seguridad declarado por el escritor y confirmado por spot-check del padre (diff limpio, 7/7 call sites, suite 245 OK).
