@@ -6,6 +6,12 @@ Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede habers
 
 La animación resume el proyecto en 26 segundos. El resto de esta página cuenta lo mismo con números y código.
 
+## Régimen actual, en tres líneas
+
+- **Visor y replay (el camino operativo hoy):** motor simple a 15 FPS con `best.pt` a 1280; los lanzadores pasan conf 0,10. Los defaults de script están alineados a 15 FPS, pero la confianza por defecto a mano sigue siendo 0,25.
+- **Plantilla `s1280`:** declara persistencia de 120 s, conf 0,25 y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada en `.archive/`); no es el camino del replay.
+- **Histórico a 8 FPS:** cachés `e66d…`/`b2c1…` y motor sombra congelado. Aparece solo en comparativas etiquetadas como históricas (Fase 4, etapa larga); ninguna cifra a 8 FPS de este documento es el régimen actual.
+
 ## Cómo funciona
 
 Primero, YOLO Pose estima una caja y 17 keypoints por persona. Después, una capa de postura convierte esos puntos en estados simples: de pie, sentado, tumbado o desconocido. La decisión llega al final. Una caída se confirma solo si la persona pasa de una postura vertical a estar tumbada dentro de una ventana temporal corta, con descenso de cadera o velocidad de hombro suficientes. Si la persona se queda tumbada e inmóvil, una segunda capa avisa por permanencia en horizontal. Son avisos distintos y conviene no mezclarlos: la permanencia también salta cuando alguien duerme en una cama, porque para el sistema todo el fotograma es suelo.
@@ -79,11 +85,12 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
+`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. La plantilla `configs/s1280.json` declara 120 segundos de persistencia y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada en `.archive/`); el camino operativo hoy es el visor con `motor_simple_v1`. La interfaz lo indica en pantalla.
 
 Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 246 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
 
-```bat
+```powershell
+$env:PYTHONPATH = "src;scripts"
 python -m unittest discover -s tests
 ```
 
@@ -95,7 +102,7 @@ Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el mo
 
 ## La etapa larga (S27–S67): probar, medir y no promover
 
-Entre la primera versión del motor y esta entrega hubo una etapa larga de laboratorio en la que probé mecanismos y la mayoría no pasó su puerta. Los que sí quedaron cableados en el acumulativo fueron pocos y con evidencia mixta; el resto quedó como experimento apagado o directamente descartado:
+Entre la primera versión del motor y esta entrega hubo una etapa larga de laboratorio en la que probé mecanismos y la mayoría no pasó su puerta. Todo se midió a 8 FPS sobre las cachés de la época; el régimen actual a 15 FPS está en la caja inicial. Los que sí quedaron cableados en el acumulativo fueron pocos y con evidencia mixta; el resto quedó como experimento apagado o directamente descartado:
 
 - **Duplicados (S53–S55):** agrupación de detecciones cableada pero apagada por defecto. Solapamientos −33 %, 0 TP perdidos en C2.
 - **Flexión (S54):** negativa. El mejor punto perdía 7 TP por eliminar 3 FP.
@@ -115,7 +122,7 @@ Lo cerré también a la cadencia actual. Re-ejecuté MIL y la GRU a 15 FPS con e
 
 ## De dónde vienen los datos
 
-Las métricas de este documento no salen de vídeos inventados: salen de una caché de predicciones sobre 670 eventos de train (`data/manifests/splits_v4.csv`), con detecciones de `best.pt` a 1280. Por fuente, los 652 binarios se reparten así (desglose de la Fase 4):
+Las métricas de este documento no salen de vídeos inventados: salen de una caché de predicciones sobre 670 eventos de train (`data/manifests/splits_v4.csv`), con detecciones de `best.pt` a 1280. Por fuente, los 652 binarios presentes en la caché de train se reparten así (mismo universo que la tabla de Fase 4; el manifiesto completo tiene 2.463 filas con splits no usados aquí, como holdout y test_real):
 
 | Fuente | Eventos binarios | Qué es |
 |---|---:|---|
@@ -126,13 +133,15 @@ Las métricas de este documento no salen de vídeos inventados: salen de una cac
 | URFall | 23 (+18 mixtos) | Secuencias de la Universidad de Rzeszów; [página oficial](https://fenix.ur.edu.pl/mkepski/ds/uf.html) |
 | EDF | 6 | Escenas de caída del conjunto EDF |
 
-El reparto es por evento completo, nunca por fotograma: si las cámaras de un mismo chute cayeran en splits distintos, el modelo vería en train casi el mismo vídeo que en val. Los 18 mixtos de URFall quedan fuera de las métricas binarias porque su etiqueta no es defendible como caída o no-caída sin inventarla.
+El reparto es por evento completo, nunca por fotograma: si las cámaras de un mismo chute cayeran en splits distintos, el modelo vería en train casi el mismo vídeo que en val. Los 18 mixtos de URFall quedan fuera de las métricas binarias porque su etiqueta no es defendible como caída o no-caída sin inventarla. Cuatro eventos Le2i de train no tienen predicción en esta caché y quedan fuera de los 652.
 
-Las características que usaron los experimentos ML salen del mismo sitio que las reglas: 147 agregados causales por ventana (fracciones de postura, transiciones, persistencias, series de ángulos y alturas relativas) definidos en el extractor archivado `experiments/temporal_classifier/caracteristicas.py`, calculados desde el mismo clasificador de postura del motor. Por eso heredan sus errores: si la postura ya se equivocó, la feature nace equivocada. El protocolo completo de particiones está en [`docs/EVALUACION.md`](docs/EVALUACION.md); su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
+Dos fuentes del manifiesto no entran en este universo: OmniSyn (554 filas sintéticas en train) quedó fuera del entrenamiento lr001 aunque el fine-tune n640 anterior sí lo usó, y OOPS solo aparece en `test_real` (818 eventos), reservado y no usado para ajustar nada aquí.
+
+Las características que usaron los experimentos ML salen del mismo sitio que las reglas: 147 agregados causales por ventana (fracciones de postura, transiciones, persistencias, series de ángulos y alturas relativas) definidos en el extractor archivado `.archive/experiments/temporal_classifier/caracteristicas.py`, calculados desde el mismo clasificador de postura del motor. Por eso heredan sus errores: si la postura ya se equivocó, la feature nace equivocada. El protocolo completo de particiones está en [`docs/EVALUACION.md`](docs/EVALUACION.md); su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
 
 ## La revisión que me obligó a parar
 
-Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del modelo o de mi experimento. La estimación de esa revisión fue incómoda: en el aparente plateau, un 40 % era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que ni contaban los episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega.
+Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del modelo o de mi experimento. La revisión se hizo sobre la etapa histórica a 8 FPS. La estimación de esa revisión fue incómoda: en el aparente plateau, un 40 % era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que ni contaban los episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega.
 
 Por eso el motor que queda aquí es más pequeño que el acumulativo: la revisión me enseñó a sospechar primero de mi tabla de resultados y después del detector.
 
@@ -145,6 +154,8 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
 | `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` y el informe de Fase 4 archivado en `.archive/docs/FASE4_MODELO_DEFINITIVO.md` |
+
+En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo. La comparación que sí está medida es contra el otro modelo especializado, y va justo debajo:
 
 ![Comparativa Fase 4: TP, FP y FN del provisional frente al definitivo con el motor congelado a 8 FPS](docs/readme-assets/fase4_comparativa.png)
 
@@ -195,14 +206,10 @@ Fall_07: el esqueleto de la izquierda no es una persona, es una silla que nació
 
 ADL_04: sentada en la cama, candidata a caída y con una confirmación guardada en el historial a los 1,5 s. Sentarse bien no debería parecer una caída; el desempate de sentado y la excepción SENTADO que comparé en el replay nacen de casos como este.
 
-![Fotograma de laboratorio con una persona tendida sobre una cama, esqueleto dibujado y el rótulo Tendido Caída confirmada](docs/readme-assets/video-real.png)
-
-Y la imagen que mejor resume el problema abierto, del laboratorio del repositorio original: el sistema muestra «Tendido · Caída confirmada» con el cuerpo sobre la cama. Dormir y haberse caído producen la misma postura; hoy los casos los separa el cómo se llega a ella, no el dónde.
-
 ## Estructura del repo
 
 ```
-src/fallmonitor/        runtime: contratos, CLI y reglas (antes entrega_v2)
+src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada en .archive)
   reglas/               motor_simple, motor_sombra, filtro_estatico,
                         postura y permanencia
 scripts/                probar_web.py, probar_camara.py, visor_comun.py
