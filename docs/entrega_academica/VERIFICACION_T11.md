@@ -31,6 +31,13 @@ Notas de lectura: «proceso» es la cadencia que muestra la propia UI del visor
 (fotogramas procesados por segundo real, dependiente de la escena), no una
 medición de recall. La persistencia visible es la demo de 3 s de los visores.
 
+Captura alternativa para la animación (T13): en la captura EDF la persona
+queda recortada en el borde inferior; para la animación se capturó además
+`GMDCSA24__Subject_2__Fall__17.mp4` (fall, dev) con el cuerpo entero tumbado
+en la esterilla, `LYING CONFIRMED` y registro de caída a los 3,2 s
+(proceso 14,9 fps): `capturas/t11_caida_gmdcsa17_1280.png`. La captura EDF
+original se conserva como evidencia de la corrida T11 de arriba.
+
 ## Verificación estática de los lanzadores habituales
 
 Sin cámara física (restricción del objetivo): las rutas de cámara **no** se

@@ -133,5 +133,8 @@ TP352/FP32 gold 124→12, suite del worktree `99ba025` 819/4 con los mismos
 - Tests: `python -m unittest discover -s tests` (4 fallos conocidos, §4).
 - Documentación de entrega: `docs/entrega_academica/` (este informe,
   `ESTADO_FASE0.md`, `FASE2_DIAGNOSTICO.md`, `VERIFICACION_T11.md`, `capturas/`).
+- Animación de entrega (T13): `docs/entrega_academica/animacion/detector-caidas.mp4`
+  (26 s, HyperFrames; fuente `animacion/index.html` + componente `chart-story`
+  del registro, capturas T11 en `animacion/assets/`).
 - Rama publicada: esta rama es **local** (sin push, por restricción del
   objetivo); la base `feature/motor-simplificado` sí está en GitHub.

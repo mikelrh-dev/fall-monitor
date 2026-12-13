@@ -1,65 +1,77 @@
-# Detector de caídas — motor simple (entrega académica)
+# Detector de caídas
 
-Detección de caídas de personas en vídeo y cámara mediante visión por
-computador, en dos capas:
+Una persona tumbada en el suelo puede haberse caído. También puede estar durmiendo, estirándose o simplemente tumbada en una cama. Un modelo de pose marca dónde está el cuerpo en cada fotograma. Eso no basta para decidir que ha pasado algo. Este proyecto junta las dos cosas: la pose dice qué postura hay ahora, y las reglas temporales miran cuánto dura y cómo se ha llegado a ella.
 
-1. **Pose**: el modelo YOLO Pose estima una caja y 17 keypoints por persona.
-2. **Reglas temporales**: medidas de postura (vertical/sentado/tumbado) y su
-   persistencia determinan el estado observado y cuándo se confirma una
-   caída. Por separado, la **permanencia en horizontal** avisa si una persona
-   sigue tumbada tras el umbral configurado.
+![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
 
-El modelo de pose describe el cuerpo; no determina por sí solo que haya
-ocurrido una caída. Se distingue entre detección por fotograma y resultado
-por evento, y ningún resultado de replay se presenta aquí como resultado de
-campo.
+La animación resume el proyecto en 26 segundos. El resto de esta página cuenta lo mismo con números y código.
 
-## Estado medido (replay, no campo)
+## Cómo funciona
 
-Caché de predicciones a 15 FPS (`f2d423dc…`, pesos `models/best.pt`
-SHA256 `62BB56EA…855D`), manifiesto `manifest_train670.csv`, perfil
-habitual `motor_simple_v1`. Los 670 eventos son 652 binarios
-(393 `fall` + 259 `not_fallen`) y 18 `mixed` (`urfall__fall-*`) que se
-cuentan aparte.
+Primero, YOLO Pose estima una caja y 17 keypoints por persona. Después, una capa de postura convierte esos puntos en estados simples: de pie, sentado, tumbado o desconocido. La decisión llega al final. Una caída se confirma solo si la persona pasa de una postura vertical a estar tumbada dentro de una ventana temporal corta, con descenso de cadera o velocidad de hombro suficientes. Si la persona se queda tumbada e inmóvil, una segunda capa avisa por permanencia en horizontal. Son avisos distintos y conviene no mezclarlos: la permanencia también salta cuando alguien duerme en una cama, porque para el sistema todo el fotograma es suelo.
+
+Antes de la decisión hay un filtro sencillo para detecciones fantasma. Descartas cajas que nacen quietas sobre muebles, con confianza media baja y aspecto de objeto, y las libera si la confianza sube, si aparece movimiento o si el aspecto cambia a cuerpo. En el replay recupera casi todos los fantasmas dorados sin tocar los resultados por evento.
+
+## Lo que midió el replay
+
+Las cifras vienen de la caché de predicciones a 15 FPS `f2d423dc`, con el peso `models/best.pt` (SHA256 `62BB56EA…855D`) y el perfil habitual `motor_simple_v1`. El manifiesto tiene 670 eventos: 652 binarios (393 caídas y 259 no caídas) y 18 mixtos de urfall que se cuentan aparte.
 
 | Configuración (652 binarios) | TP | FP | FN | TN | Precisión | Recall |
 |---|---:|---:|---:|---:|---:|---:|
 | Con excepción pareada desde SENTADO (actual) | 352 | 32 | 41 | 227 | 0,917 | 0,896 |
 | Sin excepción (histórico `bdd6547`) | 359 | 38 | 34 | 221 | 0,904 | 0,913 |
 
-- Eventos `mixed`: 16/18 con predicción de caída en ambas variantes
-  (1 episodio por evento predicho; sin predicción `urfall__fall-03` y
-  `urfall__fall-19`). No se puntúan como TP/FP.
-- Filtro de fantasmas activo: detecciones gold admitidas 124 → 12, sin
-  cambiar TP/FP de evento frente a desactivado.
-- Suite de tests: 824 tests con **4 fallos conocidos** de una sola familia
-  (`tests/test_regresion_cama_36b117d.py`: sentarse/tumbarse/rodar en cama o
-  sofá y flexión confundida con tumbado). Están abiertos y documentados; no
-  se ocultan tras esta tabla. Ver `docs/entrega_academica/`.
-- Verificación en vivo (Playwright, inferencia real CUDA a 1280): ver
-  `docs/entrega_academica/VERIFICACION_T11.md`.
+Los 18 mixtos (`urfall__fall-*`) quedan fuera de esa tabla. Hay predicción de caída en 16 de los 18, con un episodio por evento predicho. `fall-03` y `fall-19` quedan sin predicción en ambas variantes. Contarlos dentro de TP o FP inventaría una etiqueta que no tienen.
 
-## Arranque rápido (lanzadores)
+La comparación con y sin la excepción SENTADO merece un párrafo propio. Desde sentado exigimos descenso de cadera y velocidad de hombro a la vez. Reclinarse en una cama mueve el hombro sin bajar la cadera, y esa diferencia es justo la que separa tumbarse de rodar al suelo. Con la excepción se pierden 7 caídas del replay, cinco de ellas frontales de fallvision donde la cadera apenas baja en la imagen. A cambio desaparecen 6 falsas alarmas, todas en actividades cotidianas de sentarse o acostarse. Nadie ganó una caída ni perdió una falsa alarma en sentido contrario: los cambios van en una sola dirección. Mantuvimos la excepción porque en webcam el comportamiento cambió de forma visible. Tumbarse despacio en una cama dejó de confirmar caída y quedó solo el aviso de permanencia. El precio está en la tabla y sigue ahí.
 
-Doble clic en `lanzadores\` (buscan `%PYTHON%`, el entorno `pia-gpu`, `.venv`
-local o el `python` del PATH, en ese orden):
+## Qué pasa si faltan frames
 
-| Lanzador | Ruta habitual | Perfil | imgsz | Notas |
-|---|---|---|---:|---|
-| `probar_web_simple.bat` | Vídeo web local :8765 | `motor_simple_v1` | 1280 (default del visor) | La ruta de referencia del motor simple |
-| `probar_camara.bat` | Webcam local (ventana) | `motor_simple_v1` | 640 | Rejilla por timestamp, objetivo 15 FPS |
-| `probar_web_camara.bat` | Móvil IP Webcam en navegador | `motor_simple_v1` | 640 | IP/puerto en `config_camara.txt` (visor :8090) |
-| `probar_web_cacheado15.bat` | Web sobre caché 15 FPS (sin YOLO) | `motor_simple_v1` | — | Solo funciona con la caché local presente |
-| `probar_web_cacheado.bat` | Web sobre caché clásica 8 FPS (sin YOLO) | default del código | — | Caché antigua, sin `--perfil` en el BAT |
-| `probar_web.bat` | Vídeo web local :8765 | acumulativo agrupado | 1280 (default) | **No** es el motor simple; es el acumulativo |
-| `probar_web_red.bat` | Vídeo web en red local | acumulativo agrupado | 1280 (default) | Puerto en `config_red.txt`; sin autenticación |
+La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
 
-Todos pasan `--conf 0.10`, objetivo 15 FPS y `--tolerar-huecos` salvo los
-cacheados clásicos. Los argumentos tras el BAT prevalecen (`%*` va el último).
-Los visores usan una persistencia **demo de 3 s**; el contrato de runtime
-configurado es de 120 s (`configs/s1280.json`). No confundirlos.
+- Regular, toda la caché: TP 352 y FP 32.
+- Retener uno de cada dos frames: TP 344. Se pierden 14 caídas y aparecen 2 que antes no estaban.
+- Descartar el 20 por ciento al azar: TP 346.
+- Quitar una ventana de un segundo en mitad del evento: TP 269. Se pierden 96 caídas.
 
-A mano, equivalente al habitual de vídeo:
+Un hueco de un segundo supera las tolerancias de 750 ms que el perfil aplica a tracking, estabilización y candidatas. Por eso el daño no es proporcional al número de frames quitados. Importa dónde cae el hueco y cuánto dura. Esto explica una parte de la diferencia entre vídeo y cámara. Encontramos además que la ruta de cámara web ni siquiera aplicaba la rejilla temporal que el vídeo usa al leer. Procesaba cada frame nuevo del lector sin buffer, a la cadencia que marcara el coste de procesar. Ahora la cámara web selecciona con la misma rejilla `_MuestreadorVideo` sobre el sello de captura. Si el procesado va lento no se descarta ningún frame nuevo. Si va rápido, el exceso sobre el objetivo de 15 FPS se recorta igual que en vídeo. La rejilla no crea frames durante un apagón del sensor. Solo ordena la selección cuando hay frames de sobra.
+
+## Dos vídeos en el visor
+
+Estas capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y objetivo de 15 FPS. La cadencia de proceso que muestra la interfaz varía con la escena.
+
+![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/t11_caida_gmdcsa17_1280.png)
+
+Caída de GMDCSA24 (sujeto 2, Fall 17). El cuerpo entero queda en la esterilla, la postura es LYING CONFIRMED y el registro guarda la caída a los 3,2 s. El proceso iba a 14,9 fps.
+
+![Persona acostada sobre una cama con el esqueleto dibujado y el estado sin caída mientras la permanencia cuenta](docs/entrega_academica/capturas/t11_adl_1280.png)
+
+Una actividad cotidiana de fallvision con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia, sin confirmar caída. El proceso iba a 13,9 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
+
+## Pruébalo
+
+Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen.
+
+```bat
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Los demás lanzadores cubren variantes y conviene saber cuáles no son la ruta habitual.
+
+| Lanzador | Qué abre | Perfil | imgsz |
+|---|---|---|---:|
+| `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
+| `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 640 |
+| `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 640 |
+| `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO | `motor_simple_v1` | n/a |
+| `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | default del código | n/a |
+| `probar_web.bat` | Vídeo web local | acumulativo agrupado | 1280 |
+| `probar_web_red.bat` | Vídeo web en la red local | acumulativo agrupado | 1280 |
+
+Las rutas de cámara usan 640 para sostener la cadencia en tiempo real. El vídeo habitual usa 1280. Todavía no hemos medido cuánto de la diferencia entre cámara y vídeo viene de esa resolución y cuánto del encuadre. Está declarado como hipótesis abierta en el diagnóstico, no como conclusión.
+
+También puedes lanzar el visor a mano:
 
 ```bat
 python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt ^
@@ -67,102 +79,55 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-`assets/videos` no trae clips en este worktree: apunta `--carpeta` a tus
-vídeos. Sin cámara física no hay medición de campo de las rutas de cámara.
+`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
 
-## Instalación
-
-```bat
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-`requirements.txt` fija ultralytics 8.4.218, torch 2.14.1+cu132 (índice
-cu132 incluido en el propio fichero), torchvision, opencv, numpy, PyYAML y
-pillow. El paquete `entrega_v2` (`pyproject.toml`) solo usa la biblioteca
-estándar; `doctor`/`demo`/`evaluate` y la suite no necesitan las dependencias
-pesadas ni GPU.
-
-El peso `models\best.pt` **no está en git** (`*.pt` ignorado): es un fichero
-local de 7.922.734 bytes con el SHA256 de arriba. Sin ese mismo peso, las
-cifras de replay no se reproducen exactamente.
-
-## Tests y reproducibilidad
+Para los tests basta la biblioteca estándar en el paquete. La suite tiene 824 tests y 4 fallos conocidos. Los cuatro pertenecen a la familia de acostarse en cama que sigue abierta, y están nombrados en `docs/entrega_academica/INFORME_FINAL.md`.
 
 ```bat
 python -m unittest discover -s tests
 ```
 
-La suite es reproducible desde el repo solo (824 tests; 4 fallos conocidos
-citados arriba). El replay de los 670 **no** es reproducible desde un clon
-limpio: necesita artefactos locales no versionados preservados en el
-worktree (caché 15 FPS de 201,7 MB en
-`experiments/h6_alta_frecuencia/cache15/`, vídeos de expansion120 de
-547,8 MB y el scratch `experiments/regresion_36b/`). Están inventariados con
-tamaños y hashes en el registro de Fase 0
-(`docs/entrega_academica/ESTADO_FASE0.md`).
+El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree. El registro de Fase 0 lista esos artefactos con tamaños y hashes.
 
-## Estructura
+## Lo que todavía no hace
+
+- No distingue siempre tumbarse en una cama de caer al suelo. Los 4 tests rojos de `test_regresion_cama_36b117d` marcan esa familia.
+- Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
+- No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
+- Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
+- La resolución de cámara (640) frente a la de vídeo (1280) queda sin medir en igualdad de escenas.
+- El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
+
+## Estructura del repo
 
 ```
-src/entrega_v2/        runtime: contratos, CLI y reglas/
-  reglas/              motor_simple (habitual), motor_sombra (acumulativo),
-                       filtro_estatico (anti-fantasmas), postura, permanencia
-scripts/               probar_web.py, probar_camara.py, visor_comun.py,
-                       motor_prueba.py (perfiles) y utilidades
-lanzadores/            BAT de doble clic + config_camara.txt / config_red.txt
-configs/               perfil habitual motor_simple_v1_experimental.json,
-                       s1280.json de runtime y candidatas experimentales
-tests/                 suite completa y fixtures
-docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2, verificación T11
-docs/                  documentación del producto (EVALUACION, etc.)
-.archive/              histórico retirado de la entrega activa (INDEX.md:
-                       original, destino, motivo y restauración por lote)
-experiments/           trabajo histórico de motores y replay (h6, s*, ...)
-odd/tasks/             logbooks de desarrollo (fuente de decisiones)
-data/manifests/        manifiestos de eventos y splits
-models/                LEEME y best.pt local (no versionado)
-assets/web/            página del visor
+src/entrega_v2/         runtime: contratos, CLI y reglas
+  reglas/               motor_simple, motor_sombra, filtro_estatico,
+                        postura y permanencia
+scripts/                probar_web.py, probar_camara.py, visor_comun.py
+                        y motor_prueba.py con los perfiles
+lanzadores/             BAT de doble clic y configuración de cámara/red
+configs/                motor_simple_v1_experimental.json, s1280.json
+                        y candidatas experimentales
+tests/                  suite completa y fixtures
+docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
+                        verificación T11, informe final y capturas
+.archive/               histórico retirado, con índice y restauración
+experiments/            trabajo histórico de motores y replay
+odd/tasks/              logbooks de desarrollo
+data/manifests/         manifiestos de eventos y splits
+models/                 LEEME y best.pt local, no versionado
+assets/web/             página del visor
 ```
-
-## Configuración habitual (`motor_simple_v1`)
-
-Resumen de `configs/motor_simple_v1_experimental.json` (el fichero manda):
-postura tumbada con tronco ≥25° y aspecto ≥0.8 y keypoints ≥0.15; tracking
-multi-track con grouping de duplicados y supresión de tracks estáticos;
-filtro estático de fantasmas activo (mínimo 0,4 s, confianza media <0,72,
-aspecto <1,0, liberación por confianza/movimiento/aspecto); estabilización
-125 ms y huecos tolerados de 750 ms; activación por descenso de cadera o
-velocidad de hombro —desde SENTADO se exigen **ambas** (excepción pareada:
-reclinarse en una cama baja el hombro sin descenso de cadera)—; confirmación
-tumbado 125 ms; recuperación 2 s. El detalle cámara-vs-vídeo y la
-comparativa de la excepción están en `docs/entrega_academica/FASE2_DIAGNOSTICO.md`.
-
-## Limitaciones conocidas
-
-- **Acostarse o moverse en cama/sofá** puede confirmar caída: es la familia
-  de los 4 tests rojos citados. Enseñar al motor a distinguir «tumbarse
-  voluntario» de «caer» sin perder caídas reales desde silla/cama sigue
-  abierto (ver Fase 2, H2).
-- **Caídas frontales desde sentado** con escaso descenso de cadera en imagen
-  pueden no activar por la excepción pareada (7 TP en replay); la permanencia
-  sigue avisando si la persona queda tumbada e inmóvil.
-- **Resolución distinta por ruta**: cámara a 640 y vídeo habitual a 1280. El
-  efecto de esa diferencia sobre los keypoints no está medido (Fase 2, H1).
-- **Huecos largos**: un stall >0,75–1 s en la entrega de frames puede matar
-  una candidata (simulación `burst1s`: −96 TP). La rejilla de cámara no crea
-  frames durante un stall (Fase 2, C2/H3; sin medición física).
-- **Sin recall de aceptación**: no hay sesiones independientes de aceptación
-  ni medición de campo; el replay es sobre train cacheado.
-- La asociación de tracks tras cruces u oclusiones largas es greedy: no
-  reidentifica personas de forma robusta.
 
 ## Documentación
 
-- `docs/entrega_academica/ESTADO_FASE0.md` — auditoría inicial, checkpoint y baseline.
-- `docs/entrega_academica/FASE2_DIAGNOSTICO.md` — cámara vs vídeo: causas demostradas, simulación de cadencia, T9/T10.
-- `docs/entrega_academica/VERIFICACION_T11.md` — Playwright CUDA real y verificación de lanzadores.
-- `MOTOR_BASELINE.md` — baseline histórico del motor.
-- `docs/EVALUACION.md` — protocolo de evaluación del paquete.
-- `.archive/INDEX.md` — qué se retiró de la entrega activa y cómo restaurarlo.
-- `odd/tasks/entrega-academica-coherencia-camara-video.md` — logbook de esta entrega.
+- `docs/entrega_academica/ESTADO_FASE0.md` cuenta el punto de partida: checkpoint, hashes y baseline.
+- `docs/entrega_academica/FASE2_DIAGNOSTICO.md` desarrolla la comparación cámara/vídeo, la simulación de cadencia y las comparativas T9/T10.
+- `docs/entrega_academica/VERIFICACION_T11.md` y `capturas/` guardan la corrida en vivo con Playwright y CUDA.
+- `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
+- `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
+- `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
+- `docs/EVALUACION.md` describe el protocolo del paquete.
+- `.archive/INDEX.md` dice qué se retiró de la entrega activa y cómo restaurarlo.
+- `odd/tasks/entrega-academica-coherencia-camara-video.md` es el logbook de esta entrega.

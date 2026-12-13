@@ -30,7 +30,7 @@ Test runner: `python -m unittest discover -s tests` (entorno `pia-gpu`, Python 3
 - T10 Fase 4 — suite completa vs baseline y replay 670 separando mixtos | S6 | inline | completada en replay+mixtos (652 binarios TP352/FP32; 18 mixtos 16/18 predichos, detalle FASE2 §8); comparativa de suite contra el codigo de 99ba025 queda para la verificacion final T12
 - T11 Fase 4 — Playwright inferencia real CUDA best.pt 1280 conf=0.10 15 FPS y lanzadores habituales | S6,S7 | inline (sin cámara física) | completada (en vivo web CUDA 1280 en 2 videos + estatica de los 7 BAT; camaras NO ejecutadas por restriccion; detalle VERIFICACION_T11.md)
 - T12 Fase 4/final — verificación independiente, informe de entrega con hashes/rutas/limitaciones | S6,S8 | delegado read-only (gentle-ai-verify) al cierre | completada (veredicto sin bloqueantes en INFORME_FINAL.md §6; probes durables como tests; suite 824 mismos 4 rojos)
-- T13 Final — README de entrega y animaciones HyperFrames con métricas/predicciones YOLO | S9 | inline | pendiente (último, tras T12)
+- T13 Final — README de entrega y animaciones HyperFrames con métricas/predicciones YOLO | S9 | inline | completada (animacion/detector-caidas.mp4 26s renderizada y enlazada en README/informe; check ok=True, snapshot revisado)
 
 ## Log
 
@@ -148,6 +148,13 @@ Trabajar autónomamente. No detenerse en el análisis ni solicitar aprobación e
 - Informe final de entrega en docs/entrega_academica/INFORME_FINAL.md (commits, checkpoint, inventario archivado, metricas antes/despues, causas C1-C3, limitaciones, hashes y rutas). Scratch temporal del verificador retirado (139 ficheros en Temp).
 - Pendiente unico: T13 (README/HyperFrames final pedido por el usuario, S9).
 
-Risk: ninguno nuevo en esta rama segun verificacion independiente (sin bloqueantes). Riesgos residuales = limitaciones preexistentes documentadas, no defectos introducidos: familia cama (4 tests rojos), caidas frontales desde sentado con la excepcion pareada (T9), H1 imgsz 640 vs 1280 sin medir, H3 stalls de camara sin medir (sin camara fisica).
+### L11 — T13 HyperFrames + README narrativo (2026-12-13)
+- Animacion HyperFrames en docs/entrega_academica/animacion/: fuente index.html (26 s, 1920x1080) con 4 escenas (titulo/pipeline, barras manuales del replay 352/32/41/227, chart-story del registro para cadencia regular352/stride2 344/random20 346/stride3 331/burst1s 269, y capturas T11 lado a lado). `npx hyperframes check --json` ok=True, 0 errores; avisos restantes pesados y aceptados: estructura en un solo fichero (4 warnings lint) y film_silent/audio_none (animacion muda deliberada para README). Snapshot --review en 5 instantes revisado visualmente; corregido el frame final (la imagen de caida expiraba a los 25,7 s) alargando su clip a 26,0 s.
+- Preview de Studio abierta en background (http://127.0.0.1:3002/#project/animacion) durante la revision y parada tras el render (preview --stop verificado). Render MP4 2,9 MB / 26,0 s / 780 frames renombrado a detector-caidas.mp4. GIF para el README generado con ffmpeg (854x480, 12 fps, paleta, 1,92 MB) a peticion del usuario.
+- Captura de caida sustituida a peticion del usuario: la EDF de T11 recortaba a la persona en el borde inferior y parecia un falso positivo. Nueva captura GMDCSA24 Subject_2 Fall_17 (cuerpo entero en la esterilla, LYING CONFIRMED, registro 3,2 s, proceso 14,9 fps) como asset de la animacion y en capturas/t11_caida_gmdcsa17_1280.png; la captura EDF original se conserva como evidencia T11 en VERIFICACION_T11.md.
+- README reescrito como presentacion narrativa (historial del problema, como funciona, replay con la comparativa SENTADO contada, experimento de cadencia, dos capturas con valor, arranque rapido y limite honesto), aplicado humanizer (sin guiones largos, sin esloganes, frases activas) y copywriting (titular concreto, una idea por seccion, numeros especificos). GIF arriba del todo como hero; enlaces a la animacion desde README e INFORME_FINAL.md §7. Sin cambios de codigo ni de cifras.
+- S9 cerrada. Pendiente solo lo ya declarado fuera de alcance: camara fisica (H3), comparativa imgsz (H1), familia cama (4 rojos conocidos) y push (no autorizado en esta feature).
+
+Risk: ninguno nuevo (T12 verificado sin bloqueantes; T13 solo medios y documentacion, sin tocar motor, perfiles, pesos ni rutas). Riesgos residuales = limitaciones preexistentes documentadas: familia cama, caidas frontales desde sentado con la excepcion pareada (T9), H1 imgsz 640 vs 1280 sin medir, H3 stalls sin medir.
 
 
