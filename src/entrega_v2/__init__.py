@@ -33,10 +33,8 @@ _SUBMODULOS = [
     "reglas.agrupacion_duplicadas",
     "reglas.clasificador_postura",
     "reglas.configuracion",
-    "reglas.evaluation_rules",
     "reglas.evento_caida",
     "reglas.filtro_estatico",
-    "reglas.geometria_compartida",
     "reglas.motor_simple",
     "reglas.motor_sombra",
     "reglas.permanencia",
@@ -46,8 +44,6 @@ _SUBMODULOS = [
     "reglas.resolucion_perfiles",
     "reglas.seguimiento_postura",
     "reglas.seleccion_primaria",
-    "reglas.sincronia_operativa",
-    "reglas.zonas_superficie",
 ]
 
 for _nombre in _SUBMODULOS:

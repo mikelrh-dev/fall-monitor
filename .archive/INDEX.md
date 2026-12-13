@@ -81,6 +81,25 @@ lote para cada bloque. Restauración: `git mv .archive/<ruta> <ruta>`.
 | `scripts/probar_videos.py` | `.archive/scripts/probar_videos.py` | Reproductor legacy anterior a probar_web (rutas y pesos obsoletos en su cabecera); cero referencias en tests, lanzadores ni docs vigentes |
 | `odd/tasks/fall-rule-engine-s27.md`, `s28`, `s30`, `s31`, `s35`, `s37`, `s39`, `s40`, `s41`, `s42`, `s47`, `s48`, `s49`, `s50`, `s51`, `s52` (16) | `.archive/odd/tasks/` (mismo nombre) | Logbooks históricos sin referencias entrantes. Se quedan en su sitio los que citan scripts de experimentos vivos (s29, s32, s43–s46) y los logbooks corrientes |
 
+## Oleada 1 — módulos muertos en src (2026-12-13, v2)
+
+Cero importadores en la superficie viva (`src/`+`scripts/`+`tests/`),
+verificado por censo AST y CodeGraph antes del movimiento. Se retiran
+también los dos tests experimentales que dependían de `zonas_superficie`
+vía `experiments/s37` (`test_adaptador_runtime_s37`,
+`test_selector_perfiles_s51`), que quedaban en error de import.
+Restauración: `git mv .archive/<ruta> <ruta>` y reponer las 4 entradas
+en el shim `src/entrega_v2/__init__.py`.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `src/fallmonitor/reglas/evaluation_rules.py` | `.archive/src/fallmonitor/reglas/evaluation_rules.py` | Solo lo usa su test; sin importadores en src/scripts |
+| `src/fallmonitor/reglas/geometria_compartida.py` | `.archive/src/fallmonitor/reglas/geometria_compartida.py` | Solo 1 experimento; la geometría viva está en `postura.py`/`visor_comun` |
+| `src/fallmonitor/reglas/zonas_superficie.py` | `.archive/src/fallmonitor/reglas/zonas_superficie.py` | Solo su test s31 y 1 experimento |
+| `src/fallmonitor/reglas/sincronia_operativa.py` | `.archive/src/fallmonitor/reglas/sincronia_operativa.py` | Solo 2 experimentos |
+| `tests/test_evaluation_reglas.py`, `tests/test_zonas_superficie_s31.py` | `.archive/tests/` (mismo nombre) | Tests de los módulos anteriores |
+| `tests/test_adaptador_runtime_s37.py`, `tests/test_selector_perfiles_s51.py` | `.archive/tests/` (mismo nombre) | Dependían de `zonas_superficie` vía `experiments/s37`; se mueven con la oleada para dejar la suite en verde |
+
 ## Explícitamente NO archivado (dudoso, actualizado en v2)
 
 - `experiments/motor_simplificado/` (62): scripts internos con referencias
