@@ -115,18 +115,48 @@ de 754 a 730 tests por los 5 tests archivados, mismos 4 fallos conocidos.
 | `src/fallmonitor/experimentacion/dataset_temporal.py`, `fuentes_video.py`, `prediction_cache.py` | `.archive/src/fallmonitor/experimentacion/` (mismo nombre) | Librería solo usada por el tooling anterior |
 | `tests/test_temporal_dataset.py`, `test_temporal_dataset_cli.py`, `test_temporal_prediction_input.py`, `test_video_sources.py`, `test_prediction_cache.py` | `.archive/tests/` (mismo nombre) | Tests de los módulos/scripts anteriores |
 
+## Oleada 3 — CLI y motor acumulativo (2026-12-13, v2)
+
+Retirada de la superficie vigente tras extraer los tipos compartidos a
+`reglas/tipos_evento.py` (oleada 2.5, comportamiento idéntico: suite y
+replay sin cambios). La factoría `scripts/motor_prueba.py` queda solo con
+`motor_simple_v1` (default incluido) y `diagnostico_sombra` /
+`evaluar_reglas_cacheadas` ya no dependen del motor sombra. Al archivarse
+`test_regresion_cama_36b117d` con el `FallDetector` que ejercitaba, la
+suite activa deja de mostrar los 4 fallos conocidos: es la consecuencia
+declarada de retirar el acumulativo, no un verde cosmético.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `src/fallmonitor/cli.py`, `app.py`, `source.py`, `telemetry.py`, `evaluation.py`, `__main__.py`, `reglas/motor_sombra.py`, `reglas/evento_caida.py`, `reglas/resolucion_perfiles.py` (9) | `.archive/src/fallmonitor/` (mismo nombre) | Superficie CLI y acumulativo opt-in retirados; los tipos que usa el motor simple viven en `reglas/tipos_evento.py` |
+| `src/entrega_v2/__main__.py` | `.archive/src/entrega_v2/__main__.py` | Delegaba en el CLI retirado |
+| `configs/candidata_*.json` (14), `visor_prueba.json`, `visor_base_definitivo.json`, `motor_estricto_original_experimental.json`, `motor_simplificado_s1/s2_experimental.json` (19) | `.archive/configs/` (mismo nombre) | Perfiles acumulativos/candidatas fuera de la allowlist vigente |
+| `tests/test_cli.py`, `test_app.py`, `test_source.py`, `test_telemetry.py`, `test_evaluation.py`, `test_motor_sombra.py`, `test_evento_caida.py`, `test_regresion_cama_36b117d.py`, `test_confirmacion_condicionada_s27.py`, `test_tracks_ausentes_s27.py`, `test_secuencia_transicion_s27.py`, `test_visor_config_c2_s26.py`, `test_trazas_cache_tracks.py`, `test_agrupacion_duplicadas_s55.py`, `test_agrupacion_duplicadas_probes_s55.py` (15) | `.archive/tests/` (mismo nombre) | Tests exclusivos del CLI/acumulativo o que dependían de él vía `experiments/s25` |
+
+## Oleada 4 — árbol `experiments/` completo (2026-12-13, v2)
+
+Los 267 ficheros versionados de `experiments/` pasan a
+`.archive/experiments/` espejando rutas, porque solo valen como
+información documental. Excepción: `manifest_train670.csv` se reubica en
+`data/manifests/` (lo lee el modo cacheado15 del visor, actualizado en
+`scripts/probar_web.py`). Los 21 tests experimentales que importaban
+módulos de `experiments/` se mueven con ellos a `.archive/tests/`
+(`test_pose.py` se queda: solo mencionaba la palabra en un nombre de
+método). Los directorios **no versionados** dentro de `experiments/`
+(`cache15/`, `expansion120/videos/`, `regresion_36b/`) no se mueven: son
+datos locales, no código versionado.
+
+Restauración con dependencias cruzadas: ejecutar un experimento que
+importaba el acumulativo exige restaurar también la oleada 3
+(`git mv .archive/src/fallmonitor/... src/fallmonitor/...` y reponer sus
+entradas en el shim `src/entrega_v2/__init__.py`).
+
 ## Explícitamente NO archivado (dudoso, actualizado en v2)
 
-- `experiments/motor_simplificado/` (62): scripts internos con referencias
-  cruzadas y generadores de perfiles (`make_perfil_simple_v1.py`) que sostienen
-  la reproducibilidad de la evaluación expansion120. Se revisa en un lote
-  posterior con análisis de referencias salientes.
-- Cadena `experiments/s41…s49`: referencias cruzadas entre grupos y desde
-  `experiments/h6_alta_frecuencia/permanencia_h6.py` (s41). Cabeceras leídas:
-  s44 importa `mil_s43` y lee `experiments/s43/salidas/features_e66d.npz`;
-  s46 lee salidas de s41; s49 reutiliza el protocolo de s41 y un overlay de
-  s29. No se mueven sueltos: o lote conjunto futuro (restaurando el árbol
-  para ejecutarlos) o se quedan.
+- `experiments/motor_simplificado/` y la cadena `experiments/s41…s49`:
+  archivados en la oleada 4 (arriba), con la restauración y sus
+  dependencias cruzadas documentadas allí. Esta nota queda como histórico
+  de por qué se mantuvieron en su sitio hasta la v2.
 - Docs enlazados solo en comentarios/docstrings (verificado por
   `git grep` en T12): **ninguno se carga en tiempo de ejecución ni en
   tests**; se quedan como documentación conceptual vigente, no por

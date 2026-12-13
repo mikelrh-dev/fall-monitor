@@ -81,7 +81,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
 
-Para los tests basta la biblioteca estándar en el paquete. La suite tiene 831 tests y 4 fallos conocidos. Los cuatro pertenecen a la familia de acostarse en cama que sigue abierta, y están nombrados en `docs/entrega_academica/INFORME_FINAL.md`.
+Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 244 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
 
 ```bat
 python -m unittest discover -s tests
@@ -140,7 +140,7 @@ También probé —y descarté— cosas que una lista de éxitos no contaría. U
 - La resolución ya no separa cámara de vídeo (ambas a 1280). Cuánto aporta el encuadre sigue sin medir en igualdad de escenas.
 - El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
 
-![Visor de vídeos con una persona flexionada junto a una silla en le2i_Office_video_23: el banner marca POSIBLE CAÍDA en candidata aunque la postura estabilizada es de pie, y el historial guarda un aviso de permanencia](experiments/motor_simplificado/capturas/simple_Office23_flexion.png)
+![Visor de vídeos con una persona flexionada junto a una silla en le2i_Office_video_23: el banner marca POSIBLE CAÍDA en candidata aunque la postura estabilizada es de pie, y el historial guarda un aviso de permanencia](.archive/experiments/motor_simplificado/capturas/simple_Office23_flexion.png)
 
 Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído: con el motor simplificado queda en candidata sin confirmar —aun así dejó un aviso de permanencia en el historial—, y con el motor acumulativo anterior ese mismo clip llegó a ser un falso positivo confirmado en vivo ([`MOTOR_BASELINE.md`](MOTOR_BASELINE.md)). La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
 
@@ -177,7 +177,7 @@ docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
 docs/readme-assets/     capturas del repositorio original que ilustran
                         los casos límite de este README
 .archive/               histórico retirado, con índice y restauración
-experiments/            trabajo histórico de motores y replay
+.archive/experiments/   trabajo histórico de motores y replay (archivado por oleadas)
 odd/tasks/              logbooks de desarrollo
 data/manifests/         manifiestos de eventos y splits
 models/                 LEEME y best.pt local, no versionado
