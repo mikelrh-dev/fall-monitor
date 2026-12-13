@@ -1,4 +1,11 @@
-# Plan de reestructuración de `src/entrega_v2` (solo planificación, sin implementar)
+# Plan de reestructuración: `entrega_v2` → `fallmonitor` (decidido, pendiente de ejecutar)
+
+Decisión cerrada (2026-12-13): **renombrar el paquete a `fallmonitor`
+dentro de `src/`**, manteniendo el layout `src/` y el subpaquete `reglas/`
+en esta fase. Shim de compatibilidad permanente hasta que los experimentos
+históricos se archiven o se actualicen. Aplanar `src/` queda descartado.
+Mover el pipeline desde `scripts/` y cambiar `PERFIL_POR_DEFECTO` son fases
+opcionales posteriores, cada una con su commit y su validación.
 
 Pregunta: ¿merece la pena salir de `src/entrega_v2/` hacia una estructura
 más profesional, y a qué riesgo? Respuesta corta: sí, soy capaz de hacerlo
