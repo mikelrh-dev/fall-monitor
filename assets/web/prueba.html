@@ -21,6 +21,10 @@
     --acento: #4c8dff;
   }
   * { box-sizing: border-box; }
+  /* El atributo hidden debe mandar sobre los display:flex de las tarjetas y
+     del pie: sin esto, la tarjeta de aviso pendiente seguía visible con el
+     texto del aviso anterior aunque el JS la marcara como oculta. */
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     background: var(--fondo);
@@ -382,7 +386,7 @@
     </div>
     <div class="estado" aria-live="polite">
       <span class="pastilla" id="pastilla">—</span>
-      <span class="dato" title="Segundos acreditados en horizontal (permanencia)">acreditado: <b id="acreditado">0.0 s</b></span>
+      <span class="dato" title="Segundos acreditados en suelo (permanencia)">acreditado: <b id="acreditado">0.0 s</b></span>
       <span class="dato" title="Avisos emitidos en este vídeo">avisos: <b id="avisos">0</b></span>
       <span class="dato" title="Avisos juzgados como caída real">juzgadas caída: <b id="confirmadas">0</b></span>
       <span class="dato" title="Avisos juzgados como falsa alarma">juzgadas falsa: <b id="falsas">0</b></span>
@@ -536,6 +540,31 @@ function mostrarError(texto) {
 
 const ICONOS_POSTURA = { STANDING: "🧍", SITTING: "🪑", LYING: "🛏️", UNKNOWN: "❓" };
 
+// Track de permanencia que resume el chip y la tarjeta de suelo: primero el
+// avisado, luego el de más tiempo acreditado (mismo criterio que el panel).
+function permanenciaRepresentante(datos) {
+  return (datos.permanencia_tracks || []).reduce((mejor, track) => {
+    if (!mejor) return track;
+    const clave = (t) => [t.estado === "ALERTED" ? 1 : 0, Number(t.acreditado_s) || 0];
+    const [alertaTrack, creditoTrack] = clave(track);
+    const [alertaMejor, creditoMejor] = clave(mejor);
+    return alertaTrack > alertaMejor ||
+      (alertaTrack === alertaMejor && creditoTrack > creditoMejor) ? track : mejor;
+  }, null);
+}
+
+// Estado de caída del representante, leído del payload: por ID de track si se
+// conoce; si no, el estado global del diagnóstico. null = sin dato, y entonces
+// no se afirma nada sobre caída.
+function estadoCaidaDe(datos, trackId) {
+  const d = datos.diagnostico_sombra;
+  if (trackId != null) {
+    const track = (d?.tracks || []).find((t) => t.track_id === trackId);
+    return track ? (track.fall_status || "NORMAL") : null;
+  }
+  return d?.fall_status || null;
+}
+
 // Banner de estado ACTUAL: se deriva solo del diagnóstico de ESTE estado
 // (mismo fotograma/persona/sesión que tarjetas y chips). El historial de
 // avisos nunca se pinta como presente: vive en su tarjeta separada.
@@ -578,7 +607,7 @@ function pintarBanner(datos) {
   } else if (clase === "evaluando") {
     sub = "Se evalúa un posible movimiento de caída; aún sin confirmación.";
   } else if (clase === "permanencia") {
-    sub = "Permanencia prolongada en horizontal; no hay caída confirmada.";
+    sub = "Permanencia prolongada en el suelo; no hay caída confirmada.";
   } else if (clase === "sin-evidencia") {
     sub = d ? "No se puede juzgar: " + tradMotivo(d.fall_reason || d.raw_reason || "sin_deteccion")
             : "Esperando detección…";
@@ -592,26 +621,33 @@ function pintarBanner(datos) {
   }
   $("banner-sub").textContent = sub;
   const chipP = $("chip-permanencia");
-  const permanencias = datos.permanencia_tracks || [];
-  // Mismo representante que el panel del vídeo: primero el avisado, luego el
-  // de más tiempo acreditado. Sin datos por track se mantiene el resumen global.
-  const permanenciaRep = permanencias.reduce((mejor, track) => {
-    if (!mejor) return track;
-    const clave = (t) => [t.estado === "ALERTED" ? 1 : 0, Number(t.acreditado_s) || 0];
-    const [alertaTrack, creditoTrack] = clave(track);
-    const [alertaMejor, creditoMejor] = clave(mejor);
-    return alertaTrack > alertaMejor ||
-      (alertaTrack === alertaMejor && creditoTrack > creditoMejor) ? track : mejor;
-  }, null);
+  // Mismo representante que el panel del vídeo. Sin datos por track se
+  // mantiene el resumen global.
+  const permanenciaRep = permanenciaRepresentante(datos);
   const estadoPermanencia = permanenciaRep ? permanenciaRep.estado : datos.estado;
   const acreditadoPermanencia = permanenciaRep
     ? Number(permanenciaRep.acreditado_s) || 0
     : Number(datos.acreditado_s || 0);
+  const caidaChip = estadoCaidaDe(
+    datos, permanenciaRep ? permanenciaRep.track_id : null);
+  // El aviso de que la permanencia no es una caída solo aparece cuando el
+  // track representante no tiene candidata ni confirmación: junto a una
+  // caída real sería contradictorio.
+  const sufijoPermanencia =
+    estadoPermanencia === "ALERTED"
+      ? (caidaChip === "CONFIRMED" ? " · ¡aviso emitido! · con caída confirmada"
+        : caidaChip === "CANDIDATE" ? " · ¡aviso emitido!"
+        : caidaChip === "NORMAL" ? " · ¡aviso emitido! (no es una caída)"
+        : " · ¡aviso emitido!")
+      : estadoPermanencia === "ACCUMULATING"
+      ? (caidaChip === "CONFIRMED" ? " · contando · con caída confirmada"
+        : caidaChip === "CANDIDATE" ? " · contando"
+        : caidaChip === "NORMAL" ? " · contando (no es una caída)"
+        : " · contando")
+      : " · sin contar";
   chipP.textContent =
     `⏱ Permanencia ${permanenciaRep ? `ID ${permanenciaRep.track_id}` : "(resumen)"}: ` +
-    `${acreditadoPermanencia.toFixed(1)} s` +
-    (estadoPermanencia === "ALERTED" ? " · ¡aviso emitido! (no es una caída)"
-      : estadoPermanencia === "ACCUMULATING" ? " · contando (no es una caída)" : " · sin contar");
+    `${acreditadoPermanencia.toFixed(1)} s` + sufijoPermanencia;
   chipP.className = "chip" + (estadoPermanencia === "ALERTED" ? " alerta-permanencia" : "");
   const chipS = $("chip-seguimiento");
   const problemaSeg = !!datos.error ||
@@ -656,6 +692,10 @@ function pintar(datos) {
   if (datos.nombre !== nombreVideoActual) {
     nombreVideoActual = datos.nombre;
     maxFotogramaVisto = 0;
+    // Un aviso pendiente del vídeo anterior no debe seguir ofreciéndose a
+    // juicio: se oculta hasta que el vídeo actual emita el suyo.
+    alertaActual = null;
+    $("alerta").hidden = true;
   }
   maxFotogramaVisto = Math.max(maxFotogramaVisto, datos.fotograma || 0);
   $("pastilla").textContent = datos.estado;
@@ -921,8 +961,17 @@ function pintarSuelo(datos) {
     tarjeta.hidden = true;
     return;
   }
+  // Misma regla que el chip: el paréntesis sobre caída solo se mantiene si el
+  // representante no tiene candidata ni confirmación.
+  const repSuelo = permanenciaRepresentante(datos);
+  const caidaSuelo = estadoCaidaDe(datos, repSuelo ? repSuelo.track_id : null);
+  const notaSuelo =
+    caidaSuelo === "CONFIRMED" ? " (con caída confirmada)"
+    : caidaSuelo === "CANDIDATE" ? " (evaluando movimiento)"
+    : caidaSuelo === "NORMAL" ? " (no es una caída)"
+    : "";
   $("suelo-texto").textContent =
-    "permanencia (no es una caída): horizontal " + datos.acreditado_s.toFixed(1) + " / " +
+    "permanencia" + notaSuelo + ": en suelo " + datos.acreditado_s.toFixed(1) + " / " +
     datos.umbral_s + " s";
   const fraccion = datos.umbral_s > 0
     ? Math.min(1, datos.acreditado_s / datos.umbral_s)

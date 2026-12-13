@@ -1401,17 +1401,6 @@ class Reproductor:
             _dibujar_confianzas(
                 anotado, detecciones_vista, self._args.kconf
             )
-            _m = getattr(self, "_muestreador", None)
-            _sel = (round(_m.seleccionados / self._instante_s, 1)
-                    if _m is not None and self._instante_s > 0.5 else None)
-            _texto_muestreo = (
-                f"perfil {getattr(self._args, 'perfil', PERFIL_POR_DEFECTO)} | "
-                f"objetivo {float(getattr(self._args, 'fps_objetivo', 15.0)):g} fps | "
-                f"seleccion {_sel if _sel is not None else 'camara'} | "
-                f"proceso {self._fps_proceso:.1f} fps")
-            _alto_img = anotado.shape[0]
-            cv2.putText(anotado, _texto_muestreo, (8, _alto_img - 12),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 2, cv2.LINE_AA)
             ok, bufer = cv2.imencode(
                 ".jpg",
                 anotado,

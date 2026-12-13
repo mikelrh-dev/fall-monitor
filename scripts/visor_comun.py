@@ -141,7 +141,7 @@ def agregar_argumentos_comunes(
         type=float,
         default=3.0,
         help=(
-            "segundos en horizontal para avisar; 3 s es una demo para clips cortos, "
+            "segundos en el suelo para avisar; 3 s es una demo para clips cortos, "
             "no el contrato de 120 s"
         ),
     )
@@ -619,7 +619,7 @@ class SuavizadorDibujo:
 def _texto_estado(actualizacion: TimerUpdate) -> str:
     estado = actualizacion.status.value
     acreditado = actualizacion.credited_ns / 1e9
-    return f"{estado}  {acreditado:5.1f} s en horizontal"
+    return f"{estado}  {acreditado:5.1f} s en suelo"
 
 
 def _postura_visible(track) -> Posture:
@@ -655,12 +655,14 @@ def _nivel_alerta(
 
 
 def _nivel_de_track(track, permanencia) -> str:
+    # Manda la postura estabilizada: un UNKNOWN estabilizado es falta de
+    # evidencia aunque la instantánea concreta parezca conocida.
     return _nivel_alerta(
         fall_status=track.fall.status.value,
         permanencia_alertada=bool(
             permanencia is not None and permanencia.actualizacion.alerted
         ),
-        postura=_postura_visible(track).value,
+        postura=track.stabilized_posture.posture.value,
     )
 
 
@@ -893,10 +895,10 @@ def dibujar_resultado(
         acreditado = actualizacion_panel.credited_ns / 1e9
         lineas_panel.append(
             (
-                f"HORIZONTAL DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
+                f"PERMANENCIA EN SUELO  {acreditado:.1f} / {persistencia_s:.0f} s",
                 0.6 * escala_texto,
                 max(1, round(2 * escala_texto)),
-                NARANJA,
+                color_panel,
             )
         )
     # Estado actual en el propio vídeo (misma prioridad que el banner web):
