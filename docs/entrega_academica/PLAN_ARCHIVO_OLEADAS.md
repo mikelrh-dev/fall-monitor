@@ -85,9 +85,12 @@ sus módulos. Orden sugerido dentro de la oleada:
    revertir; por piezas rompe sus rutas `parents[2]`.
 4. `s25_motor`, `permanencia`: revisar antes quién los importa en tests
    (`test_trazas_cache_tracks` no; s46 sí importa s25, pero s46 ya se fue en 3).
-5. `h6_alta_frecuencia` y `motor_simplificado`: **los últimos**, porque
-   sostienen la reproducibilidad de la caché de 15 FPS y de expansion120.
-   Solo cuando esas cachés dejen de necesitar regenerarse.
+5. `h6_alta_frecuencia` y `motor_simplificado`: **los últimos, pero también
+   se mueven** (decisión 2026-12-13: los experimentos solo valen como
+   información documental). Sostienen la reproducibilidad de la caché de
+   15 FPS y de expansion120, así que su fila en el INDEX debe decir cómo
+   restaurarlos y qué cachés locales necesitan. Al cerrar la oleada,
+   `experiments/` desaparece de la raíz del repo.
 
 ## Resumen de reducción (superficie `src+scripts+tests`, hoy 33.511 líneas)
 
@@ -106,3 +109,37 @@ compartida, sin CLI ni acumulativo. Cada oleada: censo whole-repo antes,
 destino, motivo, restauración), regresión (suite con conteo actualizado
 registrado + replay) y un commit reversible. Nada llega a origin sin
 validación verde.
+
+## Estructura final acordada (tras las oleadas 1–4)
+
+```
+fall-monitor-simplificado/
+  src/fallmonitor/          paquete: contracts, pose, reglas/ (motor simple
+                            + infraestructura compartida y tipos_evento)
+  scripts/                  probar_web, probar_camara, visor_comun,
+                            motor_prueba, diagnostico_sombra,
+                            evaluar_reglas_cacheadas, grabar_replay,
+                            reproducir_replay
+  tests/                    solo tests de la superficie activa
+                            (~355 tests estimados; los de oleadas archivadas
+                            viven en .archive/tests/)
+  configs/                  motor_simple_v1_experimental.json, s1280.json,
+                            permanencia_experimental.json (+ demo si sigue referenciada)
+  lanzadores/               BATs habituales unificados (motor_simple_v1, 1280)
+  docs/                     documentación de producto + entrega_academica/
+  data/manifests/           manifiestos
+  assets/web/               página del visor
+  models/                   LEEME (+ best.pt local, no versionado)
+  odd/tasks/                solo logbooks corrientes (v1, v2, reestructura)
+  .archive/                 experiments/, src/, scripts/, tests/, docs/ y
+                            odd/ archivados por oleadas, con INDEX.md como
+                            mapa de restauración (incluye dependencias
+                            cruzadas: restaurar experimentos que importan el
+                            acumulativo exige restaurar también la oleada 3)
+```
+
+La suite activa resultante rondaría los **355 tests** (837 definiciones hoy
+menos 479 archivadas entre las oleadas 1–4), con **0 fallos** tras retirar
+`test_regresion_cama_36b117d` junto al acumulativo en la oleada 3. Esas
+bajas son el objetivo declarado de cada oleada, nunca un efecto oculto:
+cada fila del INDEX y cada commit registran cuánto baja el conteo.
