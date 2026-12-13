@@ -1056,5 +1056,38 @@ class CamaraWebInstanteTest(unittest.TestCase):
         self.assertEqual(rep.estado()["descartados_camara"], 7)
 
 
+class DesacopleCamaraTest(unittest.TestCase):
+    def test_frame_jpeg_con_worker_vivo_no_procesa(self):
+        import threading
+
+        rep = object.__new__(probar_web.Reproductor)
+        rep._lock = threading.Lock()
+        rep._camara = 0
+        rep._ultimo_jpeg = b"jpeg-publicado"
+
+        class _HiloVivo:
+            def is_alive(self):
+                return True
+
+        rep._hilo_camara = _HiloVivo()
+
+        def _explota():
+            raise AssertionError("frame_jpeg no debe procesar con worker")
+
+        rep._frame_jpeg_sincrono = _explota
+        self.assertEqual(rep.frame_jpeg(), b"jpeg-publicado")
+
+    def test_muestreador_camara_usa_el_fps_negociado(self):
+        import argparse
+        from types import SimpleNamespace
+
+        rep = object.__new__(probar_web.Reproductor)
+        rep._muestreador_camara = None
+        rep._args = argparse.Namespace(fps_objetivo=15.0)
+        rep._lector = SimpleNamespace(negociado=(30.0, 640, 480))
+        rep._seleccionar_frame_camara_ts(0)
+        self.assertEqual(rep._muestreador_camara._fps_video, 30.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -162,12 +162,66 @@ def agregar_argumentos_comunes(
             "para la demo con cámara y confirmación del operador"
         ),
     )
+    parser.add_argument(
+        "--log-metricas",
+        type=Path,
+        default=None,
+        help="ruta JSONL de telemetría por fotograma procesado (vacío: sin registro)",
+    )
+    parser.add_argument(
+        "--max-edad-cola-ms",
+        type=int,
+        default=200,
+        help="edad máxima al extraer de la cola en cámara (0: sin cota)",
+    )
     if incluir_sin_ventana:
         parser.add_argument(
             "--sin-ventana",
             action="store_true",
             help="no abre ventana; útil para probar sin pantalla",
         )
+
+
+class RegistroMetricas:
+    """Escritor JSONL bufferizado de telemetría por fotograma.
+
+    Sin ruta es inerte. Las filas se acumulan y se vuelcan en bloques
+    para no introducir un flush por frame en el bucle de procesado.
+    """
+
+    def __init__(self, ruta=None) -> None:
+        self._ruta = Path(ruta) if ruta else None
+        self._filas: list[str] = []
+        self._lock = threading.Lock()
+        self._fh = None
+        if self._ruta is not None:
+            self._ruta.parent.mkdir(parents=True, exist_ok=True)
+            self._fh = self._ruta.open("a", encoding="utf-8", buffering=8192)
+
+    @property
+    def activo(self) -> bool:
+        return self._fh is not None
+
+    def registrar(self, fila: dict) -> None:
+        if self._fh is None:
+            return
+        linea = json.dumps(fila, ensure_ascii=False, sort_keys=True)
+        with self._lock:
+            self._filas.append(linea)
+            if len(self._filas) >= 200:
+                self._volcar_locked()
+
+    def _volcar_locked(self) -> None:
+        if self._filas and self._fh is not None:
+            self._fh.write("\n".join(self._filas) + "\n")
+            self._filas.clear()
+
+    def cerrar(self) -> None:
+        with self._lock:
+            if self._fh is not None:
+                self._volcar_locked()
+                self._fh.close()
+                self._fh = None
 
 
 class LectorSinBuffer:
@@ -376,16 +430,56 @@ class LectorEnCola(LectorSinBuffer):
         abrir_captura,
         *,
         max_frames: int = 60,
+        fps_objetivo: float | None = None,
+        max_edad_ns: int | None = None,
         reintentos_para_reabrir: int = 30,
     ) -> None:
         if max_frames <= 0:
             raise ValueError("max_frames debe ser positivo")
+        if fps_objetivo is not None and fps_objetivo <= 0:
+            raise ValueError("fps_objetivo debe ser positivo")
+        if max_edad_ns is not None and max_edad_ns < 0:
+            raise ValueError("max_edad_ns no puede ser negativo")
         # Campos propios ANTES de super().__init__(): el hilo arranca al
         # final del padre y su bucle (el de esta clase) ya los usa.
         self._cola: deque = deque()
         self._max_frames = int(max_frames)
+        self._descartados_muestreo = 0
+        self._descartados_edad = 0
+        self._intervalo_muestra_ns = (
+            int(round(1_000_000_000 / float(fps_objetivo)))
+            if fps_objetivo
+            else None
+        )
+        self._siguiente_muestra_ns: int | None = None
+        self._max_edad_ns = int(max_edad_ns) if max_edad_ns else None
         super().__init__(
             abrir_captura, reintentos_para_reabrir=reintentos_para_reabrir)
+
+    @property
+    def descartados(self) -> int:
+        """Total: desborde de cola + muestreo previo + vencidos por edad."""
+        with self._condicion:
+            return (
+                self._descartados
+                + self._descartados_muestreo
+                + self._descartados_edad
+            )
+
+    @property
+    def descartes_por_causa(self) -> dict:
+        """Descartes separados por causa: desborde, muestreo y edad."""
+        with self._condicion:
+            return {
+                "desborde": self._descartados,
+                "muestreo": self._descartados_muestreo,
+                "edad": self._descartados_edad,
+            }
+
+    @property
+    def profundidad(self) -> int:
+        with self._condicion:
+            return len(self._cola)
 
     def _bucle(self) -> None:
         fallos = 0
@@ -408,6 +502,18 @@ class LectorEnCola(LectorSinBuffer):
                 continue
             fallos = 0
             instante_captura_ns = time.monotonic_ns()
+            if self._intervalo_muestra_ns is not None:
+                # Muestreo previo a encolar, por sello de captura: la cola
+                # solo recibe los frames que la rejilla seleccionaría.
+                if self._siguiente_muestra_ns is None:
+                    self._siguiente_muestra_ns = instante_captura_ns
+                if instante_captura_ns < self._siguiente_muestra_ns:
+                    with self._condicion:
+                        self._secuencia += 1
+                        self._descartados_muestreo += 1
+                    continue
+                while self._siguiente_muestra_ns <= instante_captura_ns:
+                    self._siguiente_muestra_ns += self._intervalo_muestra_ns
             with self._condicion:
                 self._secuencia += 1
                 self._cola.append((frame, self._secuencia, instante_captura_ns))
@@ -431,6 +537,16 @@ class LectorEnCola(LectorSinBuffer):
     def siguiente(self):
         """Devuelve `(frame, secuencia, instante_ns)` del mas viejo, o sin datos."""
         with self._condicion:
+            if self._max_edad_ns is not None:
+                # Cota por edad al extraer: lo vencido se descarta y se
+                # cuenta; el superviviente conserva su sello original.
+                ahora_ns = time.monotonic_ns()
+                while (
+                    self._cola
+                    and ahora_ns - self._cola[0][2] > self._max_edad_ns
+                ):
+                    self._cola.popleft()
+                    self._descartados_edad += 1
             if not self._cola:
                 return None, 0, None
             frame, secuencia, instante_ns = self._cola.popleft()

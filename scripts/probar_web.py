@@ -35,6 +35,7 @@ from visor_comun import (  # el propio directorio está en sys.path
     LectorEnCola,
     LectorSinBuffer,
     Procesador,
+    RegistroMetricas,
     SuavizadorDibujo,
     agregar_argumentos_comunes,
     crear_permanencia_multi,
@@ -490,6 +491,13 @@ class Reproductor:
         # visor no escribe ficheros. Cada entrada es un aviso, no un estado.
         self._alertas: list[dict] = []
         self._siguiente_alerta = 0
+        # Worker único de cámara: la inferencia no depende de que un
+        # cliente pida frames del stream (ver _bucle_camara).
+        self._hilo_camara = None
+        self._parar_camara = threading.Event()
+        self._registro_metricas = RegistroMetricas(
+            getattr(args, "log_metricas", None))
+        self._ultimo_evento_log_ns: int | None = None
         self._abrir(0)
 
     # -- estado -----------------------------------------------------------
@@ -607,6 +615,19 @@ class Reproductor:
     # -- ciclo de vida ----------------------------------------------------
 
     def _cerrar_captura(self) -> None:
+        # Primero el worker: sin él, nadie debe seguir procesando frames
+        # de la fuente que se está cerrando.
+        parar = getattr(self, "_parar_camara", None)
+        hilo = getattr(self, "_hilo_camara", None)
+        if parar is not None:
+            parar.set()
+        if (
+            hilo is not None
+            and hilo.is_alive()
+            and hilo is not threading.current_thread()
+        ):
+            hilo.join(timeout=2.0)
+        self._hilo_camara = None
         if self._captura is not None:
             self._captura.release()
             self._captura = None
@@ -643,13 +664,26 @@ class Reproductor:
             # huecos de secuencia que el descarte por sobrescritura metia
             # en el tracking. Si el proceso no da abasto, la cola descarta
             # los mas viejos y los cuenta en vez de retrasarse sin limite.
-            lector = LectorEnCola(lambda: cv2.VideoCapture(self._camara))
+            lector = LectorEnCola(
+                lambda: cv2.VideoCapture(self._camara),
+                max_frames=60,
+                fps_objetivo=float(
+                    getattr(self._args, "fps_objetivo", 15.0) or 15.0),
+                max_edad_ns=(
+                    int(getattr(self._args, "max_edad_cola_ms", 200) or 0)
+                    * 1_000_000 or None),
+            )
             frame = lector.esperar_frame(8.0)
             if frame is None:
                 lector.close()
                 raise RuntimeError(self._mensaje_apertura())
             self._lector = lector
-            fps = 25.0
+            _negociado = lector.negociado
+            fps = (
+                _negociado[0]
+                if _negociado and _negociado[0] > 0
+                else 25.0
+            )
         else:
             captura = cv2.VideoCapture(str(ruta))
             if not captura.isOpened():
@@ -737,6 +771,8 @@ class Reproductor:
         )
         self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
         self._permanencia_tracks = {}
+        if self._camara is not None:
+            self._iniciar_hilo_camara()
 
     def _leer_frame_cache15(self, frame_index: int):
         """Lee el fotograma original por índice (secuencial o con seek)."""
@@ -1247,14 +1283,67 @@ class Reproductor:
         """
         muestreador = getattr(self, "_muestreador_camara", None)
         if muestreador is None:
+            _lector = getattr(self, "_lector", None)
+            _negociado = getattr(_lector, "negociado", None)
+            _fps_video = (
+                _negociado[0] if _negociado and _negociado[0] > 0 else 25.0
+            )
             muestreador = _MuestreadorVideo(
-                fps_video=25.0,
+                fps_video=_fps_video,
                 fps_objetivo=float(getattr(self._args, "fps_objetivo", 15.0) or 15.0),
             )
             self._muestreador_camara = muestreador
         return muestreador.considerar(event_ns / 1e6)
 
+    def _iniciar_hilo_camara(self) -> None:
+        """Arranca el único worker de la fuente de cámara de esta apertura."""
+        parar = getattr(self, "_parar_camara", None)
+        if parar is None:
+            parar = threading.Event()
+            self._parar_camara = parar
+        parar.clear()
+        hilo = threading.Thread(
+            target=self._bucle_camara, daemon=True, name="procesador-camara")
+        self._hilo_camara = hilo
+        hilo.start()
+
+    def _bucle_camara(self) -> None:
+        """Procesa cámara en continuo, sin esperar peticiones del stream.
+
+        Cada cliente del MJPEG lee el último JPEG publicado; ni el número
+        de clientes ni su ritmo cambian cuántos frames procesa el motor.
+        """
+        parar = self._parar_camara
+        while not parar.is_set():
+            antes = getattr(self, "_frame_id", 0)
+            try:
+                jpeg = self._frame_jpeg_sincrono()
+            except Exception as error:  # no tumbar el visor desde el hilo
+                self._error = f"error en el hilo de cámara: {error}"
+                jpeg = None
+            if jpeg is None or getattr(self, "_frame_id", 0) == antes:
+                parar.wait(0.005)
+
+    def cerrar(self) -> None:
+        """Detiene el worker de cámara y vuelca el registro de métricas."""
+        self._cerrar_captura()
+        registro = getattr(self, "_registro_metricas", None)
+        if registro is not None:
+            registro.cerrar()
+
     def frame_jpeg(self) -> bytes | None:
+        """Devuelve el último JPEG publicado en cámara; síncrono en vídeo."""
+        hilo = getattr(self, "_hilo_camara", None)
+        if (
+            getattr(self, "_camara", None) is not None
+            and hilo is not None
+            and hilo.is_alive()
+        ):
+            with self._lock:
+                return getattr(self, "_ultimo_jpeg", None)
+        return self._frame_jpeg_sincrono()
+
+    def _frame_jpeg_sincrono(self) -> bytes | None:
         """Procesa un fotograma y devuelve el JPEG anotado.
 
         Con cámara devuelve `None` si todavía no ha llegado un fotograma
@@ -1335,7 +1424,9 @@ class Reproductor:
                 seleccionado, event_ns = self._seleccionar_frame_camara_ts(event_ns)  # type: ignore[arg-type]
                 if not seleccionado:
                     return self._ultimo_jpeg
+            _t0_proceso = _t1_proceso = None
             permanencia_todos: dict = {}
+            _t0_proceso = time.perf_counter()
             try:
                 resultado = self._procesador.procesar(
                     self._frame, frame_id=self._frame_id, event_ns=event_ns
@@ -1357,6 +1448,7 @@ class Reproductor:
                 self._error = f"error al procesar: {error}"
                 return self._ultimo_jpeg
 
+            _t1_proceso = time.perf_counter()
             self._frame_id += 1
             # En vídeo `_instante_s`/`_ts_video_ns` ya son los del fotograma
             # seleccionado (fijados al leerlo); la cadencia hasta el siguiente
@@ -1449,6 +1541,7 @@ class Reproductor:
             from visor_comun import ResultadoFrame as _RF
 
             resultado = _RF(detecciones_vista, resultado.observacion, resultado.actualizacion)
+            _t2_render = time.perf_counter()
             anotado = dibujar_resultado(
                 self._frame,
                 resultado,
@@ -1464,6 +1557,7 @@ class Reproductor:
             _dibujar_confianzas(
                 anotado, detecciones_vista, self._args.kconf
             )
+            _t3_jpeg = time.perf_counter()
             ok, bufer = cv2.imencode(
                 ".jpg",
                 anotado,
@@ -1471,6 +1565,7 @@ class Reproductor:
             )
             if ok:
                 self._ultimo_jpeg = bufer.tobytes()
+            _t4_jpeg = time.perf_counter()
 
             # Procesar -> dibujar -> codificar ya ocurrió sobre este mismo
             # fotograma; solo ahora se lee el siguiente seleccionado. La
@@ -1488,6 +1583,58 @@ class Reproductor:
                     self._ritmo.programar(1.0 / self._fps_video)
                 else:
                     self._ritmo.reiniciar()
+            if self._camara is not None:
+                _registro = getattr(self, "_registro_metricas", None)
+                if _registro is not None and _registro.activo:
+                    _lector = getattr(self, "_lector", None)
+                    _delta_prev = (
+                        event_ns - self._ultimo_evento_log_ns
+                        if getattr(self, "_ultimo_evento_log_ns", None) is not None
+                        else None
+                    )
+                    self._ultimo_evento_log_ns = event_ns
+                    _registro.registrar({
+                        "modo": "camara-web",
+                        "event_ns": int(event_ns),
+                        "delta_prev_ns": _delta_prev,
+                        "instante_captura_ns": instante_captura_ns,
+                        "edad_frame_ms": (
+                            round(
+                                (time.monotonic_ns() - instante_captura_ns) / 1e6,
+                                3,
+                            )
+                            if instante_captura_ns
+                            else None
+                        ),
+                        "secuencia": getattr(self, "_secuencia_vista", None),
+                        "descartados": getattr(_lector, "descartados", None),
+                        "descartes_por_causa": getattr(
+                            _lector, "descartes_por_causa", None),
+                        "profundidad_cola": getattr(
+                            _lector, "profundidad", None),
+                        "detecciones_n": len(resultado.detecciones),
+                        "track_ids": [
+                            t.track_id for t in shadow_update.tracks],
+                        "estado": self._estado,
+                        "motivo": self._motivo,
+                        "acreditado_s": self._acreditado_s,
+                        "avisos_caida": self._avisos_caida,
+                        "ms_proceso": (
+                            round((_t1_proceso - _t0_proceso) * 1000, 3)
+                            if _t0_proceso and _t1_proceso
+                            else None
+                        ),
+                        "ms_render": (
+                            round((_t3_jpeg - _t2_render) * 1000, 3)
+                            if _t2_render and _t3_jpeg
+                            else None
+                        ),
+                        "ms_jpeg": (
+                            round((_t4_jpeg - _t3_jpeg) * 1000, 3)
+                            if _t3_jpeg and _t4_jpeg
+                            else None
+                        ),
+                    })
             self._paso_pendiente = False
             return self._ultimo_jpeg
 
@@ -1894,6 +2041,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\nservidor detenido")
     finally:
         servidor.server_close()
+        reproductor.cerrar()
     return 0
 
 

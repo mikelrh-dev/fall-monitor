@@ -164,8 +164,64 @@ class LectorEnColaTest(unittest.TestCase):
             frame, secuencia, _instante = lector.siguiente()
             self.assertEqual((frame, secuencia), (6, 6))  # 1..5 desbordaron
             self.assertEqual(lector.descartados, 5)
+            self.assertEqual(lector.descartes_por_causa["desborde"], 5)
         finally:
             lector.close()
+
+    def test_muestreo_previo_solo_encola_los_seleccionados(self):
+        captura = CapturaFalsa(list(range(1, 7)))
+        lector = visor_comun.LectorEnCola(
+            lambda: captura, fps_objetivo=50.0)  # rejilla de 20 ms
+        try:
+            self.assertEqual(lector.esperar_frame(1.0), 1)
+            limite = time.monotonic() + 2.0
+            while lector.secuencia < 6 and time.monotonic() < limite:
+                time.sleep(0.005)
+            self.assertEqual(lector.secuencia, 6)
+            frame, secuencia, _instante = lector.siguiente()
+            self.assertEqual((frame, secuencia), (1, 1))
+            self.assertEqual(lector.profundidad, 0)
+            self.assertGreaterEqual(
+                lector.descartes_por_causa["muestreo"], 3)
+            self.assertEqual(
+                lector.descartados,
+                sum(lector.descartes_por_causa.values()),
+            )
+        finally:
+            lector.close()
+
+    def test_siguiente_descarta_por_edad_al_extraer(self):
+        captura = CapturaFalsa([1, 2, 3])
+        lector = visor_comun.LectorEnCola(
+            lambda: captura, max_edad_ns=1)
+        try:
+            self.assertIsNotNone(lector.esperar_frame(1.0))
+            time.sleep(0.03)
+            frame, _secuencia, _instante = lector.siguiente()
+            self.assertIsNone(frame)
+            self.assertGreaterEqual(
+                lector.descartes_por_causa["edad"], 1)
+        finally:
+            lector.close()
+
+
+class RegistroMetricasTest(unittest.TestCase):
+    def test_escribe_jsonl_al_cerrar(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directorio:
+            ruta = Path(directorio) / "metricas.jsonl"
+            registro = visor_comun.RegistroMetricas(ruta)
+            self.assertTrue(registro.activo)
+            registro.registrar({"modo": "camara-web", "event_ns": 5})
+            registro.cerrar()
+            filas = [
+                json.loads(linea)
+                for linea in ruta.read_text(encoding="utf-8").splitlines()
+            ]
+        self.assertEqual(filas, [{"modo": "camara-web", "event_ns": 5}])
+        self.assertFalse(registro.activo)
 
 
 if __name__ == "__main__":

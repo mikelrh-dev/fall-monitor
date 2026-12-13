@@ -24,6 +24,7 @@ from pathlib import Path
 from visor_comun import (
     LectorSinBuffer,
     Procesador,
+    RegistroMetricas,
     ResultadoFrame,
     SuavizadorDibujo,
     agregar_argumentos_comunes,
@@ -152,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     aviso_de_salida(args.sin_ventana)
 
     suavizador = SuavizadorDibujo()
+    registro_metricas = RegistroMetricas(getattr(args, "log_metricas", None))
+    ultimo_evento_log_ns = None
     frames = 0
     avisos_caida = 0
     avisos_permanencia = 0
@@ -199,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 while siguiente_rel_ns <= rel_ns:
                     siguiente_rel_ns += intervalo_ns
             permanencia_todos = {}
+            _t0_proceso = time.perf_counter()
             try:
                 resultado = procesador.procesar(
                     frame, frame_id=frames, event_ns=event_ns
@@ -218,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"error al procesar el fotograma: {error}", file=sys.stderr)
                 break
             frames += 1
+            _t1_proceso = time.perf_counter()
             fallos_seguidos = 0
             # El sello de captura puede ser anterior al origen si el primer
             # fotograma ya estaba leído al fijarlo: el texto nunca va negativo.
@@ -289,6 +294,31 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 print(f"  {resultado.observacion.state.value} (legacy){motivo}")
 
+            if registro_metricas.activo:
+                _instante_cap = getattr(lector, "instante_ns", None)
+                registro_metricas.registrar({
+                    "modo": "camara-directa",
+                    "event_ns": int(event_ns),
+                    "delta_prev_ns": (
+                        event_ns - ultimo_evento_log_ns
+                        if ultimo_evento_log_ns is not None else None),
+                    "instante_captura_ns": _instante_cap,
+                    "edad_frame_ms": (
+                        round((time.monotonic_ns() - _instante_cap) / 1e6, 3)
+                        if _instante_cap else None),
+                    "secuencia": int(secuencia),
+                    "descartados": getattr(lector, "descartados", None),
+                    "detecciones_n": len(resultado.detecciones),
+                    "track_ids": [t.track_id for t in shadow_update.tracks],
+                    "estado": resultado.actualizacion.status.value,
+                    "motivo": resultado.observacion.reason,
+                    "acreditado_s": resultado.actualizacion.credited_ns / 1e9,
+                    "avisos_caida": avisos_caida,
+                    "avisos_permanencia": avisos_permanencia,
+                    "ms_proceso": round((_t1_proceso - _t0_proceso) * 1000, 3),
+                })
+                ultimo_evento_log_ns = event_ns
+
             if getattr(motor_sombra, "filtro_activo", False):
                 # Dibujo coherente con la web: solo detecciones visibles
                 # (las sospechosas iniciales retenidas aun se procesan).
@@ -347,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\ncámara: detenida por el operador")
     finally:
+        registro_metricas.cerrar()
         lector.close()
         if not args.sin_ventana:
             cv2.destroyAllWindows()
