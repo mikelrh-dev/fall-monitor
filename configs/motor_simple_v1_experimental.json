@@ -33,7 +33,8 @@
   "fall": {
     "min_motion_window_ns": 100000000,
     "lying_confirmation_ns": 125000000,
-    "min_descent_ratio": 0.05,
+    "min_descent_ratio": 0.15,
+    "min_shoulder_speed_ratio_per_s": 0.6,
     "min_trunk_rotation_deg": 5.0,
     "min_compression_ratio": 0.05,
     "candidate_unknown_tolerance_ns": 750000000,
@@ -42,8 +43,8 @@
     "pose_gap_tolerance_ns": 750000000,
     "require_posture_cue": false,
     "recumbent_activation_enabled": true,
-    "recumbent_min_descent_ratio": 0.3,
-    "motion_activation_mode": "single_vertical_cue",
+    "recumbent_min_descent_ratio": 0.6,
+    "motion_activation_mode": "paired_vertical",
     "recovery_ns": 2000000000,
     "max_gap_ns": 750000000
   }
