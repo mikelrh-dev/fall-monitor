@@ -21,8 +21,8 @@ from fallmonitor.reglas.configuracion import (  # noqa: E402
     ShadowRuleSettings,
     shadow_rule_settings_from_mapping,
 )
-from fallmonitor.reglas.evento_caida import FallStatus  # noqa: E402
-from fallmonitor.reglas.motor_sombra import ShadowRuleEngine  # noqa: E402
+from fallmonitor.reglas.motor_simple import SimpleRuleEngine  # noqa: E402
+from fallmonitor.reglas.tipos_evento import FallStatus  # noqa: E402
 
 
 DEFAULT_MANIFEST = ROOT / "data" / "manifests" / "keypoints_l1280_split_v4.csv"
@@ -180,7 +180,7 @@ def _evaluate_variant(
                 "lying_frames": 0,
             },
         )
-        engine = ShadowRuleEngine(settings=settings)
+        engine = SimpleRuleEngine(settings=settings)
         predicted_fall = False
         previous_timestamp = -1
         fall_status_counts: Counter[str] = Counter()

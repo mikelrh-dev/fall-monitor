@@ -1,6 +1,5 @@
 """Read-only projection of the shadow engine output for the web viewer."""
 
-from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
 from fallmonitor.reglas.tipos_evento import ShadowRuleUpdate
 
 
@@ -11,7 +10,7 @@ def serializar_diagnostico(
     confidence_threshold: float,
     event_ns: int = 0,
     session_id: str = "diagnostic",
-    engine: ShadowRuleEngine | None = None,
+    engine=None,
     permanencia_por_track=None,
 ) -> dict:
     """Expose engine outputs and detector inputs without inventing track IDs."""
@@ -90,20 +89,33 @@ def serializar_diagnostico(
         }
         detection = update.tracking.detection
         if detection is not None:
-            sample = ShadowRuleEngine._motion_sample(
-                detection,
-                raw,
-                event_ns=event_ns,
-                session_id=session_id,
-            )
-            if sample is not None:
+            # Misma agregación que hacía ShadowRuleEngine._motion_sample,
+            # sin depender del motor acumulativo: lados visibles con
+            # hombro/cadera/tronco, medias por lado visible.
+            lados = (features.left, features.right)
+            visibles = [
+                lado
+                for lado in lados
+                if lado.shoulder is not None
+                and lado.hip is not None
+                and lado.trunk_angle_deg is not None
+            ]
+            altura = features.bbox_height_px
+            torsos = [
+                lado.torso_length_px
+                for lado in visibles
+                if lado.torso_length_px is not None
+            ]
+            if visibles and altura and altura > 0.0 and torsos:
                 motion = {
-                    "hip_y": sample.hip_y,
-                    "shoulder_y": sample.shoulder_y,
-                    "trunk_rotation_deg": sample.trunk_angle_deg,
-                    "person_height_px": sample.person_height_px,
-                    "event_ns": sample.event_ns,
-                    "posture": sample.posture.value,
+                    "hip_y": sum(lado.hip[1] for lado in visibles) / len(visibles),
+                    "shoulder_y": sum(lado.shoulder[1] for lado in visibles) / len(visibles),
+                    "trunk_rotation_deg": sum(
+                        lado.trunk_angle_deg for lado in visibles
+                    ) / len(visibles),
+                    "person_height_px": altura,
+                    "event_ns": event_ns,
+                    "posture": raw.posture.value,
                 }
 
     return {

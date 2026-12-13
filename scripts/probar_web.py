@@ -1666,9 +1666,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=sorted(PERFILES),
         default=PERFIL_POR_DEFECTO,
         help=(
-            "perfil del motor sombra (por defecto c2, el visor actual); el "
-            "resto (c8, c8gap, shift20, trunk20) son candidatas experimentales "
-            "no promocionadas: elegirlas es una decisión explícita"
+            "perfil del motor (allowlist de motor_prueba; por defecto "
+            "motor_simple_v1, el motor definitivo)"
         ),
     )
     parser.add_argument(

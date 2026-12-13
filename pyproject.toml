@@ -12,9 +12,7 @@ requires-python = ">=3.12"
 # la fase 2 con una tarea y justificación propias.
 dependencies = []
 
-[project.scripts]
-fallmonitor = "fallmonitor.cli:main"
-entrega-v2 = "fallmonitor.cli:main"
+# Sin entry points de consola: el CLI se archivó en la oleada 3 (ver .archive/INDEX.md).
 
 [tool.setuptools]
 package-dir = { "" = "src" }

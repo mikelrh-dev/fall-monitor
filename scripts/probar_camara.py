@@ -313,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
                 _fps_proc = frames / max(time.perf_counter() - inicio, 1e-6)
                 _alto_img = mostrado.shape[0]
                 _textos = [
-                    f"perfil {getattr(args, 'perfil', None) or 'c2'} | "
+                    f"perfil {getattr(args, 'perfil', None) or 'motor_simple_v1'} | "
                     f"objetivo {args.fps_objetivo:g} fps | "
                     f"proceso {_fps_proc:.1f} fps | "
                     f"descartados {getattr(lector, 'descartados', 0)}",

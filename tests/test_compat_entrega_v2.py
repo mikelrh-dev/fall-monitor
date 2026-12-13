@@ -16,11 +16,13 @@ class CompatEntregaV2Test(unittest.TestCase):
 
         self.assertIs(Viejo, Nuevo)
 
-    def test_alias_cli_main_identico(self):
-        import entrega_v2.cli as viejo
-        import fallmonitor.cli as nuevo
-
-        self.assertIs(viejo.main, nuevo.main)
+    def test_cli_retirado_no_resuelve(self):
+        # El CLI se archivó en la oleada 3: ni el nombre nuevo ni el viejo
+        # deben resolver ya (sin el módulo, `python -m entrega_v2` tampoco).
+        with self.assertRaises(ModuleNotFoundError):
+            importlib.import_module("entrega_v2.cli")
+        with self.assertRaises(ModuleNotFoundError):
+            importlib.import_module("fallmonitor.cli")
 
 
 if __name__ == "__main__":

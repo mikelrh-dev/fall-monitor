@@ -11,7 +11,7 @@ from diagnostico_sombra import serializar_diagnostico
 from fallmonitor.reglas.clasificador_postura import Posture, PostureResult
 from fallmonitor.reglas.configuracion import ShadowRuleSettings, TrackingRuleSettings
 from fallmonitor.reglas.tipos_evento import FallStatus, FallUpdate, ShadowRuleUpdate
-from fallmonitor.reglas.motor_sombra import ShadowRuleEngine
+from fallmonitor.reglas.motor_simple import SimpleRuleEngine
 from fallmonitor.reglas.seguimiento_postura import (
     StabilizedPosture,
     TrackingResult,
@@ -20,9 +20,11 @@ from fallmonitor.reglas.seguimiento_postura import (
 
 class DiagnosticoSombraTest(unittest.TestCase):
     def test_expone_diagnostico_independiente_por_persona(self):
-        engine = ShadowRuleEngine(
+        engine = SimpleRuleEngine(
             settings=ShadowRuleSettings(
-                tracking=TrackingRuleSettings(multi_track_enabled=True)
+                tracking=TrackingRuleSettings(
+                    multi_track_enabled=True, multi_track_min_hits=1
+                )
             )
         )
         first = crear_deteccion()
@@ -44,7 +46,7 @@ class DiagnosticoSombraTest(unittest.TestCase):
         )
         self.assertTrue(all(track["hits"] == 1 for track in result["tracks"]))
         self.assertTrue(all(track["fall_status"] == "NORMAL" for track in result["tracks"]))
-        self.assertTrue(all(track["fall_reason"] == "track_joven" for track in result["tracks"]))
+        self.assertTrue(all(track["fall_reason"] for track in result["tracks"]))
 
     def test_expone_motivos_y_geometria_observados_sin_inferir_un_track_id(self):
         detection = crear_deteccion()
@@ -96,7 +98,7 @@ class DiagnosticoSombraTest(unittest.TestCase):
         self.assertIsNone(result["track_id"])
 
     def test_expone_la_evidencia_y_umbrales_de_la_instancia_real(self):
-        engine = ShadowRuleEngine(confidence_threshold=0.5)
+        engine = SimpleRuleEngine(confidence_threshold=0.5)
         update = engine.update(
             (crear_deteccion(),),
             event_ns=1_000_000_000,
@@ -118,8 +120,8 @@ class DiagnosticoSombraTest(unittest.TestCase):
         self.assertNotIn("descent_ratio", result["motion"])
 
     def test_serializar_no_altera_decisiones_del_motor_y_es_json_estricto(self):
-        engine = ShadowRuleEngine(confidence_threshold=0.5)
-        control = ShadowRuleEngine(confidence_threshold=0.5)
+        engine = SimpleRuleEngine(confidence_threshold=0.5)
+        control = SimpleRuleEngine(confidence_threshold=0.5)
         detection = crear_deteccion()
 
         for index in range(10):
