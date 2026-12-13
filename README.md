@@ -1,6 +1,6 @@
 # Detector de caídas
 
-Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 352 caídas con 32 falsas alarmas, y simular un hueco de un segundo sin frames lo baja a 269. Este documento cuenta cómo funciona, qué medí y dónde sigue confundiendo una cama con el suelo.
+Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 352 caídas con 32 falsas alarmas, y simular un hueco de un segundo sin frames lo baja a 269. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
 ![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
 
@@ -157,9 +157,7 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 
 En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo. La comparación que sí está medida es contra el otro modelo especializado, y va justo debajo:
 
-![Comparativa Fase 4: TP, FP y FN del provisional frente al definitivo con el motor congelado a 8 FPS](docs/readme-assets/fase4_comparativa.png)
-
-*Fase 4 (S24), mismo reparto de train a 8 FPS con `conf=0,25` y el motor de sombra congelado: el definitivo pierde 11 TP (concentrados en FallVision) y comete 2 FP menos. En permanencia bilateral empata a ruido (194 frente a 193 alertas sobre el conjunto fijo anterior, una falsa menos). La única mejora localizable es de seguimiento: los frames con fantasma en Fall_07 bajan de 37/41 a 24/41.*
+La comparativa medida entre ambos especializados (Fase 4, S24) se hizo a 8 FPS, con conf 0,25 y el motor de sombra congelado: el definitivo obtuvo 341 TP/58 FP frente a 352/60 del provisional, con la pérdida concentrada en FallVision. En permanencia bilateral empató a ruido (194 frente a 193 alertas sobre el conjunto fijo anterior, una falsa menos). La única mejora localizable fue de seguimiento: los frames con fantasma en Fall_07 bajaron de 37/41 a 24/41. Es una comparación histórica entre dos modelos especializados, no el régimen actual a 15 FPS.
 
 La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash:
 
@@ -183,7 +181,7 @@ También probé —y descarté— cosas que una lista de éxitos no contaría. U
 
 ## Lo que todavía no hace
 
-- No distingue siempre tumbarse en una cama de caer al suelo. Los 4 tests rojos históricos de `test_regresion_cama_36b117d` (archivados en la oleada 3 con el `FallDetector` acumulativo que ejercitaban) marcaban esa familia.
+- Distingue la mayoría de las tumbadas voluntarias de las caídas (227 de 259 no-caídas sin confirmar en el replay; la excepción SENTADO eliminó 6 FP de acostarse), pero una minoría de tumbadas en cama o sofá aún confirma, y la capa de permanencia no distingue superficie por diseño. Los 4 tests rojos históricos de `test_regresion_cama_36b117d` (archivados en la oleada 3 con el `FallDetector` acumulativo que ejercitaban) marcaban esa familia.
 - Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
 - No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
 - Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
