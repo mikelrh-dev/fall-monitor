@@ -107,6 +107,12 @@ Entre la primera versión del motor y esta entrega hubo una etapa larga de labor
 
 El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se midió sobre la caché de train con el YOLO entrenado en ese mismo reparto, sin validación independiente, y las dos pruebas que faltaban —webcam física y validación reservada— quedaron expresamente sin ejecutar. La segunda es de método: ninguno de esos mecanismos entró en el motor simplificado sin pasar antes una puerta medida en ambas particiones.
 
+Lo cerré también a la cadencia actual. Re-ejecuté MIL y la GRU a 15 FPS con el motor de hoy, como experimento nuevo y separado de los veredictos a 8 FPS: la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor, y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor.
+
+![Comparativa MIL: medianas AUPRC publicadas a 8 FPS frente a la extensión ejecutada a 15 FPS, por familia y partición](docs/readme-assets/mil15_vs_publicado.png)
+
+*Extensión a 15 FPS frente a lo publicado a 8 FPS, por familia y partición.*
+
 ## La revisión que me obligó a parar
 
 Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del modelo o de mi experimento. La estimación de esa revisión fue incómoda: en el aparente plateau, un 40 % era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que ni contaban los episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega.
@@ -194,6 +200,9 @@ assets/web/             página del visor
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
+- `docs/reproducibilidad/reproducir_replay.ipynb` es el replay ejecutado de las métricas de arriba (352/32/41/227 asertados en el propio cuaderno).
+- `docs/reproducibilidad/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
+- `docs/reproducibilidad/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor actual, incluida la comparativa operativa contra los 352 TP del motor.
 - `docs/MODELOS.md` separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
 - `docs/EVALUACION.md` describe el protocolo del paquete.
 - `.archive/INDEX.md` dice qué se retiró de la entrega activa y cómo restaurarlo.
