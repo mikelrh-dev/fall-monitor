@@ -1,17 +1,24 @@
 # Detector de caídas
 
-Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 330 caídas con 20 falsas alarmas. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
+Mira cómo llega el cuerpo al suelo, no un fotograma suelto: pose a 1280 y reglas temporales a 15 FPS. En el replay de 670 eventos caza 330 caídas con 20 falsas alarmas, sin una sola métrica de campo inventada.
+
+Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
 ![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
 
 La animación resume el proyecto en 26 segundos. El resto de esta página cuenta lo mismo con números y código.
 
-**Alcance, en cuatro líneas.**
+670 eventos · 652 binarios · TP 330 / FP 20 · precisión 0,943 · recall de campo: todavía no
 
-- El **visor web no es el runtime evaluado**: enseña pose, estado y avisos en directo; las cifras de abajo salen del replay sobre caché, no de esas pantallas.
-- Una postura **tumbada no es una caída confirmada**. Confirmar exige llegar a ella desde vertical en una ventana corta; la permanencia en horizontal es un aviso distinto y también salta durmiendo en una cama.
-- Todo lo medido es **replay sobre train cacheado y verificación en vídeo**. No hay recall de aceptación ni métricas de campo.
-- Las cifras solo se reproducen con el **`models/best.pt` exacto** (SHA-256 `62bb56ea…e855d`), local y no versionado, más la caché y los vídeos fuera de git que se listan en [Pruébalo](#pruébalo).
+Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-segundos). Si quieres entender la decisión, sigue [Cómo decide](#cómo-decide). Y si quieres auditar cada cifra, el detalle está en [Procedencia e historia](#procedencia-e-historia).
+
+> [!NOTE]
+> **Alcance, en cuatro líneas.**
+>
+> - El **visor web no es el runtime evaluado**: enseña pose, estado y avisos en directo; las cifras de abajo salen del replay sobre caché, no de esas pantallas.
+> - Una postura **tumbada no es una caída confirmada**. Confirmar exige llegar a ella desde vertical en una ventana corta; la permanencia en horizontal es un aviso distinto y también salta durmiendo en una cama.
+> - Todo lo medido es **replay sobre train cacheado y verificación en vídeo**. No hay recall de aceptación ni métricas de campo.
+> - Las cifras solo se reproducen con el **`models/best.pt` exacto** (SHA-256 `62bb56ea…e855d`), local y no versionado, más la caché y los vídeos fuera de git que se listan en [Pruébalo](#pruébalo).
 
 ## Pruébalo en 30 segundos
 
@@ -22,6 +29,13 @@ La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vi
 Primero, YOLO Pose estima una caja y 17 keypoints por persona. Después, una capa de postura convierte esos puntos en estados simples —de pie, sentado, tumbado o desconocido; también sabe abstenerse cuando la pose no da para más— y antes de decidir hay un filtro sencillo para detecciones fantasma: descarta cajas que nacen quietas sobre muebles, con confianza media baja y aspecto de objeto, y las libera si la confianza sube, si aparece movimiento o si el aspecto cambia a cuerpo. En el replay recupera casi todos los fantasmas dorados sin tocar los resultados por evento.
 
 La decisión llega al final y es temporal. Una caída se confirma solo si la persona pasa de una postura vertical a estar tumbada dentro de una ventana temporal corta, con descenso de cadera o velocidad de hombro suficientes. Si la persona se queda tumbada e inmóvil, una segunda capa avisa por permanencia en horizontal. Son avisos distintos y conviene no mezclarlos: la permanencia también salta cuando alguien duerme en una cama, porque para el sistema todo el fotograma es suelo.
+
+| Postura observada | Qué puede pasar |
+|---|---|
+| De pie o sentado | Se sigue el track. La caída solo se confirma si desde ahí el cuerpo llega a tumbado en una ventana corta, con descenso o velocidad de hombro suficientes |
+| Tumbado tras ese recorrido | Caída confirmada |
+| Tumbado sin ese recorrido | Aviso de permanencia en horizontal. En el visor la demo acredita 3 s antes de avisar |
+| Desconocido | Se abstiene. Los huecos breves no reinician la candidatura (tolerancias de 750 a 1000 ms) |
 
 ```mermaid
 flowchart TD
@@ -44,7 +58,7 @@ Una actividad cotidiana de GMDCSA24 (sujeto 1, ADL 01), también de esa lista, c
 
 ## Qué muestra la evidencia
 
-Las cifras vienen de la caché de predicciones a 15 FPS `f2d423dc`, con el peso `models/best.pt` (SHA256 `62BB56EA…855D`) y el perfil habitual `motor_simple_v1`. El manifiesto tiene 670 eventos: 652 binarios (393 caídas y 259 no caídas) y 18 mixtos de urfall que se cuentan aparte.
+Las capturas enseñan el contraste en dos clips. La pregunta es si aguanta en 670 eventos. Las cifras vienen de la caché de predicciones a 15 FPS `f2d423dc`, con el peso `models/best.pt` (SHA256 `62BB56EA…855D`) y el perfil habitual `motor_simple_v1`. El manifiesto tiene 670 eventos: 652 binarios (393 caídas y 259 no caídas) y 18 mixtos de urfall que se cuentan aparte.
 
 | Configuración (652 binarios) | TP | FP | FN | TN | Precisión | Recall |
 |---|---:|---:|---:|---:|---:|---:|
@@ -57,7 +71,10 @@ La comparación que introdujo la excepción SENTADO —medida antes del grupo to
 
 ### Y si faltan frames
 
-La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió. Esta simulación se midió con el motor anterior al grupo total (el del regular TP 352/FP 32); con el motor actual el caso regular es TP 330/FP 20 y la simulación queda pendiente de remedición.
+La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
+
+> [!WARNING]
+> Esta simulación se midió con el motor anterior al grupo total (el del regular TP 352/FP 32). Con el motor actual el caso regular es TP 330/FP 20 y la simulación queda pendiente de remedición.
 
 - Regular, toda la caché: TP 352 y FP 32.
 - Retener uno de cada dos frames: TP 344. Se pierden 14 caídas y aparecen 2 que antes no estaban.
@@ -75,6 +92,8 @@ Un hueco de un segundo supera las tolerancias de hueco de tracking y estabilizac
 - La resolución ya no separa cámara de vídeo (ambas a 1280). Cuánto aporta el encuadre sigue sin medir en igualdad de escenas.
 - El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
 
+Falta la sesión física para saber cuánto separa el sistema dormir de haberse caído en una habitación real. Hasta entonces, esa respuesta sigue siendo parcial.
+
 ### Casos que lo enseñan
 
 Antes de esta entrega dediqué una auditoría a mirar 93 eventos de train a ojo —30 FN, 20 FP, 15 TP, 15 TN, 11 recuperados y 2 fantasmas, elegidos de forma estratificada—. La muestra es in-sample y no poblacional, así que ninguna tasa sale de ahí; lo que sí salió fue la lista ordenada de palancas por evidencia, y la advertencia de que leer conteos del replay como si fueran instantes visuales es un error. Los patrones que confirmó siguen mandando en esta página: el FP dominante es tumbarse voluntariamente en cama o sofá, el segundo es flexión y agachamiento, y aparecen esqueletos fantasma sobre muebles e identidades que se fragmentan justo al caer al suelo.
@@ -85,11 +104,11 @@ Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `O
 
 ![Visor con una persona de pie y un segundo esqueleto dibujado sobre una silla en gmdcsa24_Subject_1_Fall_07, en candidata](docs/readme-assets/vivo_Fall07_chair_track.png)
 
-Fall_07: el esqueleto de la izquierda no es una persona, es una silla que nació como track con confianza suficiente. Ese fantasma es exactamente el que el filtro anti-fantasmas de la primera sección aprendió a descartar sin tocar a la persona que está de pie a su lado.
+La silla que se creía persona (Fall_07): el esqueleto de la izquierda no es una persona, es una silla que nació como track con confianza suficiente. Ese fantasma es exactamente el que el filtro anti-fantasmas de la primera sección aprendió a descartar sin tocar a la persona que está de pie a su lado.
 
 ![Visor con una persona sentada en una cama en gmdcsa24_Subject_1_ADL_04, candidata a caída con una confirmación en el historial](docs/readme-assets/vivo_sentado_ADL04_sitting.png)
 
-ADL_04: sentada en la cama, candidata a caída y con una confirmación guardada en el historial a los 1,5 s. Sentarse bien no debería parecer una caída; el desempate de sentado y la excepción SENTADO que comparé en el replay nacen de casos como este.
+Sentarse bien no debería parecer una caída (ADL_04): sentada en la cama, candidata a caída y con una confirmación guardada en el historial a los 1,5 s. El desempate de sentado y la excepción SENTADO que comparé en el replay nacen de casos como este.
 
 ## Procedencia e historia
 
@@ -156,7 +175,9 @@ Antes de esas tres capas hubo una etapa larga de laboratorio (S27–S67) en la q
 
 El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se midió sobre la caché de train con el YOLO entrenado en ese mismo reparto, sin validación independiente, y las dos pruebas que faltaban —webcam física y validación reservada— quedaron expresamente sin ejecutar. La segunda es de método: ninguno de esos mecanismos entró en el motor simplificado sin pasar antes una puerta medida en ambas particiones.
 
-Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del motor o de mi experimento. La revisión, sobre la etapa histórica a 8 FPS, estimó que un 40 % del aparente plateau era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que contaban episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega. Por eso el motor que queda aquí es más pequeño que el acumulativo: la revisión me enseñó a sospechar primero de mi tabla de resultados y después del detector.
+Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del motor o de mi experimento. La revisión, sobre la etapa histórica a 8 FPS, estimó que un 40 % del aparente plateau era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que contaban episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega. Por eso el motor que queda aquí es más pequeño que el acumulativo.
+
+> La revisión me enseñó a sospechar primero de mi tabla de resultados y después del detector.
 
 Lo cerré también a la cadencia actual, como experimento nuevo y separado de los veredictos a 8 FPS: re-ejecuté MIL y la GRU a 15 FPS con el motor de entonces, y la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor de entonces (el actual, con el grupo total, marca 330), y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor. Comparé también un clasificador GRU como puerta previa al motor, en la campaña H6: no superó a su referencia en la comparación reportada y el piloto se cerró sin ampliarlo. Y subir la cadencia de 8 a 15 FPS ganó detecciones, sí, pero también falsas alarmas, hasta el punto de no promover ningún perfil nuevo solo por subir la frecuencia. Aprender a no incorporar lo que no pasa su puerta me ahorró más trabajo del que parece.
 
