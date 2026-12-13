@@ -151,6 +151,19 @@ importaba el acumulativo exige restaurar también la oleada 3
 (`git mv .archive/src/fallmonitor/... src/fallmonitor/...` y reponer sus
 entradas en el shim `src/entrega_v2/__init__.py`).
 
+## Auditoría `src/fallmonitor` (2026-12-13) — oleada 4: superficie/compat
+
+`seleccion_primaria` queda sin consumidores activos en la superficie viva
+(`src/`+`scripts/`+`tests/`): el censo con rg solo encuentra el registro del
+shim `src/entrega_v2/__init__.py:35` y un consumidor ya archivado. Se retira
+su alias del shim.
+Restauración: `git mv .archive/src/fallmonitor/reglas/seleccion_primaria.py src/fallmonitor/reglas/seleccion_primaria.py`
+y reponer `"reglas.seleccion_primaria"` en `_SUBMODULOS` del shim.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `src/fallmonitor/reglas/seleccion_primaria.py` | `.archive/src/fallmonitor/reglas/seleccion_primaria.py` | Sin consumidores activos en src/scripts/tests; solo alias del shim y consumidor archivado |
+
 ## Explícitamente NO archivado (dudoso, actualizado en v2)
 
 - `experiments/motor_simplificado/` y la cadena `experiments/s41…s49`:

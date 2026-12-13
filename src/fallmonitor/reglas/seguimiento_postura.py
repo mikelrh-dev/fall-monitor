@@ -9,6 +9,7 @@ from fallmonitor.reglas.configuracion import (
     StabilizationRuleSettings,
     TrackingRuleSettings,
 )
+from fallmonitor.reglas.postura import intersection_over_union as _intersection_over_union
 
 
 _BODY_KEYPOINT_INDICES = (5, 6, 11, 12, 13, 14, 15, 16)
@@ -45,21 +46,6 @@ def _has_reliable_body_pose(
         for index in _BODY_KEYPOINT_INDICES
     )
     return reliable_keypoints >= minimum_body_keypoints
-
-
-def _intersection_over_union(
-    first: tuple[float, float, float, float],
-    second: tuple[float, float, float, float],
-) -> float:
-    left = max(first[0], second[0])
-    top = max(first[1], second[1])
-    right = min(first[2], second[2])
-    bottom = min(first[3], second[3])
-    intersection = max(0.0, right - left) * max(0.0, bottom - top)
-    area_first = (first[2] - first[0]) * (first[3] - first[1])
-    area_second = (second[2] - second[0]) * (second[3] - second[1])
-    union = area_first + area_second - intersection
-    return intersection / union if union > 0 else 0.0
 
 
 def _normalized_center_shift(

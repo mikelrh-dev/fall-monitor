@@ -88,9 +88,6 @@ class PermanenciaMultiTrack:
         """Descarta todos los contextos (nueva sesión o nueva vuelta)."""
         self._contextos.clear()
 
-    # Alias en el estilo del resto de componentes del proyecto.
-    reset = reiniciar
-
     def _nuevo_temporizador(self) -> FloorTimer:
         return FloorTimer(
             persistence_s=self._persistence_s,

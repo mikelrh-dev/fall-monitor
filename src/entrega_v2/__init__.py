@@ -32,7 +32,6 @@ _SUBMODULOS = [
     "reglas.postura",
     "reglas.rasgos_pose",
     "reglas.seguimiento_postura",
-    "reglas.seleccion_primaria",
     "reglas.tipos_evento",
 ]
 
