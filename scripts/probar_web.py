@@ -263,7 +263,7 @@ class _MuestreadorVideo:
     quedara por detrás del último valor, se suma un intervalo de vídeo.
     """
 
-    def __init__(self, fps_video: float, fps_objetivo: float = 8.0) -> None:
+    def __init__(self, fps_video: float, fps_objetivo: float = 15.0) -> None:
         try:
             fps = float(fps_video)
         except (TypeError, ValueError):
@@ -560,7 +560,7 @@ class Reproductor:
                     getattr(self, "_args", None), "conf", 0.25),
                 "dispositivo": getattr(
                     getattr(self, "_args", None), "dispositivo", None),
-                "fps_objetivo": float(getattr(self._args, "fps_objetivo", 8.0)),
+                "fps_objetivo": float(getattr(self._args, "fps_objetivo", 15.0)),
                 "fps_seleccion": (
                     round(self._muestreador.seleccionados / self._instante_s, 2)
                     if getattr(self, "_muestreador", None) is not None
@@ -652,7 +652,7 @@ class Reproductor:
             # queda fijado el timestamp de origen del vídeo.
             self._muestreador = _MuestreadorVideo(
                 fps_video=fps,
-                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0))
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 15.0) or 15.0))
             _seleccionado, ts_inicial_ns = self._muestreador.considerar(
                 pos_msec_inicial
             )
@@ -1002,7 +1002,7 @@ class Reproductor:
         if muestreador is None:
             muestreador = _MuestreadorVideo(
                 fps_video=getattr(self, "_fps_video", 25.0),
-                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0),
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 15.0) or 15.0),
             )
             self._muestreador = muestreador
         rebobinado = False
@@ -1211,7 +1211,7 @@ class Reproductor:
         if muestreador is None:
             muestreador = _MuestreadorVideo(
                 fps_video=25.0,
-                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0),
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 15.0) or 15.0),
             )
             self._muestreador_camara = muestreador
         seleccionado, _ts_ns = muestreador.considerar(event_ns / 1e6)
@@ -1406,7 +1406,7 @@ class Reproductor:
                     if _m is not None and self._instante_s > 0.5 else None)
             _texto_muestreo = (
                 f"perfil {getattr(self._args, 'perfil', PERFIL_POR_DEFECTO)} | "
-                f"objetivo {float(getattr(self._args, 'fps_objetivo', 8.0)):g} fps | "
+                f"objetivo {float(getattr(self._args, 'fps_objetivo', 15.0)):g} fps | "
                 f"seleccion {_sel if _sel is not None else 'camara'} | "
                 f"proceso {self._fps_proceso:.1f} fps")
             _alto_img = anotado.shape[0]
@@ -1673,11 +1673,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fps-objetivo",
         type=float,
-        default=8.0,
+        default=15.0,
         help=(
             "cadencia de decisión en modo inferencia (muestreo del vídeo); "
-            "15 para las candidatas H6 @15. No aplica a los modos cacheados "
-            "(manda la cadencia de la caché)"
+            "15 es el régimen habitual de los lanzadores. No aplica a los "
+            "modos cacheados (manda la cadencia de la caché)"
         ),
     )
     agregar_argumentos_comunes(parser, incluir_sin_ventana=False)

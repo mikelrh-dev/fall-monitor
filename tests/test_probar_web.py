@@ -451,7 +451,7 @@ class MuestreadorVideoTest(unittest.TestCase):
     """Rejilla de 8 FPS al leer: misma selección que `sampled_frames`."""
 
     def test_pos_msec_a_25_fps_selecciona_en_la_rejilla(self):
-        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         seleccionados = []
         for indice in range(30):
             seleccionado, ts_ns = muestreador.considerar(indice * 40.0)
@@ -465,7 +465,7 @@ class MuestreadorVideoTest(unittest.TestCase):
         self.assertEqual(seleccionados[2], (7, 280_000_000))
 
     def test_sin_pos_msec_usa_indice_entre_fps(self):
-        muestreador = probar_web._MuestreadorVideo(fps_video=30.0)
+        muestreador = probar_web._MuestreadorVideo(fps_video=30.0, fps_objetivo=8.0)
         seleccionados = []
         for indice in range(20):
             seleccionado, ts_ns = muestreador.considerar(None)
@@ -480,7 +480,7 @@ class MuestreadorVideoTest(unittest.TestCase):
         from fallmonitor.experimentacion.predicciones import sampled_frames
 
         posiciones = [0.0, 10.0, 90.0, 130.0, 131.0, 260.0, 500.0, 501.0, 502.0, 1000.0, 1120.0, 2000.0]
-        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         obtenidos = []
         for indice, pos in enumerate(posiciones):
             seleccionado, ts_ns = muestreador.considerar(pos)
@@ -496,14 +496,14 @@ class MuestreadorVideoTest(unittest.TestCase):
         self.assertEqual(obtenidos, esperados)
 
     def test_pos_msec_no_monotono_cae_a_indice_entre_fps(self):
-        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         self.assertEqual(muestreador.considerar(0.0), (True, 0))
         self.assertEqual(muestreador.considerar(40.0), (False, 40_000_000))
         # 10 ms retrocede respecto a 40 ms: manda el índice (2/25 = 80 ms).
         self.assertEqual(muestreador.considerar(10.0), (False, 80_000_000))
 
     def test_reiniciar_vuelve_a_seleccionar_el_primer_fotograma(self):
-        muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         muestreador.considerar(0.0)
         muestreador.considerar(40.0)
         muestreador.reiniciar()
@@ -619,7 +619,7 @@ class LeerSiguienteMuestreoTest(unittest.TestCase):
         rep._camara = None
         rep._eventos_cache = None
         rep._fps_video = 25.0
-        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         rep._ts_video_ns = None
         rep._instante_s = 0.0
         rep._frame = None
@@ -689,7 +689,7 @@ class LeerSiguienteMuestreoTest(unittest.TestCase):
         rep._camara = None
         rep._eventos_cache = None
         rep._fps_video = 25.0
-        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0)
+        rep._muestreador = probar_web._MuestreadorVideo(fps_video=25.0, fps_objetivo=8.0)
         rep._ts_video_ns = None
         rep._instante_s = 0.0
         rep._frame = None
@@ -725,6 +725,7 @@ class LeerSiguienteMuestreoTest(unittest.TestCase):
             aspecto_min=1.1, angulo_max=60.0, extension_min=160.0,
             iou_min=0.3, persistencia_s=3.0, rearme_s=2.0,
             max_gap_s=0.5, tolerar_huecos=False, jpg_calidad=85,
+            fps_objetivo=8.0,
         )
         with mock.patch.object(
             probar_web.cv2, "VideoCapture", lambda ruta: captura

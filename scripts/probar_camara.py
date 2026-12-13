@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fps-objetivo",
         type=float,
-        default=8.0,
+        default=15.0,
         help=(
             "cadencia máxima de decisión; 0 no limita. Si el procesado va "
             "más lento, manda el último fotograma (sin ráfaga de recuperación) "
@@ -80,8 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "perfil del motor sombra (allowlist de motor_prueba; por "
-            "defecto c2). Para las candidatas H6 a 15 FPS usar "
-            "--conf 0.10 --fps-objetivo 15 además."
+            "defecto, el vigente motor_simple_v1). La cadencia habitual "
+            "de los lanzadores es 15 FPS con --conf 0.10."
         ),
     )
     parser.add_argument(
