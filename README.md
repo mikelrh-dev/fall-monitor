@@ -238,9 +238,9 @@ assets/web/             página del visor
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
-- `docs/reproducibilidad/reproducir_replay.ipynb` es el replay ejecutado de las métricas de arriba (352/32/41/227 asertados en el propio cuaderno).
-- `docs/reproducibilidad/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
-- `docs/reproducibilidad/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor actual, incluida la comparativa operativa contra los 352 TP del motor.
+- `notebooks/reproducir_replay.ipynb` es el replay ejecutado de las métricas de arriba (352/32/41/227 asertados en el propio cuaderno).
+- `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
+- `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor actual, incluida la comparativa operativa contra los 352 TP del motor.
 - `docs/MODELOS.md` separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
 - `docs/EVALUACION.md` describe el protocolo del paquete.
 - `.archive/INDEX.md` dice qué se retiró de la entrega activa y cómo restaurarlo.

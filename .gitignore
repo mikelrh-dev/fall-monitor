@@ -47,7 +47,6 @@ __pycache__/
 # Intentional untracked working areas (not project content; never add -f)
 /agent/
 /archive/
-/notebooks/
 # Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
 /_recuperado-original/
 
