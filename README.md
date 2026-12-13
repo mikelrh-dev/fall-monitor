@@ -91,7 +91,7 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 
 ## Cómo llegué hasta aquí
 
-Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada en [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, desarrollado en la rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo (commits del 13 de diciembre de 2026): una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página. Las tres historias están en logbooks de `odd/tasks/`: `h6-alta-frecuencia.md`, `motor-simplificado.md` y `entrega-academica-coherencia-camara-video.md`.
+Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada en [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, desarrollado en la rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo (commits del 13 de diciembre de 2026): una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página. Y antes de esas tres capas hubo una campaña larga de fases S afinando el motor de reglas sobre la caché de train —los ledgers S27–S67 del repositorio original son esa historia—, con dos entrenamientos de pose especializados entre medias, que cuento en el capítulo siguiente. Las tres historias recientes están en logbooks de `odd/tasks/` de este repositorio: `h6-alta-frecuencia.md`, `motor-simplificado.md` y `entrega-academica-coherencia-camara-video.md`.
 
 ## El entrenamiento que no entró en la entrega
 
@@ -101,9 +101,11 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 |---|---|---|
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
-| `models/best.pt` (local, no versionado) | El peso con el que corren el replay de arriba y los lanzadores de vídeo y cámara | Sí, pero ojo: no es el fine-tune de arriba, que tiene otro nombre y otro SHA (`77fff749…ed14a13`). Su procedencia no está documentada en este árbol con ese nivel de detalle, y no voy a atribuirlo a una corrida concreta sin evidencia |
+| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay de arriba y de los lanzadores. Y un aviso que me costó aceptar: en la Fase 4 (S24), con el motor congelado y la misma caché de train a 8 FPS, este definitivo **no superó** al provisional (`best_old.pt`): 341 TP/58 FP y recall 0,868 frente a 352/60 y 0,896, con la pérdida concentrada en FallVision. Ojo al régimen: son 8 FPS, `conf=0,25` y el motor de sombra congelado —no el replay a 15 FPS de arriba—, y es resultado en train (ambos pesos se entrenaron en ese reparto), no una medida de generalización. La procedencia completa está en el `models/LEEME.md` y el `docs/FASE4_MODELO_DEFINITIVO.md` del repositorio original |
 
-La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. Y por eso este capítulo lleva una tabla en vez de una foto de curvas: no hay ninguna curva de entrenamiento en el repositorio, y preferí contarlo con la procedencia que a inventar una imagen.
+La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. Y por eso este capítulo lleva una tabla en vez de una foto de curvas: no hay ninguna curva de entrenamiento en ninguno de los dos repositorios, y preferí contarlo con la procedencia que a inventar una imagen.
+
+También probé —y descarté— cosas que una lista de éxitos no contaría. Un clasificador GRU como puerta previa al motor, en la campaña H6: no superó a su referencia en la comparación reportada y el piloto se cerró sin ampliarlo (ledger H6 del repositorio original). Y subir la cadencia de 8 a 15 FPS: ganó detecciones, sí, pero también falsas alarmas, hasta el punto de no promover ningún perfil nuevo solo por subir la frecuencia (informe H6). Aprender a no incorporar lo que no pasa su puerta me ahorró más trabajo del que parece.
 
 ## Lo que todavía no hace
 
@@ -117,6 +119,20 @@ La lección que me quedó es de método, no de modelo: un peso sin procedencia m
 ![Visor de vídeos con una persona flexionada junto a una silla en le2i_Office_video_23: el banner marca POSIBLE CAÍDA en candidata aunque la postura estabilizada es de pie, y el historial guarda un aviso de permanencia](experiments/motor_simplificado/capturas/simple_Office23_flexion.png)
 
 Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído: con el motor simplificado queda en candidata sin confirmar —aun así dejó un aviso de permanencia en el historial—, y con el motor acumulativo anterior ese mismo clip llegó a ser un falso positivo confirmado en vivo ([`MOTOR_BASELINE.md`](MOTOR_BASELINE.md)). La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
+
+Tres capturas más del trabajo en el repositorio original enseñan los otros callejones sin salida:
+
+![Visor con una persona de pie y un segundo esqueleto dibujado sobre una silla en gmdcsa24_Subject_1_Fall_07, en candidata](docs/readme-assets/vivo_Fall07_chair_track.png)
+
+Fall_07: el esqueleto de la izquierda no es una persona, es una silla que nació como track con confianza suficiente. Ese fantasma es exactamente el que el filtro anti-fantasmas de la primera sección aprendió a descartar sin tocar a la persona que está de pie a su lado.
+
+![Visor con una persona sentada en una cama en gmdcsa24_Subject_1_ADL_04, candidata a caída con una confirmación en el historial](docs/readme-assets/vivo_sentado_ADL04_sitting.png)
+
+ADL_04: sentada en la cama, candidata a caída y con una confirmación guardada en el historial a los 1,5 s. Sentarse bien no debería parecer una caída; el desempate de sentado y la excepción SENTADO que comparé en el replay nacen de casos como este.
+
+![Fotograma de laboratorio con una persona tendida sobre una cama, esqueleto dibujado y el rótulo Tendido Caída confirmada](docs/readme-assets/video-real.png)
+
+Y la imagen que mejor resume el problema abierto, del laboratorio del repositorio original: el sistema muestra «Tendido · Caída confirmada» con el cuerpo sobre la cama. Dormir y haberse caído producen la misma postura; hoy los casos los separa el cómo se llega a ella, no el dónde.
 
 ## Estructura del repo
 
@@ -132,6 +148,8 @@ configs/                motor_simple_v1_experimental.json, s1280.json
 tests/                  suite completa y fixtures
 docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
                         verificación T11, informe final y capturas
+docs/readme-assets/     capturas del repositorio original que ilustran
+                        los casos límite de este README
 .archive/               histórico retirado, con índice y restauración
 experiments/            trabajo histórico de motores y replay
 odd/tasks/              logbooks de desarrollo
