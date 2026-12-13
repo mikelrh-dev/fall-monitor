@@ -573,7 +573,7 @@ function pintarBanner(datos) {
   chipS.className = "chip" + (problemaSeg ? " problema" : "");
   const razon = String(d?.fall_reason || "");
   $("chip-recuperacion").hidden =
-    !(razon.includes("recuper") || razon.includes("rearme_observado"));
+    !(razon.includes("recuperacion_observada") || razon.includes("rearme_observado"));
 }
 
 function narrar(datos) {

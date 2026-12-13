@@ -560,6 +560,17 @@ class AyudaConsolaWindowsTest(unittest.TestCase):
         )
 
 
+class ChipRecuperacionTest(unittest.TestCase):
+    """El chip «Se recuperó» no debe saltar con recuperacion_no_observada."""
+
+    def test_chip_exige_recuperacion_observada_exacta(self):
+        html = (RAIZ_ENTREGA / "assets" / "web" / "prueba.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('razon.includes("recuperacion_observada")', html)
+        self.assertNotIn('razon.includes("recuper")', html)
+
+
 class CapturaVideoFalsa:
     """Vídeo falso: `get(POS_MSEC)` da la posición del puntero antes de leer."""
 
