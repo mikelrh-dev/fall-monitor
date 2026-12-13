@@ -81,7 +81,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
 
-Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 245 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
+Para los tests basta la biblioteca estándar en el paquete. La suite activa tiene 246 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
 
 ```bat
 python -m unittest discover -s tests
