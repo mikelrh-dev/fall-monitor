@@ -91,8 +91,7 @@ def _revisar_claves(objeto: dict, permitidas: set[str], contexto: str) -> None:
     if desconocidas:
         raise ConfigError(
             f"{contexto}: campo(s) no permitido(s) {', '.join(desconocidas)}. "
-            "El perfil de ejecución no admite detectores de muebles ni "
-            "parámetros fuera del contrato."
+            "El perfil solo admite los campos declarados en el contrato."
         )
 
 

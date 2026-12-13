@@ -39,7 +39,7 @@ def _lying_matches(
     """LYING gate for one side.
 
     Default (score disabled): hard conjunction of both thresholds.
-    S27/F5 experimental score: relative margins may compensate each other
+    Experimental score: relative margins may compensate each other
     (mean >= tau) as long as neither falls below the floor. With tau=0 the
     score is a superset of the conjunction bounded by the floor.
     """
@@ -65,8 +65,8 @@ def _is_bent_over(side: SidePoseFeatures, settings: PostureRuleSettings) -> bool
 
     Reuses existing thresholds (standing thigh/knee, sitting hip max): a
     person pitched forward over their legs passes the LYING trunk gate but
-    is not lying. Measured in cache15 (medicion_flexion_h6): present in
-    4.7% of LYING-classified detections in not-fallen events.
+    is not lying. A measurement found this signature in 4.7% of
+    LYING-classified detections in not-fallen events.
     """
     if None in (side.thigh_angle_deg, side.knee_angle_deg, side.hip_angle_deg):
         return False
@@ -153,9 +153,9 @@ def classify_posture(
         )
         return PostureResult(Posture.UNKNOWN, reason, features)
     if len(set(side_results)) != 1:
-        # S27/F5 experimental tie-break: a LYING side with enough trunk
-        # margin wins over a conflicting STANDING/SITTING side. Off by
-        # default; margin unmeasurable abstains as before.
+        # Opt-in tie-break: a LYING side with enough trunk margin wins over
+        # a conflicting STANDING/SITTING side. Off by default; margin
+        # unmeasurable abstains as before.
         if (
             active_settings.lying_wins_side_conflict
             and Posture.LYING in side_results

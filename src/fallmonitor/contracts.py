@@ -1,6 +1,6 @@
 """Contratos de datos compartidos por el núcleo de `fallmonitor`.
 
-Este módulo fija las estructuras de S2 (`FramePacket`, detecciones,
+Este módulo fija las estructuras compartidas (`FramePacket`, detecciones,
 `Observation` y evento de permanencia) y el lector de trazas sintéticas en
 formato JSONL. Una traza no transporta imágenes: solo estados y marcas de
 tiempo, para poder probar la CLI y el núcleo sin cámara ni backend de visión.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 TRACE_SCHEMA_VERSION = 1
 
-# Estados de entrada del temporizador (S2). No son resultados del modelo:
+# Estados de entrada del temporizador. No son resultados del modelo:
 # describen la observación ya interpretada por la geometría.
 class State(str, Enum):
     FLOOR = "FLOOR"
@@ -42,7 +42,7 @@ def _entero_no_negativo(valor: object, campo: str) -> int:
 
 @dataclass(frozen=True)
 class FramePacket:
-    """Imagen con su identidad y sus dos relojes (S2).
+    """Imagen con su identidad y sus dos relojes.
 
     `event_ns` es el reloj causal que usa el temporizador. `received_ns` es la
     marca monotónica de recepción y solo sirve para instrumentar latencia.
@@ -121,7 +121,7 @@ class Detection:
 
     @property
     def bottom_center(self) -> tuple[float, float]:
-        """Punto que decide la zona según S3.1 (imagen original)."""
+        """Centro inferior de la caja, en píxeles de la imagen original."""
         x1, _, x2, y2 = self.bbox
         return ((x1 + x2) / 2.0, y2)
 

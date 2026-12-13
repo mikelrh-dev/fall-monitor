@@ -2,8 +2,7 @@
 
 Observa las detecciones YA asociadas por el tracker del motor (por
 ``track_id``) y decide, por pista, si siguen admitiendose hacia el detector
-de caidas y el visor. Nace de la supresion estatica historica del motor
-acumulativo, con dos diferencias deliberadas:
+de caidas y el visor. Tiene dos propiedades deliberadas:
 
 - Actua a la entrada del motor (las detecciones suprimidas no crean contexto
   de caida ni llegan a permanencia/dibujo), no solo anula la caida.
@@ -119,16 +118,15 @@ class FiltroEstaticoPistas:
         st.min_cy = min(st.min_cy, cy); st.max_cy = max(st.max_cy, cy)
         det_mean = st.det_sum / st.n
         aspect_mean = st.aspect_sum / st.n
-        # Rango del centro en px normalizado por la altura media (misma
-        # metrica que la supresion estatica historica): estable frente a
-        # cambios de tamano de la caja, a diferencia de la diagonal.
+        # Rango del centro en px normalizado por la altura media: estable
+        # frente a cambios de tamano de la caja, a diferencia de la diagonal.
         mean_h = max(st.height_sum / st.n, 1e-6)
         rng = max(st.max_cx - st.min_cx, st.max_cy - st.min_cy) / mean_h
         if st.suppressed:
             if (det_mean >= self._max_det_mean or rng >= self._max_range_rel
                     or aspect_mean >= self._max_aspect):
                 st.suppressed = False
-                return True  # liberada este frame: no reevaluar supresion ya
+                return True
             return False
         if event_ns - st.first_ns >= self._min_dur_ns:
             if rng < self._max_range_rel and det_mean < self._max_det_mean and aspect_mean < self._max_aspect:

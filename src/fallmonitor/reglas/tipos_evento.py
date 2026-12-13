@@ -1,9 +1,9 @@
-"""Tipos de evento de caída y de actualización por track (compartidos).
+"""Tipos de evento y de actualización por track usados por las reglas.
 
-Extraídos de `evento_caida` y `motor_sombra` sin cambio de comportamiento:
-el motor simple y el acumulativo usan estos mismos dataclasses, así que
-viven en un módulo neutro que no depende de ningún motor. `evento_caida`
-y `motor_sombra` los reimportan durante la transición.
+Reúne el vocabulario que comparten el motor y sus consumidores: estado de
+una caída, evento confirmado, actualización por track y traza del candidato
+para diagnóstico. No depende de ningún motor concreto; solo de los
+contratos de datos y de los tipos de postura y seguimiento.
 """
 
 from dataclasses import dataclass

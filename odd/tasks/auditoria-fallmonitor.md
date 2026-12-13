@@ -30,3 +30,13 @@ Rama: `feature/reestructura-src`. Checkpoint inicial: tag local `checkpoint-pre-
 - Censo oleada 3: los tres grupos aparecen solo en `configuracion.py` (campos `:136,139,348-351`, validaciones `:226-232,414-426`) y en `docs/MOTOR_SIMPLE_AUDITORIA.md:73`. Cero hits en scripts/tests/configs JSON.
 - Spot-check oleada 4: `reset = reiniciar` sin consumidor confirmado de `PermanenciaMultiTrack` (se usa `reiniciar()`); IoU local citada en `seguimiento_postura.py:50-62` — el escritor debe localizar ambas implementaciones y comparar semántica antes de unificar.
 - Auditoría previa (3 exploradores + censo AST + spot-checks): hallazgos completos en la conversación; `_confidence_threshold` NO es código muerto (corrección del spot-check).
+
+### L3 — blast-radius incorporada al plan (2026-12-13)
+- A petición del usuario se incorpora la skill `blast-radius` (disco: `.agents/skills/blast-radius/SKILL.md`): para cada cambio, identificar el hecho del que depende la seguridad y probarlo ejecutando código real, declarando el nivel alcanzado (afirmado/señalado/descartado por razonamiento/ejecutado en script/reproducido en la app) o marcándolo `unproven`.
+- Aplicación: oleada 2, probe de firma/imports tras la limpieza (la suite actúa como prueba principal); oleada 3, probes que cargan los JSON reales de `configs/` con el loader verdadero tras retirar los campos y demuestran que la configuración efectiva no cambia; oleada 4, probes de imports/alias tras archivar `seleccion_primaria` (el alias retirado falla, el resto del shim conserva identidad) y comparación ejecutada de ambas IoU —incluidos casos degenerados— antes de unificar. La oleada 1 (solo comentarios) no la necesita.
+
+### L4 — Oleada 1 ejecutada (2026-12-13)
+- 9 ficheros, solo comentarios/docstrings y el mensaje de error de `config.py:93-95` («El perfil solo admite los campos declarados en el contrato.»; lógica de validación intacta). `motor_simple.py` intacto (etiquetas de sección conservadas como navegación).
+- Referencias históricas retiradas: S27/F5, S27/F3, S27/F4, ADL_04, Office_23, S2, fase 3, origen acumulativo y extracción en `tipos_evento`. La cifra 4,7 % de `clasificador_postura._is_bent_over` se conserva sin procedencia de campaña; los efectos medidos en ADL_04/Office_23 se conservan sin el nombre del experimento (textos retirados citados verbatim en el handoff del escritor).
+- Conservadas para decisión posterior (dudosas, no retiradas en silencio): etiquetas «Corrección C2/C3/C5», «Motor simplificado S1» e «I5» en `configuracion.py`, y «(I5)» en docstring/etiqueta de `motor_simple.py:189`.
+- Verificación: suite 245 OK dos veces (antes y tras el último ajuste de texto). Spot-check del padre: diff solo prosa + mensaje autorizado; sin cambios de código.

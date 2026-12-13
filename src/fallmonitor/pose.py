@@ -1,14 +1,13 @@
-"""Adaptador de pose sobre Ultralytics (S2).
+"""Adaptador de pose sobre Ultralytics.
 
 Convierte la salida del modelo en `Detection`: caja, confianza y los 17
 puntos **de la misma detección** con sus confianzas. No elige la persona,
 no aplica reglas de postura y no filtra keypoints; la geometría decide
 después con los umbrales del perfil.
 
-El umbral `kconf` sigue en el perfil como umbral **local de geometría**
-(fase 3). Este adaptador no lo reenvía a `model.predict`: si se filtraran
-los puntos aquí se perdería la confianza que la geometría necesita para
-decidir.
+El umbral `kconf` sigue en el perfil como umbral **local de geometría**.
+Este adaptador no lo reenvía a `model.predict`: si se filtraran los puntos
+aquí se perdería la confianza que la geometría necesita para decidir.
 
 Ultralytics se importa solo al cargar pesos reales (`from_weights`), así
 que el paquete y sus pruebas funcionan con dobles de modelo.

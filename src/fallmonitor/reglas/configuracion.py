@@ -36,7 +36,7 @@ class PostureRuleSettings:
     keypoint_confidence_threshold: float = 0.5
     lying_trunk_min_deg: float = 65.0
     lying_bbox_aspect_min: float = 1.0
-    # S27/F5 experimental variants, off by default (off == current behaviour):
+    # Experimental variants, off by default (off == current behaviour):
     # continuous compensatory LYING score over relative margins, and
     # LYING-wins tie-break for conflicting sides. See clasificador_postura.
     lying_score_enabled: bool = False
@@ -44,8 +44,8 @@ class PostureRuleSettings:
     lying_score_floor: float = -0.25
     lying_wins_side_conflict: bool = False
     lying_conflict_min_trunk_margin: float = 0.0
-    # Desempate opt-in SITTING/STANDING (medido en ADL_04: sentado
-    # asimétrico con una pierna extendida quedaba UNKNOWN). Solo resuelve
+    # Desempate opt-in SITTING/STANDING: resuelve el caso de sentado
+    # asimétrico con una pierna extendida (quedaba UNKNOWN). Solo resuelve
     # ese conflicto concreto; nunca gana a LYING. Apagado por defecto.
     sitting_wins_side_conflict: bool = False
     # Abstención opt-in ante flexionado (bent-over): si el lado cumple el
@@ -168,7 +168,7 @@ class TrackingRuleSettings:
     # Compuerta opt-in de estabilización en la confirmación: un evento del
     # detector (postura cruda) solo se emite cuando la postura
     # ESTABILIZADA es LYING; si no llega en el plazo se descarta. Cierra la
-    # vía raw-contra-estabilizada (FP flexionado en Office_23 en vivo).
+    # vía raw-contra-estabilizada.
     fall_confirm_require_stabilized_lying: bool = False
     fall_confirm_stabilized_timeout_ns: int = 1_000_000_000
     # Motor simplificado S1 (opt-in): el detector recibe la postura
@@ -342,14 +342,14 @@ class FallRuleSettings:
     min_shoulder_speed_ratio_per_s: float = 0.35
     min_trunk_rotation_deg: float = 30.0
     min_compression_ratio: float = 0.30
-    # S27/F3 experimental conditional confirmation, off by default: extend
-    # the effective lying confirmation for recumbent activations and/or
+    # Experimental conditional confirmation, off by default: extend the
+    # effective lying confirmation for recumbent activations and/or
     # candidates with no prior upright sample observed at activation.
     conditional_confirmation_enabled: bool = False
     conditional_confirmation_extra_ns: int = 0
     conditional_confirmation_on_recumbent: bool = False
     conditional_confirmation_on_no_prior_upright: bool = False
-    # S27/F4 experimental transition-sequence confirmation, off by default:
+    # Experimental transition-sequence confirmation, off by default:
     # confirm from accumulated raw LYING samples inside the candidate
     # window instead of requiring uninterrupted lying continuity.
     transition_sequence_enabled: bool = False

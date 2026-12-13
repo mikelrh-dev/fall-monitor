@@ -1,19 +1,17 @@
-"""Motor de reglas del sistema: postura por fotograma y permanencia en el suelo.
+"""Puerta pública de las reglas de geometría y permanencia.
 
-Son dos piezas independientes y en este orden:
+Se reexporta aquí lo público de `postura` y `permanencia` para que el resto
+del paquete y los visores importen por una sola puerta
+(`from fallmonitor.reglas import ...`) y no dependan de cómo estén
+repartidos los módulos por dentro.
 
-- `postura`: convierte una detección de pose en un estado (`FLOOR`,
-  `CLEAR_UPRIGHT`, `CLEAR_OTHER`, `UNKNOWN`), mide la calidad de los puntos y
-  mantiene la continuidad local del episodio.
-- `permanencia`: acumula evidencia causal de ese estado y emite un único aviso
-  cuando se sostiene 120 s; también decide cuándo rearma.
+- `postura`: criterios y evaluación geométrica de una detección; decide el
+  estado por fotograma (`FLOOR`, `CLEAR_UPRIGHT`, `CLEAR_OTHER`, `UNKNOWN`).
+- `permanencia`: temporizador causal que acumula evidencia `FLOOR` y emite
+  como máximo un aviso por episodio; también decide cuándo rearma.
 
-Ninguna de las dos mira la sala: el suelo es el fotograma completo, así que el
-mismo motor sirve en cualquier habitación y resolución.
-
-Se reexporta aquí lo público para que el resto del paquete y los visores
-importen por una sola puerta (`from fallmonitor.reglas import ...`) y no
-dependan de cómo estén repartidos los módulos por dentro.
+Ninguna de las dos mira la sala: el suelo es el fotograma completo, así que
+el mismo motor sirve en cualquier habitación y resolución.
 """
 
 from fallmonitor.reglas.permanencia import (
