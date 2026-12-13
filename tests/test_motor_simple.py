@@ -292,6 +292,7 @@ class HuecoToleranciaTest(unittest.TestCase):
         # La ablacion T3 mostro que las tolerancias de candidata no aportan:
         # se quedan en 750 ms (subirlas costaba +1 FP sin recuperar caidas).
         self.assertEqual(s.fall.pose_gap_tolerance_ns, 750_000_000)
+        self.assertEqual(s.fall.max_gap_ns, 750_000_000)
 
 
 if __name__ == "__main__":

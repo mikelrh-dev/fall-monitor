@@ -81,7 +81,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El runtime configurado usa 120 segundos en `configs/s1280.json`. La interfaz lo indica en pantalla.
 
-Para los tests basta la biblioteca estándar en el paquete. La suite tiene 824 tests y 4 fallos conocidos. Los cuatro pertenecen a la familia de acostarse en cama que sigue abierta, y están nombrados en `docs/entrega_academica/INFORME_FINAL.md`.
+Para los tests basta la biblioteca estándar en el paquete. La suite tiene 831 tests y 4 fallos conocidos. Los cuatro pertenecen a la familia de acostarse en cama que sigue abierta, y están nombrados en `docs/entrega_academica/INFORME_FINAL.md`.
 
 ```bat
 python -m unittest discover -s tests
