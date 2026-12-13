@@ -511,6 +511,37 @@ class MuestreadorVideoTest(unittest.TestCase):
         self.assertEqual(muestreador.considerar(40.0), (False, 40_000_000))
 
 
+class CamaraRejillaTest(unittest.TestCase):
+    """La camara web selecciona con la misma rejilla temporal que el video."""
+
+    def _visor(self):
+        import argparse
+
+        visor = object.__new__(probar_web.Reproductor)
+        visor._args = argparse.Namespace(fps_objetivo=15.0)
+        visor._muestreador_camara = None
+        return visor
+
+    def test_sellos_a_30fps_seleccionan_en_rejilla_de_15(self):
+        visor = self._visor()
+        # 29,97 FPS: tasa realista de webcam (a 30,000000 exactos el sello
+        # cae a <1 ns del borde racional de la rejilla y el patron degenera).
+        obtenidos = [
+            visor._seleccionar_frame_camara(int(i * 1e9 / 29.97)) for i in range(10)
+        ]
+        self.assertEqual(
+            obtenidos,
+            [True, False, True, False, True, False, True, False, True, False],
+        )
+
+    def test_a_ritmo_lento_no_se_descarta_ningun_frame_nuevo(self):
+        visor = self._visor()
+        obtenidos = [
+            visor._seleccionar_frame_camara(i * 200_000_000) for i in range(5)
+        ]
+        self.assertEqual(obtenidos, [True] * 5)
+
+
 class CapturaVideoFalsa:
     """Vídeo falso: `get(POS_MSEC)` da la posición del puntero antes de leer."""
 

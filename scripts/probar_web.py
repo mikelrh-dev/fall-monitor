@@ -446,6 +446,8 @@ class Reproductor:
         # Muestreo 8 FPS del vídeo en inferencia y timestamp del fotograma
         # ya seleccionado y pendiente de procesar (`None` en caché/cámara).
         self._muestreador: _MuestreadorVideo | None = None
+        # Misma rejilla temporal para la camara web (ver _seleccionar_frame_camara).
+        self._muestreador_camara: _MuestreadorVideo | None = None
         self._ts_video_ns: int | None = None
         self._avisos = 0
         self._avisos_caida = 0
@@ -615,6 +617,7 @@ class Reproductor:
         ruta = self._rutas[self._indice]
         self._secuencia_vista = 0
         self._muestreador = None
+        self._muestreador_camara = None
         self._ts_video_ns = None
         ts_inicial_ns: int | None = None
 
@@ -1193,6 +1196,27 @@ class Reproductor:
         self._paso_pendiente = False
         return self._ultimo_jpeg
 
+    def _seleccionar_frame_camara(self, event_ns: int) -> bool:
+        """Aplica a la camara la misma rejilla temporal que al video.
+
+        El video selecciona al leer en `_leer_siguiente` y procesa cada
+        seleccionado exactamente una vez; la camara web procesaba cada
+        fotograma nuevo del lector sin buffer, a la cadencia que marcara
+        el coste de procesar. Con la rejilla por sello de captura, a ritmo
+        lento no se descarta ningun frame nuevo (cada uno cruza el siguiente
+        instante) y a ritmo rapido solo se procesa el primero de cada
+        intervalo objetivo, igual que en video.
+        """
+        muestreador = getattr(self, "_muestreador_camara", None)
+        if muestreador is None:
+            muestreador = _MuestreadorVideo(
+                fps_video=25.0,
+                fps_objetivo=float(getattr(self._args, "fps_objetivo", 8.0) or 8.0),
+            )
+            self._muestreador_camara = muestreador
+        seleccionado, _ts_ns = muestreador.considerar(event_ns / 1e6)
+        return seleccionado
+
     def frame_jpeg(self) -> bytes | None:
         """Procesa un fotograma y devuelve el JPEG anotado.
 
@@ -1246,6 +1270,8 @@ class Reproductor:
                     if ts_video is not None
                     else int(self._instante_s * 1e9)
                 )
+            if self._camara and not self._seleccionar_frame_camara(event_ns):
+                return self._ultimo_jpeg
             permanencia_todos: dict = {}
             try:
                 resultado = self._procesador.procesar(
