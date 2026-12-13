@@ -58,7 +58,7 @@ class MainCamaraFalsaTest(unittest.TestCase):
                 return SimpleNamespace(tracks=[])
 
         class LectorFalso:
-            def __init__(self, abrir):
+            def __init__(self, abrir, **_kwargs):
                 self._secuencia = 0
 
             @property

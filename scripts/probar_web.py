@@ -672,6 +672,9 @@ class Reproductor:
                 max_edad_ns=(
                     int(getattr(self._args, "max_edad_cola_ms", 200) or 0)
                     * 1_000_000 or None),
+                ancho_solicitado=1280,
+                alto_solicitado=720,
+                fps_solicitado=30.0,
             )
             frame = lector.esperar_frame(8.0)
             if frame is None:
@@ -1593,6 +1596,15 @@ class Reproductor:
                         else None
                     )
                     self._ultimo_evento_log_ns = event_ns
+                    _det_top = (
+                        max(resultado.detecciones, key=lambda d: d.confidence)
+                        if resultado.detecciones else None)
+                    _kp = _det_top.keypoints if _det_top else ()
+
+                    def _kpmin(idxs):
+                        _vals = [_kp[i].confidence for i in idxs if i < len(_kp)]
+                        return round(min(_vals), 3) if _vals else None
+
                     _registro.registrar({
                         "modo": "camara-web",
                         "event_ns": int(event_ns),
@@ -1613,6 +1625,12 @@ class Reproductor:
                         "profundidad_cola": getattr(
                             _lector, "profundidad", None),
                         "detecciones_n": len(resultado.detecciones),
+                        "conf_caja_max": (
+                            round(_det_top.confidence, 3) if _det_top else None),
+                        "kp_hombro_min": _kpmin((5, 6)),
+                        "kp_cadera_min": _kpmin((11, 12)),
+                        "kp_rodilla_min": _kpmin((13, 14)),
+                        "kp_tobillo_min": _kpmin((15, 16)),
                         "track_ids": [
                             t.track_id for t in shadow_update.tracks],
                         "estado": self._estado,

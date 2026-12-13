@@ -243,9 +243,21 @@ class LectorSinBuffer:
         abrir_captura,
         *,
         reintentos_para_reabrir: int = 30,
+        ancho_solicitado: int | None = None,
+        alto_solicitado: int | None = None,
+        fps_solicitado: float | None = None,
     ) -> None:
+        if ancho_solicitado is not None and ancho_solicitado <= 0:
+            raise ValueError("ancho_solicitado debe ser positivo")
+        if alto_solicitado is not None and alto_solicitado <= 0:
+            raise ValueError("alto_solicitado debe ser positivo")
+        if fps_solicitado is not None and fps_solicitado <= 0:
+            raise ValueError("fps_solicitado debe ser positivo")
         self._abrir_captura = abrir_captura
         self._reintentos_para_reabrir = reintentos_para_reabrir
+        self._ancho_solicitado = ancho_solicitado
+        self._alto_solicitado = alto_solicitado
+        self._fps_solicitado = fps_solicitado
         self._condicion = threading.Condition()
         self._frame = None
         self._secuencia = 0
@@ -328,6 +340,19 @@ class LectorSinBuffer:
             captura.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         except cv2.error:
             pass
+
+        # Formato solicitado: set() no garantiza nada (1920x1080 puede
+        # negociar a 1280x720); lo real se lee con get() en `negociado`.
+        if self._ancho_solicitado or self._alto_solicitado or self._fps_solicitado:
+            try:
+                if self._ancho_solicitado:
+                    captura.set(cv2.CAP_PROP_FRAME_WIDTH, self._ancho_solicitado)
+                if self._alto_solicitado:
+                    captura.set(cv2.CAP_PROP_FRAME_HEIGHT, self._alto_solicitado)
+                if self._fps_solicitado:
+                    captura.set(cv2.CAP_PROP_FPS, self._fps_solicitado)
+            except cv2.error:
+                pass
 
         self._captura = captura
         with self._condicion:
@@ -433,6 +458,9 @@ class LectorEnCola(LectorSinBuffer):
         fps_objetivo: float | None = None,
         max_edad_ns: int | None = None,
         reintentos_para_reabrir: int = 30,
+        ancho_solicitado: int | None = None,
+        alto_solicitado: int | None = None,
+        fps_solicitado: float | None = None,
     ) -> None:
         if max_frames <= 0:
             raise ValueError("max_frames debe ser positivo")
@@ -454,7 +482,12 @@ class LectorEnCola(LectorSinBuffer):
         self._siguiente_muestra_ns: int | None = None
         self._max_edad_ns = int(max_edad_ns) if max_edad_ns else None
         super().__init__(
-            abrir_captura, reintentos_para_reabrir=reintentos_para_reabrir)
+            abrir_captura,
+            reintentos_para_reabrir=reintentos_para_reabrir,
+            ancho_solicitado=ancho_solicitado,
+            alto_solicitado=alto_solicitado,
+            fps_solicitado=fps_solicitado,
+        )
 
     @property
     def descartados(self) -> int:

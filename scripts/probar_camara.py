@@ -101,7 +101,12 @@ def main(argv: list[str] | None = None) -> int:
     fuente = args.url if args.url is not None else args.indice
     # El hilo lector descarta los fotogramas viejos: con una cámara MJPEG el
     # búfer de FFMPEG no se puede limitar y, sin esto, el retraso crece.
-    lector = LectorSinBuffer(lambda: cv2.VideoCapture(fuente))
+    lector = LectorSinBuffer(
+        lambda: cv2.VideoCapture(fuente),
+        ancho_solicitado=1280,
+        alto_solicitado=720,
+        fps_solicitado=30.0,
+    )
     primer_frame = lector.esperar_frame(8.0)
     if primer_frame is None:
         lector.close()

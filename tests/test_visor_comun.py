@@ -17,6 +17,7 @@ class CapturaFalsa:
     def __init__(self, frames):
         self._frames = list(frames)
         self.llamadas_set = []
+        self._props = {}
         self.released = False
 
     def isOpened(self):
@@ -24,7 +25,11 @@ class CapturaFalsa:
 
     def set(self, propiedad, valor):
         self.llamadas_set.append((propiedad, valor))
+        self._props[propiedad] = valor
         return True
+
+    def get(self, propiedad):
+        return self._props.get(propiedad, 0.0)
 
     def read(self):
         if self._frames:
@@ -131,6 +136,24 @@ class LectorSinBufferInstanteTest(unittest.TestCase):
             frame, _secuencia = lector.nueva(0)
             self.assertEqual(frame, "frame")
             self.assertEqual(lector.descartados, 0)
+        finally:
+            lector.close()
+
+    def test_solicita_formato_y_negociado_lo_refleja(self):
+        import cv2
+
+        captura = CapturaFalsa(["frame"])
+        lector = visor_comun.LectorSinBuffer(
+            lambda: captura,
+            ancho_solicitado=1280,
+            alto_solicitado=720,
+            fps_solicitado=30.0,
+        )
+        try:
+            self.assertIsNotNone(lector.esperar_frame(1.0))
+            self.assertEqual(lector.negociado, (30.0, 1280, 720))
+            self.assertIn(
+                (cv2.CAP_PROP_FRAME_WIDTH, 1280), captura.llamadas_set)
         finally:
             lector.close()
 
