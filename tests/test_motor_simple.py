@@ -1,6 +1,7 @@
 """Tests del nucleo simple (motor_simple) con secuencias sinteticas."""
 
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from entrega_v2.contracts import Detection, Keypoint
@@ -10,6 +11,7 @@ from entrega_v2.reglas.configuracion import (
     ShadowRuleSettings,
     StabilizationRuleSettings,
     TrackingRuleSettings,
+    load_shadow_rule_settings,
 )
 from entrega_v2.reglas.evento_caida import FallStatus
 from entrega_v2.reglas.motor_simple import SimpleRuleEngine
@@ -250,6 +252,46 @@ class BatReversibleSimpleTest(unittest.TestCase):
         # %* al final: --perfil c2 / acumulativo revierte el default.
         linea_pct = [l for l in texto.splitlines() if "%*" in l][-1]
         self.assertTrue(linea_pct.rstrip().endswith("%*"), linea_pct)
+
+
+class HuecoToleranciaTest(unittest.TestCase):
+    """Un hueco de 900 ms no debe matar una caida en curso (T3 v2)."""
+
+    def _settings_tol(self, gap_ns):
+        s = settings()
+        return replace(
+            s,
+            tracking=replace(s.tracking, max_gap_ns=gap_ns),
+            stabilization=replace(s.stabilization, max_gap_ns=gap_ns),
+        )
+
+    def _eventos_con_hueco(self, gap_ns):
+        engine = SimpleRuleEngine(settings=self._settings_tol(gap_ns))
+        eventos = 0
+        t = 0
+        for _ in range(6):
+            engine.update([de_pie()], event_ns=t, session_id="clip")
+            t += DT
+        t += 900_000_000  # hueco sin frames (stall de captura/proceso)
+        for _ in range(25):
+            upd = engine.update([tumbado(140)], event_ns=t, session_id="clip")
+            t += DT
+            eventos += sum(1 for tr in upd.tracks if tr.fall.event is not None)
+        return eventos
+
+    def test_hueco_900ms_confirma_con_tolerancia_1000(self):
+        self.assertEqual(self._eventos_con_hueco(1_000_000_000), 1)
+
+    def test_perfil_v1_usa_tolerancia_1000_solo_en_tracking_y_estabilizacion(self):
+        raiz = Path(__file__).resolve().parents[1]
+        s = load_shadow_rule_settings(
+            raiz / "configs" / "motor_simple_v1_experimental.json"
+        )
+        self.assertEqual(s.tracking.max_gap_ns, 1_000_000_000)
+        self.assertEqual(s.stabilization.max_gap_ns, 1_000_000_000)
+        # La ablacion T3 mostro que las tolerancias de candidata no aportan:
+        # se quedan en 750 ms (subirlas costaba +1 FP sin recuperar caidas).
+        self.assertEqual(s.fall.pose_gap_tolerance_ns, 750_000_000)
 
 
 if __name__ == "__main__":
