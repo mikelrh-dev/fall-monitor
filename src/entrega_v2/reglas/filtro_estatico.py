@@ -69,15 +69,25 @@ class FiltroEstaticoPistas:
         la supresion, pero aun sin edad para confirmar) se retiene solo en
         el dibujo hasta cumplir la edad minima o liberar por confianza
         media/movimiento/aspecto. El motor lo procesa desde el primer frame.
+
+        Ademas, todo track con menos de 3 observaciones y confianza media
+        baja no se dibuja aun, sea cual sea su aspecto: los fantasmas de
+        1-2 frames con caja ancha (aspecto >= 1) escapaban a la conjuncion
+        anterior y parpadeaban un frame. Es solo dibujo: la admision al
+        motor (`actualizar`) no cambia, asi que una persona real de baja
+        confianza inicial se incorpora al dibujo a lo sumo 2 frames mas
+        tarde y una fiable (>= umbral) se dibuja al instante.
         """
         if not self._enabled:
             return True
         st = self._stats.get(track_id)
         if st is None or st.suppressed:
             return False
+        det_mean = st.det_sum / st.n
+        if st.n < 3 and det_mean < self._max_det_mean:
+            return False
         if event_ns - st.first_ns >= self._min_dur_ns:
             return True
-        det_mean = st.det_sum / st.n
         aspect_mean = st.aspect_sum / st.n
         mean_h = max(st.height_sum / st.n, 1e-6)
         rng = max(st.max_cx - st.min_cx, st.max_cy - st.min_cy) / mean_h

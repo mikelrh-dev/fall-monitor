@@ -105,6 +105,32 @@ class FiltroEstaticoTest(unittest.TestCase):
         upd = _run(e, 1, (100, 100, 220, 320), 0.9)
         self.assertEqual(len(e.detecciones_visibles), 1)
 
+    def test_flash_ancho_baja_confianza_no_se_dibuja_en_1_2_frames(self):
+        # Fantasma de 1-2 frames con caja ancha (aspecto >= 1) y confianza
+        # baja: la retencion visual no debe depender del aspecto.
+        e = _engine()
+        visibles = []
+        for i in range(3):
+            e.update([_det((100, 200, 360, 330), 0.3)],
+                     event_ns=i * DT, session_id="s")
+            visibles.append(len(e.detecciones_visibles))
+        self.assertEqual(visibles, [0, 0, 1])  # se dibuja al tercer frame
+
+    def test_recien_nacido_confiable_ancho_se_dibuja_al_instante(self):
+        e = _engine()
+        e.update([_det((100, 200, 360, 330), 0.9)], event_ns=0, session_id="s")
+        self.assertEqual(len(e.detecciones_visibles), 1)
+
+    def test_sin_parpadeo_tras_quedar_validado(self):
+        e = _engine()
+        visibles = []
+        for i in range(8):
+            e.update([_det((100, 200, 360, 330), 0.3)],
+                     event_ns=i * DT, session_id="s")
+            visibles.append(len(e.detecciones_visibles))
+        # Oculto en los 2 primeros frames y visible estable despues.
+        self.assertEqual(visibles, [0, 0, 1, 1, 1, 1, 1, 1])
+
 
 if __name__ == "__main__":
     unittest.main()
