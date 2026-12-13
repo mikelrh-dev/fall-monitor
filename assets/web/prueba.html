@@ -16,6 +16,7 @@
     --verde: #37d67a;
     --rojo: #ff5c5c;
     --amarillo: #f5c542;
+    --naranja: #ff9f45;
     --gris: #8b95a7;
     --acento: #4c8dff;
   }
@@ -136,14 +137,14 @@
     background: var(--gris);
     color: #0b0d11;
   }
-  .pastilla.FLOOR { background: var(--rojo); color: #fff; }
+  .pastilla.FLOOR { background: var(--verde); color: #0b0d11; }
   .pastilla.CLEAR_UPRIGHT { background: var(--verde); }
-  .pastilla.CLEAR_OTHER { background: var(--amarillo); }
+  .pastilla.CLEAR_OTHER { background: var(--verde); }
   .pastilla.UNKNOWN { background: var(--gris); }
-  .pastilla.ALERTED { background: var(--rojo); color: #fff; }
-  .pastilla.CANDIDATE { background: var(--verde); }
+  .pastilla.ALERTED { background: var(--naranja); color: #0b0d11; }
+  .pastilla.CANDIDATE { background: var(--amarillo); }
   .pastilla.CONFIRMED { background: var(--rojo); color: #fff; }
-  .pastilla.NORMAL { background: var(--amarillo); }
+  .pastilla.NORMAL { background: var(--verde); }
   .dato { color: var(--suave); }
   .dato b { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
   .dato .sub { font-size: 11px; }
@@ -317,9 +318,18 @@
   .banner-estado .banner-postura { margin-left: auto; font-size: 19px; font-weight: 700;
     white-space: nowrap; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.12); }
   .banner-estado.caida { background: #a31616; border-color: #ff6b5e; color: #fff; }
-  .banner-estado.sospecha { background: #8a5a00; border-color: #ffb02e; color: #fff; }
+  .banner-estado.evaluando { background: #6b5a00; border-color: #f5c542; color: #fff9e0; }
+  .banner-estado.permanencia { background: #8a5a00; border-color: #ffb02e; color: #fff3e0; }
   .banner-estado.sin-caida { background: #14532d; border-color: #34d399; color: #eafff3; }
   .banner-estado.sin-evidencia { background: #3a3f47; border-color: #8a93a1; color: #e8ecf1; }
+  .leyenda-niveles { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px;
+    border-top: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
+  .leyenda-niveles .nivel::before { content: "●"; margin-right: 5px; }
+  .leyenda-niveles .nivel-verde::before { color: var(--verde); }
+  .leyenda-niveles .nivel-amarillo::before { color: var(--amarillo); }
+  .leyenda-niveles .nivel-naranja::before { color: var(--naranja); }
+  .leyenda-niveles .nivel-rojo::before { color: var(--rojo); }
+  .leyenda-niveles .nivel-gris::before { color: var(--gris); }
   .chips-estado { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 999px;
     border: 2px solid var(--borde); background: var(--panel); color: var(--texto); }
@@ -353,6 +363,13 @@
       <span class="chip" id="chip-permanencia">⏱ Permanencia: 0,0 s</span>
       <span class="chip" id="chip-seguimiento">Seguimiento: —</span>
       <span class="chip recuperado" id="chip-recuperacion" hidden>✓ Se recuperó (ya no está en el suelo)</span>
+    </div>
+    <div class="leyenda-niveles" aria-label="Leyenda de niveles de alerta">
+      <span class="nivel nivel-verde">Sin caída</span>
+      <span class="nivel nivel-amarillo">Evaluando movimiento</span>
+      <span class="nivel nivel-naranja">Permanencia sin caída confirmada</span>
+      <span class="nivel nivel-rojo">Caída confirmada</span>
+      <span class="nivel nivel-gris">Sin evidencia fiable</span>
     </div>
     <div class="narracion" id="narracion" aria-live="polite">Esperando el primer fotograma…</div>
     <div class="barra">
@@ -399,12 +416,12 @@
       <p class="nota-diagnostico">Esperando tracks…</p>
     </div>
     <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
-      <strong>EN HORIZONTAL</strong>
+      <strong>Permanencia en suelo</strong>
       <span id="suelo-texto">confirmando permanencia…</span>
       <span class="barra-progreso"><span id="suelo-barra"></span></span>
     </div>
     <div class="tarjeta-alerta" id="alerta" hidden>
-      <strong id="alerta-texto">ALERTA</strong>
+      <strong id="alerta-texto">Último aviso pendiente de juicio</strong>
       <span>¿es una caída real?</span>
       <button class="si" id="alerta-si">Sí, es caída</button>
       <button class="no" id="alerta-no">Falsa alarma</button>
@@ -418,7 +435,7 @@
   <aside class="panel columna">
     <h2 id="titulo-videos">Vídeos</h2>
     <ul id="lista"></ul>
-    <h2>Registro de avisos</h2>
+    <h2>Historial de avisos</h2>
     <ul class="registro" id="registro">
       <li><span>Todavía no hay avisos.</span></li>
     </ul>
@@ -434,7 +451,7 @@
   <span id="tl-fotograma">Fotograma —</span>
   <input id="tl-rango" type="range" min="0" max="0" value="0"
          aria-label="Posición en el evento (avanza por pasos; sin retroceso dentro del vídeo)">
-  <span id="tl-aviso">salto hacia adelante por pasos · clic en un aviso del registro para ir a su instante</span>
+  <span id="tl-aviso">salto hacia adelante por pasos · clic en un aviso del historial para ir a su instante</span>
 </footer>
 
 <footer id="pie">
@@ -453,6 +470,9 @@ let alertaActual = null;
 // Último estado recibido y fotograma máximo visto (para la línea temporal).
 let ultimoEstado = null;
 let maxFotogramaVisto = 0;
+// Nombre del vídeo actual: al cambiar de vídeo, el máximo visto del anterior
+// no debe arrastrarse al rango de la línea temporal del nuevo.
+let nombreVideoActual = null;
 
 // Traducción de motivos técnicos a castellano claro. Lo desconocido se muestra
 // con su id original entre paréntesis: nunca se parafrasea lo no verificado.
@@ -528,15 +548,23 @@ function pintarBanner(datos) {
   const trackCandidato = tracks.find((t) => t.fall_status === "CANDIDATE");
   const sinEvidencia = !d || d.stabilized_posture === "UNKNOWN" ||
     String(d.fall_reason || "").includes("pose_no_fiable");
+  const permanenciaAvisada = datos.estado === "ALERTED" ||
+    (datos.permanencia_tracks || []).some((t) => t.estado === "ALERTED");
+  // Precedencia: caída confirmada > evaluando > sin evidencia > permanencia
+  // > sin caída. La permanencia nunca tapa una caída ni la falta de
+  // evidencia; estar tumbado sin candidata ni confirmación es "sin caída".
   const clase = trackConfirmado || d?.fall_status === "CONFIRMED" ? "caida"
-    : trackCandidato || d?.fall_status === "CANDIDATE" ? "sospecha"
-    : sinEvidencia ? "sin-evidencia" : "sin-caida";
+    : trackCandidato || d?.fall_status === "CANDIDATE" ? "evaluando"
+    : sinEvidencia ? "sin-evidencia"
+    : permanenciaAvisada ? "permanencia"
+    : "sin-caida";
   banner.className = "banner-estado " + clase;
   $("banner-icono").textContent =
-    { caida: "🔴", sospecha: "🟠", "sin-caida": "🟢", "sin-evidencia": "⚪" }[clase];
+    { caida: "🔴", evaluando: "🟡", permanencia: "🟠", "sin-caida": "🟢", "sin-evidencia": "⚪" }[clase];
   $("banner-titulo").textContent =
-    { caida: "CAÍDA DETECTADA", sospecha: "POSIBLE CAÍDA",
-      "sin-caida": "SIN CAÍDA", "sin-evidencia": "SIN EVIDENCIA SUFICIENTE" }[clase];
+    { caida: "Caída detectada", evaluando: "Evaluando movimiento",
+      permanencia: "Permanencia en suelo",
+      "sin-caida": "Sin caída", "sin-evidencia": "Sin evidencia suficiente" }[clase];
   const ref = trackConfirmado || trackCandidato ||
     (d ? { track_id: d.track_id, posture: d.stabilized_posture } : null);
   const posturaRef = ref?.posture || d?.stabilized_posture || "UNKNOWN";
@@ -547,22 +575,44 @@ function pintarBanner(datos) {
   if (clase === "caida") {
     sub = "Confirmada en este fotograma" +
       (d?.fall_reason ? ` (${tradMotivo(d.fall_reason)})` : "") + ".";
-  } else if (clase === "sospecha") {
-    sub = "Sospecha en curso: acumulando evidencia, aún no confirmada.";
+  } else if (clase === "evaluando") {
+    sub = "Se evalúa un posible movimiento de caída; aún sin confirmación.";
+  } else if (clase === "permanencia") {
+    sub = "Permanencia prolongada en horizontal; no hay caída confirmada.";
   } else if (clase === "sin-evidencia") {
     sub = d ? "No se puede juzgar: " + tradMotivo(d.fall_reason || d.raw_reason || "sin_deteccion")
             : "Esperando detección…";
   } else {
     sub = `Postura ${etiquetaPostura(posturaRef).toLowerCase()} · seguimiento ` +
       `${d?.tracking_continuous ? "continuo" : "interrumpido"}.`;
+    const pendientes = datos.veredictos?.pendientes || 0;
+    if (pendientes > 0) {
+      sub += ` ${pendientes} aviso${pendientes === 1 ? "" : "s"} pendiente${pendientes === 1 ? "" : "s"} de juicio en el historial.`;
+    }
   }
   $("banner-sub").textContent = sub;
   const chipP = $("chip-permanencia");
-  const alertada = datos.estado === "ALERTED";
-  chipP.textContent = `⏱ Permanencia: ${Number(datos.acreditado_s || 0).toFixed(1)} s` +
-    (alertada ? " · ¡aviso emitido! (no es una caída)"
-      : datos.estado === "ACCUMULATING" ? " · contando (no es una caída)" : " · sin contar");
-  chipP.className = "chip" + (alertada ? " alerta-permanencia" : "");
+  const permanencias = datos.permanencia_tracks || [];
+  // Mismo representante que el panel del vídeo: primero el avisado, luego el
+  // de más tiempo acreditado. Sin datos por track se mantiene el resumen global.
+  const permanenciaRep = permanencias.reduce((mejor, track) => {
+    if (!mejor) return track;
+    const clave = (t) => [t.estado === "ALERTED" ? 1 : 0, Number(t.acreditado_s) || 0];
+    const [alertaTrack, creditoTrack] = clave(track);
+    const [alertaMejor, creditoMejor] = clave(mejor);
+    return alertaTrack > alertaMejor ||
+      (alertaTrack === alertaMejor && creditoTrack > creditoMejor) ? track : mejor;
+  }, null);
+  const estadoPermanencia = permanenciaRep ? permanenciaRep.estado : datos.estado;
+  const acreditadoPermanencia = permanenciaRep
+    ? Number(permanenciaRep.acreditado_s) || 0
+    : Number(datos.acreditado_s || 0);
+  chipP.textContent =
+    `⏱ Permanencia ${permanenciaRep ? `ID ${permanenciaRep.track_id}` : "(resumen)"}: ` +
+    `${acreditadoPermanencia.toFixed(1)} s` +
+    (estadoPermanencia === "ALERTED" ? " · ¡aviso emitido! (no es una caída)"
+      : estadoPermanencia === "ACCUMULATING" ? " · contando (no es una caída)" : " · sin contar");
+  chipP.className = "chip" + (estadoPermanencia === "ALERTED" ? " alerta-permanencia" : "");
   const chipS = $("chip-seguimiento");
   const problemaSeg = !!datos.error ||
     (d && d.tracking_reason && d.tracking_reason !== "sin_deteccion");
@@ -589,7 +639,7 @@ function narrar(datos) {
       (d.fall_reason ? ": " + tradMotivo(d.fall_reason) : "") + ".";
   } else if (d.fall_status === "CANDIDATE" || tracks.some((t) => t.fall_status === "CANDIDATE")) {
     el.classList.add("candidata");
-    el.textContent = "Posible caída en curso: aún no se confirma" +
+    el.textContent = "Evaluando movimiento: aún no se confirma la caída" +
       (d.fall_reason ? " (" + tradMotivo(d.fall_reason) + ")" : "") + ".";
   } else if (d.stabilized_posture === "UNKNOWN" ||
              String(d.fall_reason || "").includes("pose_no_fiable")) {
@@ -603,6 +653,10 @@ function narrar(datos) {
 
 function pintar(datos) {
   ultimoEstado = datos;
+  if (datos.nombre !== nombreVideoActual) {
+    nombreVideoActual = datos.nombre;
+    maxFotogramaVisto = 0;
+  }
   maxFotogramaVisto = Math.max(maxFotogramaVisto, datos.fotograma || 0);
   $("pastilla").textContent = datos.estado;
   $("pastilla").className = "pastilla " + datos.estado;
@@ -884,7 +938,9 @@ function pintarAlertas(alertas) {
   const tarjeta = $("alerta");
   if (alertaActual) {
     $("alerta-texto").textContent =
-      "Último aviso (historial) — " +
+      "Último aviso pendiente de juicio" +
+      (alertaActual.track_id != null ? ` · ID ${alertaActual.track_id}` : "") +
+      " — " +
       (alertaActual.tipo === "permanencia" ? "PERMANENCIA" : "CAÍDA") +
       " a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
     tarjeta.hidden = false;

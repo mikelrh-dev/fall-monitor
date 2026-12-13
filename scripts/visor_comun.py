@@ -46,9 +46,9 @@ from fallmonitor.reglas.rasgos_pose import extract_pose_features  # noqa: E402
 VERDE = (0, 200, 0)
 ROJO = (0, 0, 255)
 AMARILLO = (0, 220, 255)
+NARANJA = (0, 140, 255)
 GRIS = (160, 160, 160)
 BLANCO = (255, 255, 255)
-CIAN = (255, 200, 0)
 
 # Conexiones del esqueleto COCO-17 que devuelve yolo*-pose.
 # Se dibujan solo si los dos extremos superan el umbral de keypoints.
@@ -62,11 +62,30 @@ ESQUELETO_COCO = (
     (0, 1), (0, 2), (1, 3), (2, 4),  # cabeza
 )
 
-COLOR_POR_ESTADO = {
-    State.FLOOR: ROJO,
-    State.CLEAR_UPRIGHT: VERDE,
-    State.CLEAR_OTHER: AMARILLO,
-    State.UNKNOWN: GRIS,
+# Un solo nivel de alerta por track decide el color de la caja, del
+# esqueleto y de la etiqueta. Es representación: no altera ninguna
+# decisión del motor. Estar tumbado sin candidata ni confirmación es
+# "normal" (verde); la permanencia avisada se pinta naranja.
+COLOR_POR_NIVEL = {
+    "caida": ROJO,
+    "evaluando": AMARILLO,
+    "permanencia": NARANJA,
+    "sin-evidencia": GRIS,
+    "normal": VERDE,
+}
+
+TEXTO_CAIDA_POR_NIVEL = {
+    "caida": "CAIDA CONFIRMADA",
+    "evaluando": "EVALUANDO MOVIMIENTO",
+    "permanencia": "PERMANENCIA",
+}
+
+TEXTO_PANEL_POR_NIVEL = {
+    "caida": "CAIDA DETECTADA",
+    "evaluando": "EVALUANDO MOVIMIENTO",
+    "permanencia": "PERMANENCIA EN SUELO",
+    "sin-evidencia": "SIN EVIDENCIA SUFICIENTE",
+    "normal": "SIN CAIDA",
 }
 
 
@@ -603,6 +622,56 @@ def _texto_estado(actualizacion: TimerUpdate) -> str:
     return f"{estado}  {acreditado:5.1f} s en horizontal"
 
 
+def _postura_visible(track) -> Posture:
+    """Postura estabilizada del track, con la instantánea como respaldo."""
+    postura = track.stabilized_posture.posture
+    if postura is Posture.UNKNOWN and track.raw_posture is not None:
+        postura = track.raw_posture.posture
+    return postura
+
+
+def _nivel_alerta(
+    *,
+    fall_status: str | None = None,
+    permanencia_alertada: bool = False,
+    postura: str | None = None,
+) -> str:
+    """Nivel de presentación de un track, de más a menos grave.
+
+    Precedencia: caída confirmada > evaluando > sin evidencia >
+    permanencia > normal. Solo cambia color y texto; no toca ninguna
+    condición del motor. La permanencia avisada nunca tapa un estado de
+    caída ni la falta de evidencia.
+    """
+    if fall_status == "CONFIRMED":
+        return "caida"
+    if fall_status == "CANDIDATE":
+        return "evaluando"
+    if postura == "UNKNOWN":
+        return "sin-evidencia"
+    if permanencia_alertada:
+        return "permanencia"
+    return "normal"
+
+
+def _nivel_de_track(track, permanencia) -> str:
+    return _nivel_alerta(
+        fall_status=track.fall.status.value,
+        permanencia_alertada=bool(
+            permanencia is not None and permanencia.actualizacion.alerted
+        ),
+        postura=_postura_visible(track).value,
+    )
+
+
+def _nivel_de_resultado(resultado: ResultadoFrame) -> str:
+    """Nivel sin tracks: solo distingue permanencia avisada y falta de evidencia."""
+    return _nivel_alerta(
+        permanencia_alertada=resultado.actualizacion.alerted,
+        postura="UNKNOWN" if resultado.observacion.state is State.UNKNOWN else None,
+    )
+
+
 def dibujar_resultado(
     imagen,
     resultado: ResultadoFrame,
@@ -624,7 +693,6 @@ def dibujar_resultado(
     esqueleto se vea igual de bien en 320x240 y en 1280x720.
     """
     lienzo = imagen.copy()
-    color = COLOR_POR_ESTADO[resultado.observacion.state]
     alto, ancho = lienzo.shape[:2]
     escala = max(0.6, min(2.0, ancho / 960))
     grosor_caja = max(2, round(2 * escala))
@@ -652,15 +720,22 @@ def dibujar_resultado(
     )
     for indice_dibujo, (caja, puntos) in enumerate(dibujos):
         x1, y1, x2, y2 = (int(valor) for valor in caja)
-        color_deteccion = color
-        if permanencia_por_track and indice_dibujo < len(resultado.detecciones):
-            track_origen = tracks_by_detection.get(
-                id(resultado.detecciones[indice_dibujo])
-            )
-            if track_origen is not None and track_origen.track_id in permanencia_por_track:
-                color_deteccion = COLOR_POR_ESTADO[
-                    permanencia_por_track[track_origen.track_id].observacion.state
-                ]
+        track_origen = (
+            tracks_by_detection.get(id(resultado.detecciones[indice_dibujo]))
+            if indice_dibujo < len(resultado.detecciones)
+            else None
+        )
+        permanencia_track = (
+            permanencia_por_track.get(track_origen.track_id)
+            if permanencia_por_track is not None and track_origen is not None
+            else None
+        )
+        nivel = (
+            _nivel_de_track(track_origen, permanencia_track)
+            if track_origen is not None
+            else _nivel_de_resultado(resultado)
+        )
+        color_deteccion = COLOR_POR_NIVEL[nivel]
         cv2.rectangle(lienzo, (x1, y1), (x2, y2), color_deteccion, grosor_caja)
 
         fiables = [confianza >= kconf for _, _, confianza in puntos]
@@ -681,7 +756,7 @@ def dibujar_resultado(
                 cv2.LINE_AA,
             )
             cv2.line(
-                lienzo, punto_a, punto_b, CIAN, grosor_hueso, cv2.LINE_AA
+                lienzo, punto_a, punto_b, color_deteccion, grosor_hueso, cv2.LINE_AA
             )
 
         # Después las articulaciones, para que queden por encima.
@@ -692,41 +767,31 @@ def dibujar_resultado(
             cv2.circle(
                 lienzo, centro, radio + 1, (0, 0, 0), -1, cv2.LINE_AA
             )
-            cv2.circle(lienzo, centro, radio, AMARILLO, -1, cv2.LINE_AA)
+            cv2.circle(lienzo, centro, radio, color_deteccion, -1, cv2.LINE_AA)
 
     if shadow_update is not None:
         for detection in resultado.detecciones:
             track = tracks_by_detection.get(id(detection))
             if track is None:
                 continue
-            posture = track.stabilized_posture.posture
-            if posture is Posture.UNKNOWN:
-                posture = track.raw_posture.posture
-            label = (
-                f"ID {track.track_id} | {posture.value} | "
-                f"{track.fall.status.value}"
+            postura = _postura_visible(track)
+            permanencia_track = (
+                permanencia_por_track.get(track.track_id)
+                if permanencia_por_track is not None
+                else None
             )
-            reason = track.fall.reason or track.stabilized_posture.reason
-            if reason:
-                label += f" | {reason}"
-            if permanencia_por_track and track.track_id in permanencia_por_track:
-                acreditado = (
-                    permanencia_por_track[track.track_id].actualizacion.credited_ns / 1e9
-                )
-                label += f" | {acreditado:.1f} s horizontal"
+            nivel = _nivel_de_track(track, permanencia_track)
+            label = f"ID {track.track_id} | {postura.value}"
+            texto_caida = TEXTO_CAIDA_POR_NIVEL.get(nivel)
+            if texto_caida:
+                label += f" | {texto_caida}"
             x1, y1, _, _ = (int(value) for value in detection.bbox)
             escala_texto = max(0.5, min(1.0, min(ancho, alto) / 720))
             fuente_etiqueta = 0.48 * escala_texto
             origin_y = max(
                 round(18 * escala_texto) + 6, y1 - round(8 * escala_texto)
             )
-            color = (
-                ROJO
-                if track.fall.status.value == "CONFIRMED"
-                else AMARILLO
-                if track.fall.status.value == "CANDIDATE"
-                else VERDE
-            )
+            color = COLOR_POR_NIVEL[nivel]
             (label_width, label_height), _ = cv2.getTextSize(
                 label, cv2.FONT_HERSHEY_SIMPLEX, fuente_etiqueta, 1
             )
@@ -773,13 +838,38 @@ def dibujar_resultado(
         actualizacion_panel = resultado_rep.actualizacion
         observacion_panel = resultado_rep.observacion
         texto_estado_panel = f"ID {track_rep} {_texto_estado(actualizacion_panel)}"
+    if shadow_update is not None:
+        niveles = [
+            _nivel_de_track(
+                track,
+                permanencia_por_track.get(track.track_id)
+                if permanencia_por_track is not None
+                else None,
+            )
+            for track in shadow_update.tracks
+        ]
+        if "caida" in niveles:
+            nivel_panel = "caida"
+        elif "evaluando" in niveles:
+            nivel_panel = "evaluando"
+        elif "sin-evidencia" in niveles or (
+            shadow_update.stabilized_posture.posture.value == "UNKNOWN"
+        ):
+            nivel_panel = "sin-evidencia"
+        elif "permanencia" in niveles:
+            nivel_panel = "permanencia"
+        else:
+            nivel_panel = "normal"
+    else:
+        nivel_panel = _nivel_de_resultado(resultado)
+    color_panel = COLOR_POR_NIVEL[nivel_panel]
     lineas_panel = [
         (f"{fuente}  {fps:4.1f} fps", 0.6 * escala_texto, 1, BLANCO),
         (
             texto_estado_panel,
             0.7 * escala_texto,
             max(1, round(2 * escala_texto)),
-            color,
+            color_panel,
         ),
     ]
     motivo = resultado.observacion.reason
@@ -806,21 +896,28 @@ def dibujar_resultado(
                 f"HORIZONTAL DETECTADO  {acreditado:.1f} / {persistencia_s:.0f} s",
                 0.6 * escala_texto,
                 max(1, round(2 * escala_texto)),
-                AMARILLO,
+                NARANJA,
             )
         )
     # Estado actual en el propio vídeo (misma prioridad que el banner web):
     # una sola palabra grande derivada de los tracks de ESTE fotograma.
     if shadow_update is not None:
-        _estados = [t.fall.status.value for t in shadow_update.tracks]
-        if "CONFIRMED" in _estados:
-            lineas_panel.insert(0, ("CAIDA DETECTADA", 0.85 * escala_texto, 2, ROJO))
-        elif "CANDIDATE" in _estados:
-            lineas_panel.insert(0, ("POSIBLE CAIDA", 0.8 * escala_texto, 2, AMARILLO))
-        elif shadow_update.stabilized_posture.posture.value == "UNKNOWN":
-            lineas_panel.insert(0, ("SIN EVIDENCIA SUFICIENTE", 0.7 * escala_texto, 2, BLANCO))
-        else:
-            lineas_panel.insert(0, ("SIN CAIDA", 0.7 * escala_texto, 2, VERDE))
+        tamanyo_nivel = {
+            "caida": 0.85,
+            "evaluando": 0.8,
+            "permanencia": 0.75,
+            "sin-evidencia": 0.7,
+            "normal": 0.7,
+        }[nivel_panel]
+        lineas_panel.insert(
+            0,
+            (
+                TEXTO_PANEL_POR_NIVEL[nivel_panel],
+                tamanyo_nivel * escala_texto,
+                2,
+                color_panel,
+            ),
+        )
     anchura_panel = 0
     for texto, tamanyo, grosor, _color in lineas_panel:
         (ancho_texto, _), _ = cv2.getTextSize(
@@ -845,7 +942,10 @@ def dibujar_resultado(
         )
 
     if actualizacion_panel.alert is not None:
-        texto = "PERMANENCIA EN HORIZONTAL"
+        # La permanencia no es una caída: naranja salvo que ya haya una
+        # caída confirmada, en cuyo caso manda el rojo.
+        color_permanencia = ROJO if nivel_panel == "caida" else NARANJA
+        texto = "PERMANENCIA EN SUELO"
         tamanyo_alerta = 1.0 * max(0.6, min(1.2, ancho / 1280))
         (ancho_texto, _), _ = cv2.getTextSize(
             texto, cv2.FONT_HERSHEY_SIMPLEX, tamanyo_alerta, 3
@@ -856,7 +956,7 @@ def dibujar_resultado(
             ((ancho - ancho_texto) // 2, max(altura_panel + 24, round(150 * escala_texto))),
             cv2.FONT_HERSHEY_SIMPLEX,
             tamanyo_alerta,
-            ROJO,
+            color_permanencia,
             3,
             cv2.LINE_AA,
         )
