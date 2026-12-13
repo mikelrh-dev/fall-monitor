@@ -1,4 +1,4 @@
-# Plan de reestructuración: `entrega_v2` → `fallmonitor` (decidido, pendiente de ejecutar)
+# Plan de reestructuración: `entrega_v2` → `fallmonitor` (ejecutado en `feature/reestructura-src`, validación F2 en verde el 2026-12-13)
 
 Decisión cerrada (2026-12-13): **renombrar el paquete a `fallmonitor`
 dentro de `src/`**, manteniendo el layout `src/` y el subpaquete `reglas/`

@@ -163,7 +163,7 @@ Y la imagen que mejor resume el problema abierto, del laboratorio del repositori
 ## Estructura del repo
 
 ```
-src/entrega_v2/         runtime: contratos, CLI y reglas
+src/fallmonitor/        runtime: contratos, CLI y reglas (antes entrega_v2)
   reglas/               motor_simple, motor_sombra, filtro_estatico,
                         postura y permanencia
 scripts/                probar_web.py, probar_camara.py, visor_comun.py
