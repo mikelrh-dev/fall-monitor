@@ -44,3 +44,8 @@ Rama: `feature/reestructura-src`. Checkpoint inicial: tag local `checkpoint-pre-
 ### L5 — Oleada 2 ejecutada (2026-12-13)
 - `motor_simple.py`: fuera el import `AbsentTrackTrace` (solo aparecía en el import) y el parámetro `governing` de `_remember_refs`, que el cuerpo nunca leía. Siete call sites actualizados (no uno: el escritor detectó con grep propio un octavo pase multilinea en `:558` que su primer reemplazo había dejado; corrección incluida antes de verificar).
 - Probe blast-radius nivel 4 ejecutada antes/después sobre código real: `hasattr(m,'AbsentTrackTrace')` True→False y firma de `_remember_refs` sin `governing`. Hecho de seguridad declarado por el escritor y confirmado por spot-check del padre (diff limpio, 7/7 call sites, suite 245 OK).
+
+### L6 — Oleada 3 ejecutada (2026-12-13)
+- Censo re-verificado por el escritor: cero consumidores de los tres grupos en src/scripts/tests/configs (solo quedaban en `configuracion.py`); los JSON nunca llevaron esas claves (los valores «antes» eran defaults del dataclass) y no se tocaron.
+- Retirados de `configuracion.py`: los 4 campos `conditional_confirmation_*` con su validación, `multi_track_min_age_ns` y `primary_selection` con las suyas (37 líneas borradas, 0 añadidas). Actualizada la frase de `docs/MOTOR_SIMPLE_AUDITORIA.md` que los listaba como ignorados.
+- Probe blast-radius nivel 4: snapshots `asdict` vía loaders reales (`load_shadow_rule_settings` y `config.load_profile` para s1280) antes/después — idénticos en todo lo demás; `equal after stripping removed fields: True`. Spot-check del padre: cero residuos del nombre en el fichero, campos ausentes al cargar y valores efectivos intactos (`fall.max_gap_ns=750000000`, `multi_track_min_hits=2`). Suite 245 OK.

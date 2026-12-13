@@ -64,14 +64,13 @@ Generado por `experiments/motor_simplificado/inventario_params.py`
   `FallDetector` no reutilizada — `motion_activation_mode`,
   `recumbent_activation_enabled` (la vía recumbente es inherente),
   `max_gap_ns` de fall (gobierna tracking.max_gap), tolerancias
-  UNKNOWN/pose (colapsan en el gap único), confirmación condicional,
+  UNKNOWN/pose (colapsan en el gap único),
   secuencia de transición, score/desempates/abstención de postura,
   `static_track_*` (el simple no suprime estáticos: la silla de
   Fall_07 queda en CANDIDATE sin confirmar por ausencia de transición),
   `fall_dedup_window_ns` (sustituido por herencia),
   `fall_confirm_*`, `detector_use_stabilized_posture`,
-  `multi_track_min_age_ns`, `primary_selection` (el simple usa
-  rango+área), `candidate_unknown_expiry_ns`.
+  `candidate_unknown_expiry_ns`.
   Deuda: el perfil simple sigue heredando la superficie de settings
   completa; recortar el JSON a lo consultado es trabajo futuro de
   consolidación, no de esta auditoría.

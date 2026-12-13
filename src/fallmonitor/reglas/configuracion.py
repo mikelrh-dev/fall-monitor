@@ -130,13 +130,6 @@ class TrackingRuleSettings:
     bootstrap_dominance_ratio: float = 1.3
     multi_track_enabled: bool = False
     multi_track_min_hits: int = 3
-    # Corrección C3 (opt-in): si >0, la madurez del track se mide por edad
-    # temporal (ns desde la primera observación) en vez de por conteo de
-    # hits, independiente de la tasa de muestreo. 0 = comportamiento actual.
-    multi_track_min_age_ns: int = 0
-    # Corrección C5 (opt-in): desempate de la primaria multi-track.
-    # "area" = comportamiento actual; "pose_quality" = calidad de pose.
-    primary_selection: str = "area"
     # Supresión opt-in de tracks estáticos de baja confianza (fantasmas
     # sobre muebles): si está activa, un track que desde su nacimiento
     # apenas se desplaza (rango del centro < max_range_rel * altura media)
@@ -222,14 +215,6 @@ class TrackingRuleSettings:
             or self.multi_track_min_hits < 1
         ):
             raise ValueError("multi_track_min_hits debe ser un entero >= 1")
-        if (
-            isinstance(self.multi_track_min_age_ns, bool)
-            or not isinstance(self.multi_track_min_age_ns, int)
-            or self.multi_track_min_age_ns < 0
-        ):
-            raise ValueError("multi_track_min_age_ns debe ser un entero no negativo")
-        if self.primary_selection not in ("area", "pose_quality"):
-            raise ValueError("primary_selection debe ser 'area' o 'pose_quality'")
         if not isinstance(self.static_track_suppression_enabled, bool):
             raise ValueError("static_track_suppression_enabled debe ser booleano")
         _positive_integer(self.static_track_min_dur_ns, "static_track_min_dur_ns")
@@ -342,13 +327,6 @@ class FallRuleSettings:
     min_shoulder_speed_ratio_per_s: float = 0.35
     min_trunk_rotation_deg: float = 30.0
     min_compression_ratio: float = 0.30
-    # Experimental conditional confirmation, off by default: extend the
-    # effective lying confirmation for recumbent activations and/or
-    # candidates with no prior upright sample observed at activation.
-    conditional_confirmation_enabled: bool = False
-    conditional_confirmation_extra_ns: int = 0
-    conditional_confirmation_on_recumbent: bool = False
-    conditional_confirmation_on_no_prior_upright: bool = False
     # Experimental transition-sequence confirmation, off by default:
     # confirm from accumulated raw LYING samples inside the candidate
     # window instead of requiring uninterrupted lying continuity.
@@ -410,21 +388,6 @@ class FallRuleSettings:
             )
         if not isinstance(self.recumbent_activation_enabled, bool):
             raise ValueError("recumbent_activation_enabled debe ser booleano")
-        for name in (
-            "conditional_confirmation_enabled",
-            "conditional_confirmation_on_recumbent",
-            "conditional_confirmation_on_no_prior_upright",
-        ):
-            if not isinstance(getattr(self, name), bool):
-                raise ValueError(f"{name} debe ser booleano")
-        if (
-            isinstance(self.conditional_confirmation_extra_ns, bool)
-            or not isinstance(self.conditional_confirmation_extra_ns, int)
-            or self.conditional_confirmation_extra_ns < 0
-        ):
-            raise ValueError(
-                "conditional_confirmation_extra_ns debe ser un entero no negativo"
-            )
         if not isinstance(self.transition_sequence_enabled, bool):
             raise ValueError("transition_sequence_enabled debe ser booleano")
         if (
