@@ -1,6 +1,5 @@
 @echo off
-rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10
-rem C2 sigue siendo el default; candidatas experimentales sin promover.
+rem Perfil: solo motor_simple_v1 (el único que admite la fábrica de scripts\motor_prueba.py).
 rem Lanzador del visor web para la red local. Vive en lanzadores\.
 rem El puerto se lee de config_red.txt (misma carpeta que este .bat).
 rem La IP no se configura: el visor detecta la de este equipo al arrancar.
@@ -31,7 +30,7 @@ echo.
 
 rem GPU (CUDA) por defecto con el peso especializado models\best.pt.
 rem Los argumentos de la linea de comandos se aplican despues y mandan.
-rem Default de doble click: motor_simple_v1 (unificado con camara/video; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo como referencia historica).
+rem Default de doble click: motor_simple_v1 (único perfil admitido por la fábrica).
 "%PY%" scripts\probar_web.py ^
     --pesos models\best.pt ^
     --dispositivo cuda ^

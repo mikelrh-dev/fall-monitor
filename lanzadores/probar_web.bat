@@ -1,6 +1,5 @@
 @echo off
-rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10
-rem C2 sigue siendo el default; candidatas experimentales sin promover.
+rem Perfil: solo motor_simple_v1 (el único que admite la fábrica de scripts\motor_prueba.py).
 rem Lanzador del visor web local (127.0.0.1). Vive en lanzadores\.
 rem Se situa en la raiz del paquete para que las rutas relativas funcionen
 rem aunque el paquete se entregue suelto, fuera del repositorio.
@@ -14,7 +13,7 @@ rem Los argumentos de la linea de comandos se aplican despues y mandan.
 rem
 rem --tolerar-huecos: el mismo criterio que en la camara, para que un fotograma
 rem de postura no concluyente no reinicie el contador solo en uno de los dos.
-rem Default de doble click: motor_simple_v1 (unificado con camara/video; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo como referencia historica).
+rem Default de doble click: motor_simple_v1 (único perfil admitido por la fábrica).
 "%PY%" scripts\probar_web.py ^
     --pesos models\best.pt ^
     --dispositivo cuda ^

@@ -1,13 +1,13 @@
 @echo off
 rem Default de doble click: motor_simple_v1 (ver la linea de ejecucion abajo).
-rem Perfiles opt-in: --perfil c2 (acumulativo original) | --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup (acumulativo agrupado) | resto de candidatas en scripts\motor_prueba.py.
+rem Perfil: solo motor_simple_v1 (el único que admite la fábrica de scripts\motor_prueba.py).
 rem Visor local de webcam con el motor de reglas seleccionado y GPU (CUDA) por defecto.
 cd /d "%~dp0.."
 
 call :elegir_python
 if errorlevel 1 exit /b 2
 
-rem Default de doble click: motor simple v1 @15 con filtro estatico anti-fantasmas (configs\motor_simple_v1_experimental.json; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo).
+rem Default de doble click: motor simple v1 @15 con filtro estatico anti-fantasmas (configs\motor_simple_v1_experimental.json; único perfil admitido por la fábrica).
 "%PY%" scripts\probar_camara.py ^
     --indice 0 ^
     --pesos models\best.pt ^

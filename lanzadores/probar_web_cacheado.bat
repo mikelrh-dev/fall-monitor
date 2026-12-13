@@ -1,5 +1,5 @@
 @echo off
-rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10
+rem Perfil: solo motor_simple_v1 (el único que admite la fábrica de scripts\motor_prueba.py).
 rem Ojo: el cacheado usa la cache 8 FPS; los numeros @15 son de la cache derivada H6 (replay).
 rem Reproductor web de diagn?stico con predicciones cacheadas train (sin YOLO).
 cd /d "%~dp0.."

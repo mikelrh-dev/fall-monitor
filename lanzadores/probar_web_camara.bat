@@ -1,6 +1,5 @@
 @echo off
-rem Perfiles H6 @15 FPS (opt-in): --perfil h6_equilibrado | h6_conservador | h6_sensible | h6_equilibrado_estatico | h6_equilibrado_estatico_sentado | h6_equilibrado_estatico_sentado_d005 --conf 0.10
-rem C2 sigue siendo el default; candidatas experimentales sin promover.
+rem Perfil: solo motor_simple_v1 (el único que admite la fábrica de scripts\motor_prueba.py).
 rem Visor web con la camara del movil (app IP Webcam) y la pose dibujada.
 rem Vive en lanzadores\, junto a config_camara.txt.
 rem Lee de ahi la IP del movil y los puertos; no hay que escribir nada mas.
@@ -57,7 +56,7 @@ rem
 rem Mismos umbrales que el lanzador de videos (--tolerar-huecos y los valores
 rem por defecto del visor): la decision tiene que ser la misma en los dos. La
 rem camara solo aporta otro reloj y otra escena, no otras reglas.
-rem Default de doble click: motor simple v1 con filtro estatico anti-fantasmas (configs\motor_simple_v1_experimental.json; --perfil c2 o --perfil h6_equilibrado_estatico_sentado_d005_agrupado_dedup vuelven al acumulativo).
+rem Default de doble click: motor simple v1 con filtro estatico anti-fantasmas (configs\motor_simple_v1_experimental.json; único perfil admitido por la fábrica).
 "%PY%" scripts\probar_web.py ^
     --pesos models\best.pt ^
     --dispositivo cuda ^
