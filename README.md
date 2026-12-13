@@ -1,6 +1,6 @@
 # Detector de caídas
 
-Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 352 caídas con 32 falsas alarmas, y simular un hueco de un segundo sin frames lo baja a 269. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
+Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 330 caídas con 20 falsas alarmas. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
 ![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
 
@@ -24,16 +24,16 @@ Las cifras vienen de la caché de predicciones a 15 FPS `f2d423dc`, con el peso 
 
 | Configuración (652 binarios) | TP | FP | FN | TN | Precisión | Recall |
 |---|---:|---:|---:|---:|---:|---:|
-| Con excepción pareada desde SENTADO (actual) | 352 | 32 | 41 | 227 | 0,917 | 0,896 |
+| Grupo total en el perfil activo (actual) | 330 | 20 | 63 | 239 | 0,943 | 0,840 |
 | Sin excepción (histórico `bdd6547`) | 359 | 38 | 34 | 221 | 0,904 | 0,913 |
 
 Los 18 mixtos (`urfall__fall-*`) quedan fuera de esa tabla. Hay predicción de caída en 16 de los 18, con un episodio por evento predicho. `fall-03` y `fall-19` quedan sin predicción en ambas variantes. Contarlos dentro de TP o FP inventaría una etiqueta que no tienen.
 
-La comparación con y sin la excepción SENTADO merece un párrafo propio. Desde sentado exigimos descenso de cadera y velocidad de hombro a la vez. Reclinarse en una cama mueve el hombro sin bajar la cadera, y esa diferencia es justo la que separa tumbarse de rodar al suelo. Con la excepción se pierden 7 caídas del replay, cinco de ellas frontales de fallvision donde la cadera apenas baja en la imagen. A cambio desaparecen 6 falsas alarmas, todas en actividades cotidianas de sentarse o acostarse. Nadie ganó una caída ni perdió una falsa alarma en sentido contrario: los cambios van en una sola dirección. Mantuvimos la excepción porque en webcam el comportamiento cambió de forma visible. Tumbarse despacio en una cama dejó de confirmar caída y quedó solo el aviso de permanencia. El precio está en la tabla y sigue ahí.
+La comparación que introdujo la excepción SENTADO —medida antes del grupo total— merece un párrafo propio. Desde sentado exigimos descenso de cadera y velocidad de hombro a la vez. Reclinarse en una cama mueve el hombro sin bajar la cadera, y esa diferencia es justo la que separa tumbarse de rodar al suelo. Con la excepción se pierden 7 caídas del replay, cinco de ellas frontales de fallvision donde la cadera apenas baja en la imagen. A cambio desaparecen 6 falsas alarmas, todas en actividades cotidianas de sentarse o acostarse. Nadie ganó una caída ni perdió una falsa alarma en sentido contrario: los cambios van en una sola dirección. Mantuvimos la excepción porque en webcam el comportamiento cambió de forma visible. Tumbarse despacio en una cama dejó de confirmar caída y quedó solo el aviso de permanencia. Ese precio quedó en la comparativa anterior; el grupo total movió el resultado a la tabla de arriba.
 
 ## Qué pasa si faltan frames
 
-La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
+La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió. Esta simulación se midió con el motor anterior al grupo total (el del regular TP 352/FP 32); con el motor actual el caso regular es TP 330/FP 20 y la simulación queda pendiente de remedición.
 
 - Regular, toda la caché: TP 352 y FP 32.
 - Retener uno de cada dos frames: TP 344. Se pierden 14 caídas y aparecen 2 que antes no estaban.
@@ -115,7 +115,7 @@ El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se
 
 Lo que sigue es esa criba contada con sus dos experimentos ejecutados, pero hay una capa previa que conviene fijar antes: de dónde vienen los eventos que todo esto mide.
 
-Lo cerré también a la cadencia actual. Re-ejecuté MIL y la GRU a 15 FPS con el motor de hoy, como experimento nuevo y separado de los veredictos a 8 FPS: la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor, y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor.
+Lo cerré también a la cadencia actual. Re-ejecuté MIL y la GRU a 15 FPS con el motor de hoy, como experimento nuevo y separado de los veredictos a 8 FPS: la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor de entonces (el actual, con el grupo total, marca 330), y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor.
 
 ![Comparativa MIL pareada: círculos = medianas publicadas a 8 FPS, puntos = extensión a 15 FPS, por familia y partición; casi todos los deltas son negativos](docs/readme-assets/mil15_puntos.png)
 
@@ -182,7 +182,7 @@ También probé —y descarté— cosas que una lista de éxitos no contaría. U
 
 ## Lo que todavía no hace
 
-- Distingue la mayoría de las tumbadas voluntarias de las caídas (227 de 259 no-caídas sin confirmar en el replay; la excepción SENTADO eliminó 6 FP de acostarse), pero una minoría de tumbadas en cama o sofá aún confirma, y la capa de permanencia no distingue superficie por diseño. Los 4 tests rojos históricos de `test_regresion_cama_36b117d` (archivados en la oleada 3 con el `FallDetector` acumulativo que ejercitaban) marcaban esa familia.
+- Distingue la mayoría de las tumbadas voluntarias de las caídas (239 de 259 no-caídas sin confirmar en el replay; la excepción SENTADO eliminó 6 FP de acostarse en la comparativa que la introdujo), pero una minoría de tumbadas en cama o sofá aún confirma, y la capa de permanencia no distingue superficie por diseño. Los 4 tests rojos históricos de `test_regresion_cama_36b117d` (archivados en la oleada 3 con el `FallDetector` acumulativo que ejercitaban) marcaban esa familia.
 - Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
 - No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
 - Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
@@ -242,9 +242,9 @@ pyproject.toml          paquete sin dependencias declaradas; el
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
-- `notebooks/reproducir_replay.ipynb` es el replay ejecutado de las métricas de arriba (352/32/41/227 asertados en el propio cuaderno).
+- `notebooks/reproducir_replay.ipynb` es el replay ejecutado de las métricas anteriores al grupo total (352/32/41/227 asertados en el propio cuaderno); con el grupo total, esas aserciones quedan pendientes de actualizar.
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
-- `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor actual, incluida la comparativa operativa contra los 352 TP del motor.
+- `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
 - `docs/MODELOS.md` separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
 - `docs/EVALUACION.md` describe el protocolo del paquete.
 - `.archive/INDEX.md` dice qué se retiró de la entrega activa y cómo restaurarlo.
