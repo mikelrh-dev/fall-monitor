@@ -164,6 +164,7 @@ assets/web/             página del visor
 - `docs/entrega_academica/FASE2_DIAGNOSTICO.md` desarrolla la comparación cámara/vídeo, la simulación de cadencia y las comparativas T9/T10.
 - `docs/entrega_academica/VERIFICACION_T11.md` y `capturas/` guardan la corrida en vivo con Playwright y CUDA.
 - `docs/entrega_academica/MEDICION_1280_V2.md` detalla costes por etapa, calidad de keypoints 1280 frente a 640 y el contraste antes/después de la unificación.
+- `docs/entrega_academica/GRABACION_V2.md` describe el formato de sesión sincronizada (detecciones, timestamps y descartes) y cómo grabar y reproducir una sesión sin volver a ejecutar el modelo.
 - `docs/entrega_academica/INFORME_FINAL.md` consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - `docs/entrega_academica/animacion/index.html` es la fuente editable del GIF y del MP4 de arriba.
 - `MOTOR_BASELINE.md` conserva la baseline histórica del motor.
