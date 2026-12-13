@@ -20,7 +20,7 @@ Test runner: `python -m unittest discover -s tests` (entorno `pia-gpu`, Python 3
 
 - T1 Fase 0 — auditoría Git/AGENTS/config efectiva, checkpoint local, registro inicial de métricas/tests/dependencias/lanzadores/estructura | S1,S7 | inline (padre, único escritor) | completada (registro en docs/entrega_academica/ESTADO_FASE0.md; commit Fase 0)
 - T2 Fase 1 — inventario y clasificación con análisis de dependencias directas/transitivas/dinámicas, imports, configuraciones, rutas relativas y BAT | S2,S7 | delegado read-only (gentle-ai-explore ses_d93296530ffeAP0ZKrznLRPf2Z) + spot-check padre + censo de referencias del padre | en curso (mapa preliminar recibido; censo completo pendiente)
-- T3 Fase 1 — lotes de archivado a `.archive/` con regresión tras cada lote e INDEX.md | S2,S3 | inline | pendiente
+- T3 Fase 1 — lotes de archivado a `.archive/` con regresión tras cada lote e INDEX.md | S2,S3 | inline | en curso (lote 1 commiteado; quedan lotes de docs/scripts/experiments dudosos)
 - T4 Fase 1 — actualizar README, estructura y lanzadores para la entrega | S8 | inline | pendiente
 - T5 Fase 2 — diferencias efectivas cámara vs vídeo (config, captura, timestamps, FPS, descartes, encuadre, tracking, estados) | S4 | inline + explorador | pendiente
 - T6 Fase 2 — simulación de cadencia regular/irregular, pérdidas y latencia sobre idénticas detecciones (`sin falsear timestamps`) | S4 | inline | pendiente
@@ -110,5 +110,11 @@ Trabajar autónomamente. No detenerse en el análisis ni solicitar aprobación e
 - Spot-check del padre (los 7 BAT + `probar_web.py`/`visor_comun.py` por líneas clave + perfil v1 completo): cierra el mapa de lanzadores que el explorador dejó parcial. Diferencias efectivas cámara vs vídeo habitual: **imgsz 640 en cámara y cámara-móvil frente a 1280 por defecto en vídeo** (ningún BAT de vídeo pasa `--imgsz`; `visor_comun.py:83`); relojes distintos (captura/monotonic vs `CAP_PROP_POS_MSEC` `probar_web.py:258-262`); persistencia demo 3,0 s común (`visor_comun.py:121-126`); `probar_web.bat`/`probar_web_red.bat` usan el acumulativo H6, no el simple. Detalle con líneas en `docs/entrega_academica/ESTADO_FASE0.md`.
 - Pesos verificados de nuevo: `models/best.pt` SHA256 `62BB56EA…855D`, 7.922.734 bytes, ignorado por `*.pt` (local, no trackeado).
 - T1 cerrada. Siguiente: censo de referencias ejecutable (script en Temp) para encontrar candidatos archive-safe de verdad por subgrupo; solo con evidencia positiva se crea `.archive/` y se mueve el primer lote con regresión.
+
+### L5 — censo de referencias y lote 1 de archivado (2026-12-13)
+- Censo ejecutable del padre (script en Temp `entrega-academica-checkpoint/censo_referencias.py`, salida `censo.json`): 139 unidades candidatas; 77 SAFE_CANDIDATE preliminares, 58 KEEP, 4 SCRIPT_ONLY_REVIEW. Falso positivo detectado a mano: los docs recién creados de este goal (ESTADO_FASE0/logbook) salen "seguros" por no tener referencias entrantes — excluidos por criterio.
+- Verificación whole-repo del lote propuesto (`verificar_lote1.py`): las 15 `configs/provisional_train_calibration*.json` tienen 0 referencias de ejecución en todo el repo (solo narración en `odd/tasks/fall-rule-engine.md`). `experiments/motor_simplificado` queda fuera: referencias cruzadas internas y generadores de perfiles (`make_perfil_simple_v1.py`) que sostienen reproducibilidad. Cadena s41–s49 fuera: s41 referenciado desde `experiments/h6_alta_frecuencia/permanencia_h6.py` y referencias cruzadas s42→s43→s44→s45→s49.
+- Lote 1 ejecutado con `git mv` a `.archive/configs/` (15 renames) + `.archive/INDEX.md` (original/destino/motivo/restauración + lista de dudosos no movidos). Regresión tras el lote: suite completa 819 con los mismos 4 fallos preexistentes (`test_regresion_cama_36b117d`); replay 670 idéntico OFF/ON TP352/FP32 gold 124→12, `lost[] gained[]`. Sin roturas: lote aceptado, commit local del lote.
+- Scratch sin trackear `experiments/regresion_36b/` (imports verificados) no depende de `experiments/motor_simplificado` ni de las configs movidas.
 
 Risk: pendiente de cerrar por tarea (ítems high-risk se nombran en cada commit de fase).
