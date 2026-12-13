@@ -68,7 +68,20 @@ sí referencias de ejecución quedan en su sitio (ver dudosos). Restauración:
 | `scripts/seleccionar_eventos_diagnostico.py` | `.archive/scripts/seleccionar_eventos_diagnostico.py` | Selección provisional de eventos para diagnóstico visual (caché antigua); sin referencias entrantes |
 | `configs/provisional_train_multitrack_real_2026-12-11.json` | `.archive/configs/provisional_train_multitrack_real_2026-12-11.json` | Perfil provisional multitrack superado; solo menciones narrativas en docs/odd |
 
-## Explícitamente NO archivado en el lote 1 (dudoso)
+## Lote 3 — diagnóstico de caché, spec superado, reproductor legacy y logbooks antiguos (2026-12-13, v2 T9)
+
+Censo v2 propio (`censo_v2`, superficies core actuales + verificación
+whole-repo de ejecución): cero referencias de ejecución desde fuera del
+lote para cada bloque. Restauración: `git mv .archive/<ruta> <ruta>`.
+
+| Original | Destino en .archive | Motivo |
+|---|---|---|
+| `docs/DIAGNOSTICO_CACHE_TRAIN.md` | `.archive/docs/DIAGNOSTICO_CACHE_TRAIN.md` | Diagnóstico de la caché clásica cuyo script se archivó en el lote 2; sin referencias |
+| `docs/superpowers/specs/2026-12-10-web-rule-tracking-experiment-design.md` | `.archive/docs/superpowers/specs/2026-12-10-web-rule-tracking-experiment-design.md` | Spec de experimento superado; sin referencias |
+| `scripts/probar_videos.py` | `.archive/scripts/probar_videos.py` | Reproductor legacy anterior a probar_web (rutas y pesos obsoletos en su cabecera); cero referencias en tests, lanzadores ni docs vigentes |
+| `odd/tasks/fall-rule-engine-s27.md`, `s28`, `s30`, `s31`, `s35`, `s37`, `s39`, `s40`, `s41`, `s42`, `s47`, `s48`, `s49`, `s50`, `s51`, `s52` (16) | `.archive/odd/tasks/` (mismo nombre) | Logbooks históricos sin referencias entrantes. Se quedan en su sitio los que citan scripts de experimentos vivos (s29, s32, s43–s46) y los logbooks corrientes |
+
+## Explícitamente NO archivado (dudoso, actualizado en v2)
 
 - `experiments/motor_simplificado/` (62): scripts internos con referencias
   cruzadas y generadores de perfiles (`make_perfil_simple_v1.py`) que sostienen
@@ -91,5 +104,21 @@ sí referencias de ejecución quedan en su sitio (ver dudosos). Restauración:
 - `docs/entrega_academica/ESTADO_FASE0.md` y el logbook vigente en
   `odd/tasks/`: son documentación actual de la entrega (el censo los marcó
   por falta de referencias entrantes, que no es criterio de archivado).
-- `configs/provisional_train_multitrack_real_2026-12-11.json`: sin
-  verificación whole-repo en este lote; queda en su sitio hasta comprobarla.
+- `configs/provisional_train_multitrack_real_2026-12-11.json`: se movió en
+  el lote 2 (está en `.archive/configs/`); esta nota era del lote 1.
+- Decisiones finales de la v2 (T9, censo v2 + lectura de rutas):
+  la cadena `experiments/s41…s49` se queda entera en su sitio —cada script
+  fija `ROOT` con `parents[2]` y lee salidas de grupos anteriores, así que
+  moverla por piezas la rompe, y s41 tiene entrante desde H6—;
+  `experiments/motor_simplificado/` se queda (generadores de perfiles y
+  trazas de expansion120 con referencias internas y desde el core);
+  `scripts/procedencia/` se queda (copias de procedencia declaradas para
+  comprobar el origen de los keypoints sin salir del paquete);
+  la documentación de producto (`SPEC`, `FUENTES`, `GUION_DEFENSA`,
+  `CUMPLIMIENTO_RETO`, `PLAN_CUMPLIMIENTO_RETO`, `MODELOS`,
+  `DEFINICION_CAIDA`, `EVALUACION`, `MOTOR_SIMPLE_AUDITORIA`,
+  `POSTURAS_Y_EVENTOS_REGLAS`) se queda como parte de la entrega;
+  `configs/demo_synthetic.json`, `experimental_rules.json` y
+  `visor_base_definitivo.json` se quedan por referencias vigentes;
+  `scripts/evaluar_reglas_cacheadas.py`, `cache_video_predictions.py` y
+  `preparar_dataset_temporal.py` se quedan como tooling con referencias.
