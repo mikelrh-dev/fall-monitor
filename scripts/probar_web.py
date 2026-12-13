@@ -1659,7 +1659,7 @@ def main(argv: list[str] | None = None) -> int:
         default=90,
         help="calidad JPEG del stream (1-100); el vídeo se re-codifica para dibujar la pose",
     )
-    parser.add_argument("--modo", choices=("inferencia", "cacheado", "cacheado15"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual); cacheado15: ídem sobre la caché derivada H6 (≤30 FPS, timestamps originales)")
+    parser.add_argument("--modo", choices=("inferencia", "cacheado", "cacheado15"), default="inferencia", help="cacheado: reproduce predicciones de la caché train sin YOLO/GPU (motor sombra actual); cacheado15: ídem sobre la caché derivada H6 (<=30 FPS, timestamps originales)")
     parser.add_argument("--manifiesto", type=Path, default=DIAGNOSTICO_CSV, help="manifiesto de diagnóstico train (cacheado) y fuente de vídeos por defecto en inferencia: columna video_local")
     parser.add_argument(
         "--perfil",
