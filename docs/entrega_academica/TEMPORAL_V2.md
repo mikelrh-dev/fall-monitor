@@ -121,3 +121,37 @@ mismos 4 fallos conocidos.
   movimiento. Subirla es otro experimento con su propio coste en FP.
 - La frecuencia real de huecos y stalls en cámara (MJPEG/red) sigue sin medir
   sin una sesión física; el protocolo de grabación/replay sincronizado es T4.
+
+## Flash visible de fantasmas de 1–2 frames (corregido solo en dibujo)
+
+En `Fall_05` de GMDCSA24 aparecía en un frame suelto una caja fantasma sobre
+el panel floral derecho. Medido sobre la caché: seis tracklets secundarios
+de 1 frame (y uno de 2) con confianza 0,10–0,29 y aspecto ancho (1,05–1,66)
+en las marcas 1,54 / 4,42 / 5,02 / 6,67–6,90 / 7,74 s, frente a la persona
+real (151 frames, confianza 0,88). La retención visual de recién nacidos no
+los tapaba porque su conjunción exige aspecto <1,0; estos fantasmas son
+anchos. En toda la caché hay 363 de estos flashes (1–2 frames, anchos, conf
+<0,72) en 157/670 eventos.
+
+Corrección aplicada exclusivamente en `FiltroEstaticoPistas.visible()`:
+todo track con menos de 3 observaciones y confianza media <0,72 no se dibuja,
+sea cual sea su aspecto. `actualizar()` (admisión al motor), tracking,
+reglas de caída y permanencia no cambian. Verificado:
+
+- En Fall_05 los seis flashes pasan de visibles (1, 0, 1, 1, 2, 1 frames) a
+  **0 frames visibles**; la persona real se dibuja desde el frame 0 (151/151).
+- Retraso visual medido: detecciones fiables (conf ≥0,72) se dibujan al
+  instante; un humano con confianza inicial baja se incorpora al dibujo en
+  su tercer frame (≤133 ms a 15 FPS), sin parpadeo posterior.
+- Replay670 idéntico (352/32, episodios 479, gold 124→12): la vía de dibujo
+  no alimenta ninguna decisión; los únicos consumidores de `visible()` son
+  `detecciones_visibles` en los visores web/cámara.
+- Playwright en vídeos completos de tres conjuntos (ADL fallvision sin
+  caída, caída GMDCSA24 Fall 17 y Fall_05): esqueletos dibujados normales,
+  caídas confirmadas igual que antes y ningún fantasma en las capturas
+  `capturas/v4_*_flashfix.png`.
+
+Quedan fuera, deliberadamente, los fantasmas anchos de 3+ frames (390
+tracklets en la caché, muchos personas tumbadas reales): sin una evidencia
+que los separe con seguridad, perseguirlos arriesga el proyecto para ganar
+cosmética.
