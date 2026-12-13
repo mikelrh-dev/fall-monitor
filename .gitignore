@@ -48,6 +48,8 @@ __pycache__/
 /agent/
 /archive/
 /notebooks/
+# Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
+/_recuperado-original/
 
 # S25 experiment outputs (generated JSON traces/reports; code+tests stay tracked)
 /experiments/s25_motor/salidas/
