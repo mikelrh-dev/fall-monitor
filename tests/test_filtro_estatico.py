@@ -131,6 +131,74 @@ class FiltroEstaticoTest(unittest.TestCase):
         # Oculto en los 2 primeros frames y visible estable despues.
         self.assertEqual(visibles, [0, 0, 1, 1, 1, 1, 1, 1])
 
+    def test_nuevo_id_en_mismo_sitio_hereda_supresion(self):
+        # En camara el tracker cambia de ID sobre el mismo objeto estatico
+        # (ropa al salir/entrar): la sospecha debe sobrevivir al ID.
+        from fallmonitor.reglas.filtro_estatico import FiltroEstaticoPistas
+        f = FiltroEstaticoPistas(enabled=True, min_dur_ns=400_000_000)
+        det = _det((100, 100, 220, 320), 0.35)
+        for i in range(8):
+            f.actualizar(1, det, i * DT)
+        f.limpiar(set(), event_ns=8 * DT)  # el track 1 desaparece
+        self.assertFalse(f.actualizar(2, det, 9 * DT))  # hereda supresion
+        self.assertFalse(f.visible(2, 9 * DT))
+
+    def test_nuevo_id_lejos_no_hereda_supresion(self):
+        from fallmonitor.reglas.filtro_estatico import FiltroEstaticoPistas
+        f = FiltroEstaticoPistas(enabled=True, min_dur_ns=400_000_000)
+        det = _det((100, 100, 220, 320), 0.35)
+        for i in range(8):
+            f.actualizar(1, det, i * DT)
+        f.limpiar(set(), event_ns=8 * DT)
+        lejos = _det((500, 100, 620, 320), 0.35)
+        self.assertTrue(f.actualizar(2, lejos, 9 * DT))
+
+    def test_resumen_expone_las_stats_que_deciden_la_supresion(self):
+        # Diagnostico en vivo: hay que ver que condicion de la conjuncion
+        # impide suprimir un fantasma persistente, sin adivinar.
+        from fallmonitor.reglas.filtro_estatico import FiltroEstaticoPistas
+        f = FiltroEstaticoPistas(enabled=True, min_dur_ns=400_000_000)
+        det = _det((100, 100, 220, 320), 0.35)
+        for i in range(8):
+            f.actualizar(7, det, i * DT)
+        r = f.resumen(7, 7 * DT)
+        self.assertEqual(r["n"], 8)
+        self.assertAlmostEqual(r["det_mean"], 0.35)
+        self.assertAlmostEqual(r["aspect_mean"], 120 / 220)
+        self.assertAlmostEqual(r["rango_rel"], 0.0)
+        self.assertTrue(r["suprimido"])
+        self.assertAlmostEqual(r["edad_s"], 7 * DT / 1e9)
+        self.assertIsNone(f.resumen(99, 0))
+
+    def test_rango_reciente_suprime_tras_quedarse_quieto(self):
+        # El rango historico nunca decae: si el track nacio moviendose,
+        # bloqueaba la supresion para siempre aunque luego estuviera
+        # estatico minutos. Debe contar solo la ventana reciente.
+        from fallmonitor.reglas.filtro_estatico import FiltroEstaticoPistas
+        f = FiltroEstaticoPistas(enabled=True, min_dur_ns=400_000_000)
+        det_a = _det((100, 100, 220, 320), 0.35)
+        det_b = _det((170, 100, 290, 320), 0.35)
+        t = 0
+        for det in [det_a] * 3 + [det_b] * 3:
+            f.actualizar(1, det, t)
+            t += DT
+        admitido = True
+        for _ in range(40):  # >2 s quieto en det_b
+            admitido = f.actualizar(1, det_b, t)
+            t += DT
+        self.assertFalse(admitido)
+        self.assertFalse(f.visible(1, t))
+
+    def test_reaparicion_tras_hueco_sigue_suprimida(self):
+        # Equivalente a nivel motor: suprimido, el tracker pasa a otra
+        # deteccion lejana (el ID original caduca en el filtro) y la
+        # primera deteccion reaparece en el mismo sitio con ID nuevo.
+        e = _engine()
+        _run(e, 20, (100, 100, 220, 320), 0.35)
+        _run(e, 15, (500, 100, 620, 320), 0.9, t0=20 * DT)
+        upd = _run(e, 3, (100, 100, 220, 320), 0.35, t0=35 * DT)
+        self.assertEqual(len(upd.tracks), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

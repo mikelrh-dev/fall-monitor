@@ -166,6 +166,10 @@ class SimpleRuleEngine:
         """Detecciones dibujables (las sospechosas aun no se dibujan)."""
         return self._visibles
 
+    def resumen_filtro(self, track_id: int, event_ns: int) -> dict | None:
+        """Stats del filtro anti-fantasmas de un track, para diagnostico."""
+        return self._filtro.resumen(track_id, event_ns)
+
     def reset(self) -> None:
         self._tracker.reset()
         self._contexts.clear()
@@ -641,7 +645,7 @@ class SimpleRuleEngine:
                     admitidas.append(_obs)
                     if self._filtro.visible(_obs.track_id, event_ns):
                         visibles.append(_obs.detection)
-            self._filtro.limpiar(self._tracker.active_ids)
+            self._filtro.limpiar(self._tracker.active_ids, event_ns=event_ns)
             self._admitidas = tuple(o.detection for o in admitidas)
             self._visibles = tuple(visibles)
             observations = admitidas

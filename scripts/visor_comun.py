@@ -16,6 +16,7 @@ import json
 import sys
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -354,6 +355,87 @@ class LectorSinBuffer:
         captura, self._captura = self._captura, None
         if captura is not None:
             captura.release()
+
+
+class LectorEnCola(LectorSinBuffer):
+    """Como `LectorSinBuffer` pero entregando los fotogramas en orden.
+
+    El lector sin buffer conserva solo el mas reciente: si quien procesa
+    va lento, los intermedios se sobrescriben y la secuencia que ve el
+    motor tiene huecos (en directo el tracking salta de ID). Esta version
+    guarda una cola acotada y `siguiente()` entrega el mas viejo primero,
+    con la semantica de `_leer_siguiente` en video: cada fotograma
+    seleccionado llega exactamente una vez, en orden, con su instante de
+    captura. Solo si la cola se llena (proceso sostenidamente mas lento
+    que la camara) se descartan los mas viejos y se cuentan. La apertura,
+    los reintentos y el cierre se heredan del lector sin buffer.
+    """
+
+    def __init__(
+        self,
+        abrir_captura,
+        *,
+        max_frames: int = 60,
+        reintentos_para_reabrir: int = 30,
+    ) -> None:
+        if max_frames <= 0:
+            raise ValueError("max_frames debe ser positivo")
+        # Campos propios ANTES de super().__init__(): el hilo arranca al
+        # final del padre y su bucle (el de esta clase) ya los usa.
+        self._cola: deque = deque()
+        self._max_frames = int(max_frames)
+        super().__init__(
+            abrir_captura, reintentos_para_reabrir=reintentos_para_reabrir)
+
+    def _bucle(self) -> None:
+        fallos = 0
+        while not self._parar.is_set():
+            if self._captura is None and not self._abrir():
+                self._parar.wait(0.5)
+                continue
+            try:
+                leida, frame = self._captura.read()
+            except Exception as error:
+                leida, frame = False, None
+                with self._condicion:
+                    self._error = f"lectura fallida: {error}"
+            if not leida or frame is None:
+                fallos += 1
+                if fallos >= self._reintentos_para_reabrir:
+                    fallos = 0
+                    self._reiniciar()
+                self._parar.wait(0.02)
+                continue
+            fallos = 0
+            instante_captura_ns = time.monotonic_ns()
+            with self._condicion:
+                self._secuencia += 1
+                self._cola.append((frame, self._secuencia, instante_captura_ns))
+                while len(self._cola) > self._max_frames:
+                    self._cola.popleft()  # el mas viejo nunca se pidio
+                    self._descartados += 1
+                self._error = None
+                self._condicion.notify_all()
+
+    def esperar_frame(self, timeout_s: float = 8.0):
+        """Bloquea hasta el primer fotograma de la cola, sin consumirlo."""
+        limite = time.monotonic() + timeout_s
+        with self._condicion:
+            while not self._cola:
+                restante = limite - time.monotonic()
+                if restante <= 0:
+                    return None
+                self._condicion.wait(restante)
+            return self._cola[0][0]
+
+    def siguiente(self):
+        """Devuelve `(frame, secuencia, instante_ns)` del mas viejo, o sin datos."""
+        with self._condicion:
+            if not self._cola:
+                return None, 0, None
+            frame, secuencia, instante_ns = self._cola.popleft()
+            self._instante_ns = instante_ns
+            return frame, secuencia, instante_ns
 
 
 @dataclass(frozen=True)

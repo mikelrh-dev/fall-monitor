@@ -61,6 +61,13 @@ def serializar_diagnostico(
         }
         for track in update.tracks
     ]
+    resumen_filtro = getattr(engine, "resumen_filtro", None)
+    if resumen_filtro is not None:
+        for track, serializado in zip(update.tracks, serialized_tracks):
+            resumen = resumen_filtro(track.track_id, event_ns)
+            if resumen:
+                serializado.update(
+                    {f"filtro_{clave}": valor for clave, valor in resumen.items()})
     if permanencia_por_track:
         for track, serializado in zip(update.tracks, serialized_tracks):
             permanencia = permanencia_por_track.get(track.track_id)

@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 
 from visor_comun import (  # el propio directorio está en sys.path
     RAIZ_ENTREGA,
+    LectorEnCola,
     LectorSinBuffer,
     Procesador,
     SuavizadorDibujo,
@@ -334,6 +335,17 @@ def _evento_ns_camara(instante_captura_ns, origen_ns: int) -> int | None:
     return max(0, int(instante_captura_ns) - int(origen_ns))
 
 
+def _fuente_camara(args) -> str | int | None:
+    """Fuente de camara en directo: URL (--camara) o indice local, o None.
+
+    El indice 0 es una fuente valida aunque sea falsy; por eso el modo
+    camara se comprueba siempre con `is not None`, nunca por veracidad.
+    """
+    if getattr(args, "camara", None):
+        return args.camara
+    return getattr(args, "camara_indice", None)
+
+
 def _dispositivo_con_margen(dispositivo: str) -> str:
     """Evita lanzar la inferencia en una GPU que ya está llena.
 
@@ -404,7 +416,7 @@ class Reproductor:
         rutas: list[Path],
         adaptador,
         args: argparse.Namespace,
-        camara: str | None = None,
+        camara: str | int | None = None,
         eventos_cache=None,
         cacheado15: bool = False,
     ) -> None:
@@ -489,8 +501,8 @@ class Reproductor:
     @property
     def nombre_fuente(self) -> str:
         """Etiqueta que se pinta sobre el vídeo y en la página."""
-        if self._camara:
-            return "IP Webcam"
+        if self._camara is not None:
+            return "Webcam local" if isinstance(self._camara, int) else "IP Webcam"
         if self._eventos_cache:
             return self._eventos_cache[self._indice]["event_id"]
         return self._rutas[self._indice].name
@@ -621,11 +633,17 @@ class Reproductor:
         self._ts_video_ns = None
         ts_inicial_ns: int | None = None
 
-        if self._camara:
-            # La cámara se lee en su propio hilo y se descartan los frames
-            # viejos: con FFMPEG el búfer no se puede limitar y el retraso
-            # crecería con cada minuto de prueba.
-            lector = LectorSinBuffer(lambda: cv2.VideoCapture(self._camara))
+        if self._camara is not None:
+            # Origen ANTES de abrir el lector: los frames ya en cola al
+            # fijarlo despues quedaban clampados a 0 repetido.
+            self._inicio_video_ns = time.monotonic_ns()
+            # La cámara se lee en su propio hilo a una cola acotada en
+            # orden: con FFMPEG el búfer no se puede limitar, pero entregar
+            # cada seleccionado una sola vez (como en video) evita los
+            # huecos de secuencia que el descarte por sobrescritura metia
+            # en el tracking. Si el proceso no da abasto, la cola descarta
+            # los mas viejos y los cuenta en vez de retrasarse sin limite.
+            lector = LectorEnCola(lambda: cv2.VideoCapture(self._camara))
             frame = lector.esperar_frame(8.0)
             if frame is None:
                 lector.close()
@@ -661,8 +679,11 @@ class Reproductor:
 
         self._inicio_video = time.perf_counter()
         # Mismo reloj que el sello de captura de la cámara (monotonic_ns):
-        # es el origen al que se rebasa ese sello en modo cámara.
-        self._inicio_video_ns = time.monotonic_ns()
+        # es el origen al que se rebasa ese sello en modo cámara. En modo
+        # camara ya se fijo antes de abrir el lector (ver _abrir); no se
+        # pisa para no clampar a 0 los frames ya capturados.
+        if self._camara is None:
+            self._inicio_video_ns = time.monotonic_ns()
         self._fps_video = fps
         self._ritmo.reiniciar()
         self._ancho = ancho
@@ -674,7 +695,7 @@ class Reproductor:
         self._instante_s = ts_inicial_ns / 1e9 if ts_inicial_ns is not None else 0.0
         self._vueltas = 0
         self._sesion_base = (
-            "web-camara" if self._camara else f"web-{ruta.stem}"
+            "web-camara" if self._camara is not None else f"web-{ruta.stem}"
         )
         self._reiniciar_alertas()
         self._origen_resultado = "iniciando"
@@ -826,7 +847,12 @@ class Reproductor:
         kconf = self._motor_sombra._confidence_threshold
 
     def _mensaje_apertura(self) -> str:
-        if self._camara:
+        if self._camara is not None:
+            if isinstance(self._camara, int):
+                return (
+                    "no se pudo abrir la webcam local: revisa que el índice "
+                    "sea correcto y que ninguna otra aplicación la esté usando"
+                )
             return (
                 "no se pudo abrir la cámara: revisa que IP Webcam esté "
                 "encendido, que el móvil y el PC compartan red y que la IP "
@@ -855,7 +881,7 @@ class Reproductor:
 
     def avanzar_fotograma(self) -> None:
         with self._lock:
-            if self._camara:
+            if self._camara is not None:
                 return
             self._pausado = True
             self._paso_pendiente = True
@@ -871,7 +897,7 @@ class Reproductor:
         with self._lock:
             if self._pausado:
                 return 0.15
-            if self._camara:
+            if self._camara is not None:
                 return 0.01
             return self._ritmo.espera()
 
@@ -996,7 +1022,7 @@ class Reproductor:
         Devuelve el timestamp_ns del seleccionado (o `None` en cámara y
         si no se pudo rebobinar tras el final).
         """
-        if self._captura is None or self._camara:
+        if self._captura is None or self._camara is not None:
             return None
         muestreador = getattr(self, "_muestreador", None)
         if muestreador is None:
@@ -1207,6 +1233,18 @@ class Reproductor:
         instante) y a ritmo rapido solo se procesa el primero de cada
         intervalo objetivo, igual que en video.
         """
+        return self._seleccionar_frame_camara_ts(event_ns)[0]
+
+    def _seleccionar_frame_camara_ts(self, event_ns: int) -> tuple[bool, int]:
+        """Como `_seleccionar_frame_camara` pero devuelve el timestamp muestrado.
+
+        El motor debe recibir la timeline del muestreador, no el
+        `event_ns` crudo: al arrancar, varios frames quedan clampados a
+        0 y el muestreador ya genera una secuencia creciente ante
+        repetidos (respaldo por indice). Pasar el 0 duplicado al tracker
+        lo resetea por timestamp no monotónico y fragmenta el tracking;
+        en video el frame y su timestamp muestreado viajan juntos.
+        """
         muestreador = getattr(self, "_muestreador_camara", None)
         if muestreador is None:
             muestreador = _MuestreadorVideo(
@@ -1214,8 +1252,7 @@ class Reproductor:
                 fps_objetivo=float(getattr(self._args, "fps_objetivo", 15.0) or 15.0),
             )
             self._muestreador_camara = muestreador
-        seleccionado, _ts_ns = muestreador.considerar(event_ns / 1e6)
-        return seleccionado
+        return muestreador.considerar(event_ns / 1e6)
 
     def frame_jpeg(self) -> bytes | None:
         """Procesa un fotograma y devuelve el JPEG anotado.
@@ -1233,25 +1270,7 @@ class Reproductor:
             if self._pausado and not self._paso_pendiente:
                 return self._ultimo_jpeg
 
-            instante_captura_ns = None
-            if self._camara:
-                if self._lector is None:
-                    return self._ultimo_jpeg
-                frame, secuencia = self._lector.nueva(self._secuencia_vista)
-                if frame is None:
-                    return None
-                self._secuencia_vista = secuencia
-                self._frame = frame
-                instante_captura_ns = getattr(self._lector, "instante_ns", None)
-            elif self._frame is None:
-                return self._ultimo_jpeg
-
-            # En un vídeo manda el timestamp fuente del fotograma ya
-            # seleccionado al leerlo. En una cámara manda el instante de
-            # *captura* que publica el lector tras `nueva()`, rebasado al
-            # origen del vídeo; sin sello, el tiempo real de procesado,
-            # porque el temporizador debe medir segundos de verdad.
-            if self._camara:
+            def _event_ns_camara(instante_captura_ns):
                 origen_ns = getattr(self, "_inicio_video_ns", None)
                 desde_captura = (
                     _evento_ns_camara(instante_captura_ns, origen_ns)
@@ -1262,16 +1281,60 @@ class Reproductor:
                     desde_captura = int(
                         (time.perf_counter() - self._inicio_video) * 1e9
                     )
-                event_ns = desde_captura
-            else:
+                return desde_captura
+
+            # En un vídeo manda el timestamp fuente del fotograma ya
+            # seleccionado al leerlo. En una cámara manda el instante de
+            # *captura* que publica el lector, rebasado al origen del
+            # vídeo; sin sello, el tiempo real de procesado, porque el
+            # temporizador debe medir segundos de verdad.
+            instante_captura_ns = None
+            event_ns: int | None = None
+            camara_ya_seleccionada = False
+            if self._camara is not None:
+                if self._lector is None:
+                    return self._ultimo_jpeg
+                if hasattr(self._lector, "siguiente"):
+                    # Cola en orden (como en video): se consume descartando
+                    # al leer hasta el siguiente seleccionado por rejilla;
+                    # ninguno seleccionado se salta aunque el proceso vaya
+                    # lento, y cada uno se procesa exactamente una vez.
+                    while True:
+                        frame, secuencia, instante_captura_ns = (
+                            self._lector.siguiente())
+                        if frame is None:
+                            return None
+                        self._secuencia_vista = secuencia
+                        self._frame = frame
+                        event_ns_crudo = _event_ns_camara(instante_captura_ns)
+                        seleccionado, event_ns = self._seleccionar_frame_camara_ts(
+                            event_ns_crudo)
+                        if seleccionado:
+                            camara_ya_seleccionada = True
+                            break
+                else:
+                    frame, secuencia = self._lector.nueva(self._secuencia_vista)
+                    if frame is None:
+                        return None
+                    self._secuencia_vista = secuencia
+                    self._frame = frame
+                    instante_captura_ns = getattr(
+                        self._lector, "instante_ns", None)
+                    event_ns = _event_ns_camara(instante_captura_ns)
+            elif self._frame is None:
+                return self._ultimo_jpeg
+
+            if self._camara is None:
                 ts_video = getattr(self, "_ts_video_ns", None)
                 event_ns = (
                     int(ts_video)
                     if ts_video is not None
                     else int(self._instante_s * 1e9)
                 )
-            if self._camara and not self._seleccionar_frame_camara(event_ns):
-                return self._ultimo_jpeg
+            elif not camara_ya_seleccionada:
+                seleccionado, event_ns = self._seleccionar_frame_camara_ts(event_ns)  # type: ignore[arg-type]
+                if not seleccionado:
+                    return self._ultimo_jpeg
             permanencia_todos: dict = {}
             try:
                 resultado = self._procesador.procesar(
@@ -1348,7 +1411,7 @@ class Reproductor:
                 for track_id in self._registrar_alertas_permanencia(
                     permanencia, event_ns
                 ):
-                    unidad = "de reloj" if self._camara else "de vídeo"
+                    unidad = "de reloj" if self._camara is not None else "de vídeo"
                     print(
                         f"  AVISO permanencia ID {track_id} en "
                         f"{self.nombre_fuente} a los {event_ns / 1e9:.2f} s {unidad}",
@@ -1364,14 +1427,14 @@ class Reproductor:
                         event_ns, tipo="permanencia", track_id=None,
                         estado=resultado.actualizacion.status.value,
                     )
-                    unidad = "de reloj" if self._camara else "de vídeo"
+                    unidad = "de reloj" if self._camara is not None else "de vídeo"
                     print(
                         f"  AVISO en {self.nombre_fuente} "
                         f"a los {event_ns / 1e9:.2f} s {unidad}",
                         flush=True,
                     )
 
-            if self._camara:
+            if self._camara is not None:
                 self._diagnostico_camara(
                     resultado, event_ns, detecciones=len(resultado.detecciones)
                 )
@@ -1415,7 +1478,7 @@ class Reproductor:
             # fuente (como en modo cacheado); si la lectura rebobinó, la
             # vuelta ya reinició el ritmo y no hay delta que programar.
             siguiente_ts = self._leer_siguiente()
-            if not self._camara:
+            if self._camara is None:
                 if siguiente_ts is not None and siguiente_ts > event_ns:
                     self._ritmo.programar((siguiente_ts - event_ns) / 1e9)
                 elif siguiente_ts is None and getattr(self, "_ts_video_ns", None) is None:
@@ -1574,9 +1637,11 @@ def _crear_handler(reproductor: Reproductor):
 def _dibujar_confianzas(imagen, detecciones, umbral: float) -> None:
     """Etiqueta la confianza en el visor web, sin cambiar otros visores.
 
-    Fuente y desplazamiento proporcionales al tamaño del fotograma y
-    posición recortada dentro de la imagen, para no desbordar los bordes
-    ni invadir el panel en vídeos pequeños.
+    Solo se etiquetan los puntos sobre el umbral: los de baja confianza
+    (la mayoria en un fantasma) saturaban la imagen de numeros rojos sin
+    aportar decision. Fuente y desplazamiento proporcionales al tamaño
+    del fotograma y posición recortada dentro de la imagen, para no
+    desbordar los bordes ni invadir el panel en vídeos pequeños.
     """
     alto, ancho = imagen.shape[:2]
     escala = max(0.55, min(1.0, min(ancho, alto) / 720))
@@ -1585,7 +1650,9 @@ def _dibujar_confianzas(imagen, detecciones, umbral: float) -> None:
     (ancho_texto, _), _ = cv2.getTextSize("0.00", cv2.FONT_HERSHEY_SIMPLEX, tamanyo, 1)
     for detection in detecciones:
         for point in detection.keypoints:
-            color = (0, 200, 0) if point.confidence >= umbral else (0, 0, 255)
+            if point.confidence < umbral:
+                continue
+            color = (0, 200, 0)
             x = min(max(0, int(point.x) + desplazamiento), max(0, ancho - ancho_texto - 2))
             y = min(max(10, int(point.y) - desplazamiento), max(10, alto - 2))
             cv2.putText(
@@ -1617,6 +1684,16 @@ def main(argv: list[str] | None = None) -> int:
         help=(
             "prueba con una cámara en directo en vez de con los vídeos; "
             "por ejemplo http://192.168.1.50:8080/video (IP Webcam)"
+        ),
+    )
+    parser.add_argument(
+        "--camara-indice",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "prueba con una webcam local en vez de con los vídeos "
+            "(índice OpenCV, p. ej. 0); excluyente con --camara"
         ),
     )
     parser.add_argument("--host", default="127.0.0.1")
@@ -1677,15 +1754,19 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.fps_objetivo > 0):
         print("error: --fps-objetivo debe ser positivo", file=sys.stderr)
         return 2
+    if args.camara and args.camara_indice is not None:
+        print("error: --camara y --camara-indice son excluyentes", file=sys.stderr)
+        return 2
+    fuente_camara = _fuente_camara(args)
     if args.modo == "inferencia":
         if args.pesos is None or not args.pesos.is_file():
             print(f"error: no existe el peso {args.pesos}", file=sys.stderr)
             return 2
 
-    if args.camara:
+    if fuente_camara is not None:
         # Con cámara no hay lista ni navegación: una única fuente en directo.
-        # El nombre es solo para la página; la captura usa la URL.
-        rutas = [Path("camara-ip")]
+        # El nombre es solo para la página; la captura usa la fuente.
+        rutas = [Path("camara-local" if isinstance(fuente_camara, int) else "camara-ip")]
     else:
         rutas = list(args.rutas)
         if args.carpeta is not None:
@@ -1738,11 +1819,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error al cargar los pesos: {error}", file=sys.stderr)
             return 2
         print(f"  pesos: {args.pesos}  (dispositivo: {args.dispositivo})", flush=True)
-        if args.camara:
-            print(f"  fuente: cámara {urlparse(args.camara).netloc}", flush=True)
+        if fuente_camara is not None:
+            if isinstance(fuente_camara, int):
+                print(f"  fuente: webcam local (índice {fuente_camara})", flush=True)
+            else:
+                print(f"  fuente: cámara {urlparse(fuente_camara).netloc}", flush=True)
 
     try:
-        reproductor = Reproductor(rutas, adaptador, args, camara=args.camara if args.modo not in ("cacheado", "cacheado15") else None, eventos_cache=eventos_cache, cacheado15=(args.modo == "cacheado15"))
+        reproductor = Reproductor(rutas, adaptador, args, camara=fuente_camara if args.modo not in ("cacheado", "cacheado15") else None, eventos_cache=eventos_cache, cacheado15=(args.modo == "cacheado15"))
     except (RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

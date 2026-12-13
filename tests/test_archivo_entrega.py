@@ -23,6 +23,7 @@ class LanzadoresInferencia1280Test(unittest.TestCase):
         "probar_camara.bat",
         "probar_web.bat",
         "probar_web_camara.bat",
+        "probar_web_camara_local.bat",
         "probar_web_red.bat",
         "probar_web_simple.bat",
     )

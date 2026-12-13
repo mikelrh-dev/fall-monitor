@@ -119,6 +119,33 @@ class DiagnosticoSombraTest(unittest.TestCase):
         self.assertIn("fall.min_descent_ratio", result["thresholds"])
         self.assertNotIn("descent_ratio", result["motion"])
 
+    def test_expone_stats_del_filtro_antifantasmas_por_track(self):
+        from fallmonitor.reglas.configuracion import load_shadow_rule_settings
+
+        engine = SimpleRuleEngine(
+            settings=load_shadow_rule_settings(
+                RAIZ_ENTREGA / "configs" / "motor_simple_v1_experimental.json"))
+        update = None
+        for i in range(3):
+            update = engine.update(
+                (crear_deteccion(),), event_ns=i * 40_000_000,
+                session_id="clip")
+
+        result = serializar_diagnostico(
+            update,
+            (crear_deteccion(),),
+            confidence_threshold=0.5,
+            event_ns=2 * 40_000_000,
+            session_id="clip",
+            engine=engine,
+        )
+
+        track = result["tracks"][0]
+        self.assertEqual(track["filtro_n"], 3)
+        self.assertAlmostEqual(track["filtro_det_mean"], 0.8)
+        self.assertAlmostEqual(track["filtro_rango_rel"], 0.0)
+        self.assertFalse(track["filtro_suprimido"])
+
     def test_serializar_no_altera_decisiones_del_motor_y_es_json_estricto(self):
         engine = SimpleRuleEngine(confidence_threshold=0.5)
         control = SimpleRuleEngine(confidence_threshold=0.5)

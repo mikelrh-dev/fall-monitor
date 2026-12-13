@@ -534,6 +534,20 @@ class CamaraRejillaTest(unittest.TestCase):
             [True, False, True, False, True, False, True, False, True, False],
         )
 
+    def test_timestamps_repetidos_al_arrancar_no_llegan_duplicados_al_motor(self):
+        # Al abrir, varios frames capturados antes del origen quedan
+        # clampados a event_ns=0. El muestreador ya genera una timeline
+        # sintetica creciente ante repetidos; esa es la que debe llegar
+        # al motor, nunca un 0 duplicado (el tracker resetea ante
+        # timestamps no monotonicos y el tracking se fragmenta).
+        visor = self._visor()
+        obtenidos = []
+        for _ in range(3):
+            seleccionado, ts_ns = visor._seleccionar_frame_camara_ts(0)
+            if seleccionado:
+                obtenidos.append(ts_ns)
+        self.assertEqual(obtenidos, [0, 80_000_000])
+
     def test_a_ritmo_lento_no_se_descarta_ningun_frame_nuevo(self):
         visor = self._visor()
         obtenidos = [
@@ -751,6 +765,189 @@ class EventoNsCamaraTest(unittest.TestCase):
         self.assertIsNone(probar_web._evento_ns_camara(None, origen_ns))
         # Capturado justo antes del origen: nunca negativo.
         self.assertEqual(probar_web._evento_ns_camara(origen_ns - 5, origen_ns), 0)
+
+
+class DibujarConfianzasTest(unittest.TestCase):
+    def test_solo_etiqueta_confianzas_sobre_el_umbral(self):
+        # Las etiquetas rojas bajo umbral saturaban la imagen (fantasmas
+        # con keypoints casi a cero): solo se dibuja lo fiable.
+        import numpy as np
+        from types import SimpleNamespace
+
+        imagen = np.zeros((100, 200, 3), dtype="uint8")
+        det = SimpleNamespace(keypoints=[
+            SimpleNamespace(x=10.0, y=20.0, confidence=0.1),
+            SimpleNamespace(x=100.0, y=20.0, confidence=0.9),
+        ])
+        probar_web._dibujar_confianzas(imagen, [det], 0.5)
+        self.assertTrue(np.all(imagen[0:35, 0:45] == 0))
+        self.assertTrue(np.any(imagen[0:35, 90:160] != 0))
+
+
+class CamaraLocalTest(unittest.TestCase):
+    """Webcam local por indice en el visor web (misma UI que la de videos).
+
+    El indice 0 es falsy en Python: toda comprobacion de modo camara debe
+    ser `is not None`, o la rama de camara se saltaria en silencio.
+    """
+
+    def test_fuente_camara_devuelve_url_o_indice(self):
+        self.assertEqual(
+            probar_web._fuente_camara(
+                argparse.Namespace(camara="http://x/video", camara_indice=None)),
+            "http://x/video",
+        )
+        fuente = probar_web._fuente_camara(
+            argparse.Namespace(camara=None, camara_indice=0))
+        self.assertEqual(fuente, 0)
+        self.assertIsNotNone(fuente)
+        self.assertIsNone(probar_web._fuente_camara(
+            argparse.Namespace(camara=None, camara_indice=None)))
+
+    def test_nombre_fuente_webcam_local_con_indice_cero(self):
+        rep = object.__new__(probar_web.Reproductor)
+        rep._camara = 0
+        rep._eventos_cache = None
+        rep._indice = 0
+        rep._rutas = [Path("camara-local")]
+        self.assertEqual(rep.nombre_fuente, "Webcam local")
+
+    def test_mensaje_apertura_local_no_menciona_red(self):
+        rep = object.__new__(probar_web.Reproductor)
+        rep._camara = 0
+        rep._indice = 0
+        rep._rutas = [Path("camara-local")]
+        mensaje = rep._mensaje_apertura()
+        self.assertIn("webcam local", mensaje)
+        self.assertNotIn("IP Webcam", mensaje)
+
+    def test_frame_jpeg_con_indice_cero_usa_rama_camara(self):
+        import threading
+        from types import SimpleNamespace
+
+        rep = object.__new__(probar_web.Reproductor)
+        rep._lock = threading.Lock()
+        rep._eventos_cache = None
+        rep._camara = 0
+        rep._lector = SimpleNamespace(nueva=lambda vista: (None, vista))
+        rep._secuencia_vista = 0
+        rep._procesador = object()
+        rep._pausado = False
+        rep._paso_pendiente = False
+        rep._ultimo_jpeg = b"previo"
+        # Sin fotograma nuevo la rama camara devuelve None; si el indice 0
+        # se tratara como "sin camara" devolveria el JPEG previo.
+        self.assertIsNone(rep.frame_jpeg())
+
+    def test_frame_jpeg_sigue_la_cola_en_orden_como_en_video(self):
+        # Con lector en cola, cada llamada consume descartando al leer
+        # hasta el siguiente seleccionado por rejilla, en orden y sin
+        # saltarse ninguno aunque el proceso vaya lento (como _leer_siguiente).
+        import numpy as np
+        import threading
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from fallmonitor.contracts import State
+
+        frame = np.zeros((8, 8, 3), dtype="uint8")
+        origen_ns = 1_000_000_000_000
+        eventos = []
+        observacion = SimpleNamespace(state=State.CLEAR_UPRIGHT, reason=None)
+        actualizacion = SimpleNamespace(
+            status=SimpleNamespace(value="IDLE"), credited_ns=0,
+            alert=None, reason=None)
+        resultado = SimpleNamespace(
+            detecciones=(), observacion=observacion,
+            actualizacion=actualizacion)
+
+        def procesar(imagen, frame_id, event_ns):
+            eventos.append(event_ns)
+            return resultado
+
+        class LectorColaFalso:
+            def __init__(self, items):
+                self._items = list(items)
+
+            @property
+            def descartados(self):
+                return 0
+
+            def siguiente(self):
+                if self._items:
+                    return self._items.pop(0)
+                return None, 0, None
+
+        items = [(frame, i + 1, origen_ns + ms * 1_000_000)
+                 for i, ms in enumerate([0, 33, 67, 100, 133])]
+        rep = object.__new__(probar_web.Reproductor)
+        rep._lock = threading.Lock()
+        rep._eventos_cache = None
+        rep._camara = 0
+        rep._lector = LectorColaFalso(items)
+        rep._secuencia_vista = 0
+        rep._frame = None
+        rep._frame_id = 0
+        rep._instante_s = 0.0
+        rep._ts_video_ns = None
+        rep._muestreador = None
+        rep._muestreador_camara = None
+        rep._fps_video = 25.0
+        rep._inicio_video = time.perf_counter()
+        rep._inicio_video_ns = origen_ns
+        rep._inicio_medida = time.perf_counter()
+        rep._frames_medidos = 0
+        rep._fps_proceso = 0.0
+        rep._ultimo_jpeg = None
+        rep._error = None
+        rep._pausado = False
+        rep._paso_pendiente = False
+        rep._ultimo_evento_ns = None
+        rep._firma_diagnostico = None
+        rep._diagnostico_sombra = None
+        rep._permanencia_multi = None
+        rep._permanencia_tracks = {}
+        rep._origen_resultado = "iniciando"
+        rep._estado = "INICIANDO"
+        rep._motivo = None
+        rep._acreditado_s = 0.0
+        rep._en_suelo = False
+        rep._avisos = 0
+        rep._avisos_caida = 0
+        rep._avisos_permanencia = 0
+        rep._alerta_caida_activa = set()
+        rep._alerta_permanencia_activa = set()
+        rep._alertas = []
+        rep._siguiente_alerta = 0
+        rep._ritmo = probar_web.RitmoReproduccion()
+        rep._suavizador = SimpleNamespace(reiniciar=lambda: None)
+        rep._procesador = SimpleNamespace(sesion="web-camara", procesar=procesar)
+        rep._motor_sombra = SimpleNamespace(
+            _confidence_threshold=0.5,
+            update=lambda dets, event_ns, session_id: SimpleNamespace(tracks=[]),
+        )
+        rep._args = argparse.Namespace(
+            persistencia_s=3.0, kconf=0.5, jpg_calidad=85, fps_objetivo=15.0)
+        rep._indice = 0
+        rep._rutas = [Path("camara-local")]
+        rep._ancho = 8
+        rep._alto = 8
+        rep._captura = None
+
+        with mock.patch.object(
+            probar_web, "dibujar_resultado", lambda imagen, *a, **k: imagen
+        ), mock.patch.object(
+            probar_web, "serializar_diagnostico", lambda *a, **k: {}
+        ):
+            self.assertIsNotNone(rep.frame_jpeg())   # t=0
+            self.assertIsNotNone(rep.frame_jpeg())   # 33 descartado, t=67
+        self.assertEqual(eventos, [0, 67_000_000])
+
+    def test_camara_y_camara_indice_son_excluyentes(self):
+        self.assertEqual(
+            probar_web.main(["--camara", "http://x/video", "--camara-indice", "0"]),
+            2,
+        )
 
 
 class CamaraWebInstanteTest(unittest.TestCase):

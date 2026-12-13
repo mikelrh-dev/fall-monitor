@@ -135,5 +135,38 @@ class LectorSinBufferInstanteTest(unittest.TestCase):
             lector.close()
 
 
+class LectorEnColaTest(unittest.TestCase):
+    """Entrega en orden los frames seleccionables (semantica de video)."""
+
+    def test_siguiente_entrega_en_orden_sin_sobrescribir(self):
+        captura = CapturaFalsa([1, 2, 3])
+        lector = visor_comun.LectorEnCola(lambda: captura)
+        try:
+            self.assertEqual(lector.esperar_frame(1.0), 1)
+            entregados = []
+            for _ in range(3):
+                frame, secuencia, instante = lector.siguiente()
+                self.assertIsNotNone(instante)
+                entregados.append((frame, secuencia))
+            self.assertEqual(entregados, [(1, 1), (2, 2), (3, 3)])
+            self.assertEqual(lector.descartados, 0)
+        finally:
+            lector.close()
+
+    def test_desborde_descarta_los_viejos_y_los_cuenta(self):
+        captura = CapturaFalsa(list(range(1, 11)))
+        lector = visor_comun.LectorEnCola(lambda: captura, max_frames=5)
+        try:
+            limite = time.monotonic() + 2.0
+            while lector.secuencia < 10 and time.monotonic() < limite:
+                time.sleep(0.005)
+            self.assertEqual(lector.secuencia, 10)
+            frame, secuencia, _instante = lector.siguiente()
+            self.assertEqual((frame, secuencia), (6, 6))  # 1..5 desbordaron
+            self.assertEqual(lector.descartados, 5)
+        finally:
+            lector.close()
+
+
 if __name__ == "__main__":
     unittest.main()
