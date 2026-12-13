@@ -1,6 +1,6 @@
 # Detector de caídas
 
-Una persona tumbada en el suelo puede haberse caído. También puede estar durmiendo, estirándose o simplemente tumbada en una cama. Un modelo de pose marca dónde está el cuerpo en cada fotograma. Eso no basta para decidir que ha pasado algo. Este proyecto junta las dos cosas: la pose dice qué postura hay ahora, y las reglas temporales miran cuánto dura y cómo se ha llegado a ella.
+Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella: en el replay a 15 FPS sobre 670 eventos de train, detecta 352 caídas con 32 falsas alarmas, y simular un hueco de un segundo sin frames lo baja a 269. Este documento cuenta cómo funciona, qué medí y dónde sigue confundiendo una cama con el suelo.
 
 ![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
 
@@ -93,6 +93,26 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 
 Este repositorio guarda tres capas y conviene no mezclarlas. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada en [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, desarrollado en la rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo (commits del 13 de diciembre de 2026): una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página. Y antes de esas tres capas hubo una campaña larga de fases S afinando el motor de reglas sobre la caché de train —los ledgers S27–S67 del repositorio original son esa historia—, con dos entrenamientos de pose especializados entre medias, que cuento en el capítulo siguiente. Las tres historias recientes están en logbooks de `odd/tasks/` de este repositorio: `h6-alta-frecuencia.md`, `motor-simplificado.md` y `entrega-academica-coherencia-camara-video.md`.
 
+## La etapa larga (S27–S67): probar, medir y no promover
+
+Entre la primera versión del motor y esta entrega hubo una etapa larga de laboratorio en la que probé mecanismos y la mayoría no pasó su puerta. Los que sí quedaron cableados en el acumulativo fueron pocos y con evidencia mixta; el resto quedó como experimento apagado o directamente descartado:
+
+| Fase | Qué probé | Veredicto |
+|---|---|---|
+| S53–S55 | Anclas con telemetría y agrupación de detecciones duplicadas | Cableada apagada por defecto: solapamientos −33 %, 0 TP perdidos en C2 |
+| S54 | Separar flexión de caída por cadera/rodilla | Negativa: el mejor punto perdía 7 TP por eliminar 3 FP |
+| S58 | Zonas de superficie cama/sofá como contexto | Mecanismo completado sin calibrar: faltaba la sesión física para validarlo |
+| S59–S63 | Clasificadores ML sobre la pose: MIL, GRU, TCN y fusión | Ranking MIL estable; GRU, TCN y fusión negativos para utilidad conjunta en ambas particiones |
+| S64 | Retención y agrupación bajo degradación | Sin adopción: la degradación sub-4/burst seguía perdiendo observaciones |
+
+El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se midió sobre la caché de train con el YOLO entrenado en ese mismo reparto, sin validación independiente, y las dos pruebas que faltaban —webcam física y validación reservada— quedaron expresamente sin ejecutar. La segunda es de método: ninguno de esos mecanismos entró en el motor simplificado sin pasar antes una puerta medida en ambas particiones.
+
+## La revisión que me obligó a parar
+
+Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del modelo o de mi experimento. La estimación de esa revisión fue incómoda: en el aparente plateau, un 40 % era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que ni contaban los episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega.
+
+Por eso el motor que queda aquí es más pequeño que el acumulativo: la revisión me enseñó a sospechar primero de mi tabla de resultados y después del detector.
+
 ## El entrenamiento que no entró en la entrega
 
 Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también la primera que tuve que aparcar. Lo que hay documentado —con hash y procedencia— está en [`docs/MODELOS.md`](docs/MODELOS.md), y son tres piezas distintas que al principio yo mismo mezclaba:
@@ -103,7 +123,11 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
 | `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay de arriba y de los lanzadores. Y un aviso que me costó aceptar: en la Fase 4 (S24), con el motor congelado y la misma caché de train a 8 FPS, este definitivo **no superó** al provisional (`best_old.pt`): 341 TP/58 FP y recall 0,868 frente a 352/60 y 0,896, con la pérdida concentrada en FallVision. Ojo al régimen: son 8 FPS, `conf=0,25` y el motor de sombra congelado —no el replay a 15 FPS de arriba—, y es resultado en train (ambos pesos se entrenaron en ese reparto), no una medida de generalización. La procedencia completa está en el `models/LEEME.md` y el `docs/FASE4_MODELO_DEFINITIVO.md` del repositorio original |
 
-La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. Y por eso este capítulo lleva una tabla en vez de una foto de curvas: no hay ninguna curva de entrenamiento en ninguno de los dos repositorios, y preferí contarlo con la procedencia que a inventar una imagen.
+La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado. Por eso el runtime de esta entrega no entrena nada y las cifras de arriba se reproducen solo con ese `best.pt` exacto, con ese hash. La corrida sí dejó su curva, y ahora puedo enseñarla en vez de describirla:
+
+![Curvas de entrenamiento y validación del run n1280_split_v4_lr001_final: pérdidas de caja y pose descendiendo y métricas de pose (precisión, recall, mAP50 y mAP50-95) estabilizándose hacia la época 35](docs/readme-assets/entrenamiento_results.png)
+
+Las curvas del run `n1280_split_v4_lr001_final` (YOLO26n-pose a 1280, mejor época 27 con parada anticipada en la 35): arriba, losses de train y validación; a la derecha, precisión, recall y mAP de pose estabilizándose al cierre. Que el modelo entrene bien no garantiza que detecte mejor en el motor: la comparación congelada de la tabla lo demuestra en sentido contrario.
 
 También probé —y descarté— cosas que una lista de éxitos no contaría. Un clasificador GRU como puerta previa al motor, en la campaña H6: no superó a su referencia en la comparación reportada y el piloto se cerró sin ampliarlo (ledger H6 del repositorio original). Y subir la cadencia de 8 a 15 FPS: ganó detecciones, sí, pero también falsas alarmas, hasta el punto de no promover ningún perfil nuevo solo por subir la frecuencia (informe H6). Aprender a no incorporar lo que no pasa su puerta me ahorró más trabajo del que parece.
 
@@ -120,7 +144,9 @@ También probé —y descarté— cosas que una lista de éxitos no contaría. U
 
 Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído: con el motor simplificado queda en candidata sin confirmar —aun así dejó un aviso de permanencia en el historial—, y con el motor acumulativo anterior ese mismo clip llegó a ser un falso positivo confirmado en vivo ([`MOTOR_BASELINE.md`](MOTOR_BASELINE.md)). La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
 
-Tres capturas más del trabajo en el repositorio original enseñan los otros callejones sin salida:
+### Lo que vi cuando miré fotograma a fotograma
+
+Antes de esta entrega dediqué una auditoría a mirar 93 eventos de train a ojo —30 FN, 20 FP, 15 TP, 15 TN, 11 recuperados y 2 fantasmas, elegidos de forma estratificada— en lugar de seguir moviendo umbrales a ciegas. Los patrones que confirmó siguen mandando en esta página: el FP dominante es tumbarse voluntariamente en cama o sofá, el segundo es flexión y agachamiento, y aparecen esqueletos fantasma sobre muebles e identidades que se fragmentan justo al caer al suelo. La muestra es in-sample y no poblacional, así que ninguna tasa sale de ahí; lo que sí salió fue la lista ordenada de palancas por evidencia, y la advertencia de que leer conteos del replay como si fueran instantes visuales es un error.
 
 ![Visor con una persona de pie y un segundo esqueleto dibujado sobre una silla en gmdcsa24_Subject_1_Fall_07, en candidata](docs/readme-assets/vivo_Fall07_chair_track.png)
 
