@@ -32,7 +32,7 @@ cuentan aparte.
   `urfall__fall-19`). No se puntúan como TP/FP.
 - Filtro de fantasmas activo: detecciones gold admitidas 124 → 12, sin
   cambiar TP/FP de evento frente a desactivado.
-- Suite de tests: 821 tests con **4 fallos conocidos** de una sola familia
+- Suite de tests: 824 tests con **4 fallos conocidos** de una sola familia
   (`tests/test_regresion_cama_36b117d.py`: sentarse/tumbarse/rodar en cama o
   sofá y flexión confundida con tumbado). Están abiertos y documentados; no
   se ocultan tras esta tabla. Ver `docs/entrega_academica/`.
@@ -93,7 +93,7 @@ cifras de replay no se reproducen exactamente.
 python -m unittest discover -s tests
 ```
 
-La suite es reproducible desde el repo solo (821 tests; 4 fallos conocidos
+La suite es reproducible desde el repo solo (824 tests; 4 fallos conocidos
 citados arriba). El replay de los 670 **no** es reproducible desde un clon
 limpio: necesita artefactos locales no versionados preservados en el
 worktree (caché 15 FPS de 201,7 MB en

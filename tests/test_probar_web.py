@@ -542,6 +542,24 @@ class CamaraRejillaTest(unittest.TestCase):
         self.assertEqual(obtenidos, [True] * 5)
 
 
+class AyudaConsolaWindowsTest(unittest.TestCase):
+    """--help debe poder imprimirse en consola Windows cp1252 (f5c343a)."""
+
+    def test_help_no_rompe_con_codificacion_cp1252(self):
+        import os
+        import subprocess
+
+        raiz = Path(__file__).resolve().parents[1]
+        entorno = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONDONTWRITEBYTECODE="1")
+        resultado = subprocess.run(
+            [sys.executable, "-B", str(raiz / "scripts" / "probar_web.py"), "--help"],
+            capture_output=True, env=entorno, cwd=raiz,
+        )
+        self.assertEqual(
+            resultado.returncode, 0, resultado.stderr.decode("cp1252", "replace")
+        )
+
+
 class CapturaVideoFalsa:
     """Vídeo falso: `get(POS_MSEC)` da la posición del puntero antes de leer."""
 

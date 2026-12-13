@@ -29,7 +29,7 @@ Test runner: `python -m unittest discover -s tests` (entorno `pia-gpu`, Python 3
 - T9 Fase 3 — revisión con evidencia de la excepción pareada desde SENTADO (mantener/revertir) | S5 | inline | completada (mantener f9fd183; comparativa en FASE2_DIAGNOSTICO.md §7, sin cambio de codigo)
 - T10 Fase 4 — suite completa vs baseline y replay 670 separando mixtos | S6 | inline | completada en replay+mixtos (652 binarios TP352/FP32; 18 mixtos 16/18 predichos, detalle FASE2 §8); comparativa de suite contra el codigo de 99ba025 queda para la verificacion final T12
 - T11 Fase 4 — Playwright inferencia real CUDA best.pt 1280 conf=0.10 15 FPS y lanzadores habituales | S6,S7 | inline (sin cámara física) | completada (en vivo web CUDA 1280 en 2 videos + estatica de los 7 BAT; camaras NO ejecutadas por restriccion; detalle VERIFICACION_T11.md)
-- T12 Fase 4/final — verificación independiente, informe de entrega con hashes/rutas/limitaciones | S6,S8 | delegado read-only (gentle-ai-verify) al cierre | pendiente
+- T12 Fase 4/final — verificación independiente, informe de entrega con hashes/rutas/limitaciones | S6,S8 | delegado read-only (gentle-ai-verify) al cierre | completada (veredicto sin bloqueantes en INFORME_FINAL.md §6; probes durables como tests; suite 824 mismos 4 rojos)
 - T13 Final — README de entrega y animaciones HyperFrames con métricas/predicciones YOLO | S9 | inline | pendiente (último, tras T12)
 
 ## Log
@@ -140,6 +140,14 @@ Trabajar autónomamente. No detenerse en el análisis ni solicitar aprobación e
 - Estatica de lanzadores: 19/19 perfiles del allowlist resuelven a configs existentes; --help de probar_web y probar_camara exit 0; rutas de scripts/pesos/configs/interprete pia-gpu existen. Rutas de camara NO ejecutadas (restriccion S7): quedan estaticas; cacheados estaticos en esta tanda. Detalle por lanzador en VERIFICACION_T11.md.
 - Suite tras T4/T11: 821 tests, mismos 4 fallos preexistentes.
 
-Risk: fix camara-web = none (L7). T9 sin cambio de codigo: la limitacion (caidas frontales desde sentado con poco descenso de cadera pueden no activar) queda documentada en FASE2 §7 como riesgo de fiabilidad conocido, no como defecto nuevo. T4/T11 sin cambios de comportamiento (README/comentarios/texto de ayuda): Risk none. Cierre de riesgo definitivo en T12 (verificador independiente).
+### L10 — T12 verificación independiente + informe final (2026-12-13)
+- Comparativa de suite contra el codigo de 99ba025 (worktree temporal en Temp, ya retirado; el commit y el tag historico/99ba025 permanecen): baseline 819 tests / failures=4, HEAD verificada 821 / mismos 4 nombres (test_regresion_cama_36b117d). Tras anadir los probes del verificador: suite final 824 / mismos 4. Cero fallos nuevos en toda la rama.
+- Verificador independiente gentle-ai-verify (sesion ses_d931850f2ffeJUs4G4Axd5FRZO, solo lectura, skill_resolution paths-injected; _shared/verify-method.md NO instalado en este runtime, uso la lista de probes del handoff como metodo): S1-S4 PASS, S5 PASS, S6 PASS con clausulas no reverificadas (Playwright en vivo documentado no re-ejecutado; rutas de camara sin ejecutar por S7), S7 PASS (sin push upstream, diff sin src/config habitual/pesos/dependencias), S8 PASS, S9 PENDING (T13). Bloqueantes: ninguno. Probes propias re-ejecutadas: suite, focalizados 48 OK, replay 352/32 gold 124->12, bundle is okay, --help cp1252 exit1 en f9fd183 vs exit0 en HEAD. Avisos: episodios 461 binarios + 16 mixtos = 477 (definiciones de conteo distintas, ya separadas en FASE2 §8); ediciones concurrentes del padre durante la verificacion (INDEX/INFORME, integradas en el commit de cierre).
+- Probes durables del verificador anadidas como tests en este commit: AyudaConsolaWindowsTest (cp1252) en tests/test_probar_web.py y tests/test_archivo_entrega.py (nuevo). Focalizados nuevos 5/5 OK.
+- Precision corregida en INDEX e INFORME §3: los 4 docs dudosos (DIAGNOSTICO_VISOR_WEB, EVALUACION, INFORME_PROGRESO, PROPUESTAS_S26) se enlazan solo en comentarios/docstrings; no son dependencias de ejecucion (la caracterizacion de L6 queda precisada por esta entrada).
+- Informe final de entrega en docs/entrega_academica/INFORME_FINAL.md (commits, checkpoint, inventario archivado, metricas antes/despues, causas C1-C3, limitaciones, hashes y rutas). Scratch temporal del verificador retirado (139 ficheros en Temp).
+- Pendiente unico: T13 (README/HyperFrames final pedido por el usuario, S9).
+
+Risk: ninguno nuevo en esta rama segun verificacion independiente (sin bloqueantes). Riesgos residuales = limitaciones preexistentes documentadas, no defectos introducidos: familia cama (4 tests rojos), caidas frontales desde sentado con la excepcion pareada (T9), H1 imgsz 640 vs 1280 sin medir, H3 stalls de camara sin medir (sin camara fisica).
 
 

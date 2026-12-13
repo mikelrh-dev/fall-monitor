@@ -80,11 +80,14 @@ sí referencias de ejecución quedan en su sitio (ver dudosos). Restauración:
   s46 lee salidas de s41; s49 reutiliza el protocolo de s41 y un overlay de
   s29. No se mueven sueltos: o lote conjunto futuro (restaurando el árbol
   para ejecutarlos) o se quedan.
-- Docs con referencias de ejecución (verificado por `git grep`):
-  `docs/DIAGNOSTICO_VISOR_WEB.md` (desde `scripts/visor_comun.py`),
-  `docs/EVALUACION.md` (desde `src/entrega_v2/evaluation.py`),
-  `docs/INFORME_PROGRESO.md` (desde tests),
-  `docs/PROPUESTAS_ESTRUCTURALES_S26.md` (desde scripts de s27).
+- Docs enlazados solo en comentarios/docstrings (verificado por
+  `git grep` en T12): **ninguno se carga en tiempo de ejecución ni en
+  tests**; se quedan como documentación conceptual vigente, no por
+  dependencia de código. `docs/DIAGNOSTICO_VISOR_WEB.md` (mención en el
+  docstring de `scripts/visor_comun.py`), `docs/EVALUACION.md` (docstring
+  de `src/entrega_v2/evaluation.py`), `docs/INFORME_PROGRESO.md`
+  (comentarios en `tests/test_recalibracion_s29.py` y scripts s29/s32),
+  `docs/PROPUESTAS_ESTRUCTURALES_S26.md` (comentarios en scripts de s27).
 - `docs/entrega_academica/ESTADO_FASE0.md` y el logbook vigente en
   `odd/tasks/`: son documentación actual de la entrega (el censo los marcó
   por falta de referencias entrantes, que no es criterio de archivado).
