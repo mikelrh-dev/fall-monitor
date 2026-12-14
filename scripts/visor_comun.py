@@ -88,12 +88,12 @@ ESQUELETO_COCO = (
     (0, 1), (0, 2), (1, 3), (2, 4),  # cabeza
 )
 
-# Un nivel por track decide el color de caja, esqueleto y etiqueta: es
-# representación, no altera ninguna decisión del motor.
+# El nivel es solo del canal de caída: decide el color de caja, esqueleto y
+# etiqueta. La permanencia nunca los tiñe; usa su propio indicador naranja
+# (línea de estado del panel y aviso central), sin tocar ninguna decisión.
 COLOR_POR_NIVEL = {
     "caida": ROJO,
     "evaluando": AMARILLO,
-    "permanencia": NARANJA,
     "sin-evidencia": GRIS,
     "normal": VERDE,
 }
@@ -101,15 +101,13 @@ COLOR_POR_NIVEL = {
 TEXTO_CAIDA_POR_NIVEL = {
     "caida": "CAIDA CONFIRMADA",
     "evaluando": "EVALUANDO MOVIMIENTO",
-    "permanencia": "PERMANENCIA",
 }
 
 TEXTO_PANEL_POR_NIVEL = {
     "caida": "CAIDA DETECTADA",
     "evaluando": "EVALUANDO MOVIMIENTO",
-    "permanencia": "PERMANENCIA EN HORIZONTAL",
     "sin-evidencia": "SIN EVIDENCIA SUFICIENTE",
-    "normal": "SIN CAIDA",
+    "normal": "SIN CAIDA DETECTADA",
 }
 
 
@@ -806,9 +804,15 @@ class SuavizadorDibujo:
 
 
 def _texto_estado(actualizacion: TimerUpdate) -> str:
-    estado = actualizacion.status.value
+    # Etiqueta visible del canal de permanencia, sin el código crudo del enum.
+    etiqueta = {
+        "ALERTED": "aviso emitido",
+        "ACCUMULATING": "contando",
+        "IDLE": "sin contar",
+        "BLOCKED": "bloqueado",
+    }.get(actualizacion.status.value, actualizacion.status.value)
     acreditado = actualizacion.credited_ns / 1e9
-    return f"{estado}  {acreditado:5.1f} s en horizontal"
+    return f"{etiqueta}  {acreditado:5.1f} s en horizontal"
 
 
 def _postura_visible(track) -> Posture:
@@ -825,15 +829,13 @@ def _nivel_alerta(
     permanencia_alertada: bool = False,
     postura: str | None = None,
 ) -> str:
-    """Nivel de presentación, de más a menos grave; solo cambia color y texto, nunca una condición del motor."""
+    """Nivel SOLO del canal de caída (color del esqueleto); la permanencia no tiñe caja ni esqueleto."""
     if fall_status == "CONFIRMED":
         return "caida"
     if fall_status == "CANDIDATE":
         return "evaluando"
     if postura == "UNKNOWN":
         return "sin-evidencia"
-    if permanencia_alertada:
-        return "permanencia"
     return "normal"
 
 
@@ -850,7 +852,7 @@ def _nivel_de_track(track, permanencia) -> str:
 
 
 def _nivel_de_resultado(resultado: ResultadoFrame) -> str:
-    """Nivel sin tracks: solo distingue permanencia avisada y falta de evidencia."""
+    """Nivel sin tracks: solo el canal de caída (la permanencia va aparte)."""
     return _nivel_alerta(
         permanencia_alertada=resultado.actualizacion.alerted,
         postura="UNKNOWN" if resultado.observacion.state is State.UNKNOWN else None,
@@ -1032,8 +1034,6 @@ def dibujar_resultado(
             shadow_update.stabilized_posture.posture.value == "UNKNOWN"
         ):
             nivel_panel = "sin-evidencia"
-        elif "permanencia" in niveles:
-            nivel_panel = "permanencia"
         else:
             nivel_panel = "normal"
     else:
@@ -1045,7 +1045,8 @@ def dibujar_resultado(
             texto_estado_panel,
             0.7 * escala_texto,
             max(1, round(2 * escala_texto)),
-            color_panel,
+            # Línea del canal de permanencia: naranja solo si ya avisó.
+            NARANJA if actualizacion_panel.alerted else BLANCO,
         ),
     ]
     motivo = resultado.observacion.reason
@@ -1072,7 +1073,7 @@ def dibujar_resultado(
                 f"PERMANENCIA EN HORIZONTAL  {acreditado:.1f} / {persistencia_s:.0f} s",
                 0.6 * escala_texto,
                 max(1, round(2 * escala_texto)),
-                color_panel,
+                NARANJA,
             )
         )
     # Estado actual en el propio vídeo (misma prioridad que el banner web):
@@ -1081,7 +1082,6 @@ def dibujar_resultado(
         tamanyo_nivel = {
             "caida": 0.85,
             "evaluando": 0.8,
-            "permanencia": 0.75,
             "sin-evidencia": 0.7,
             "normal": 0.7,
         }[nivel_panel]
@@ -1118,9 +1118,9 @@ def dibujar_resultado(
         )
 
     if actualizacion_panel.alert is not None:
-        # La permanencia no es una caída: naranja salvo que ya haya una
-        # caída confirmada, en cuyo caso manda el rojo.
-        color_permanencia = ROJO if nivel_panel == "caida" else NARANJA
+        # Aviso central de permanencia: siempre naranja, su propio canal;
+        # el rojo queda reservado a la caída confirmada (esqueleto y panel).
+        color_permanencia = NARANJA
         texto = "PERMANENCIA EN HORIZONTAL"
         tamanyo_alerta = 1.0 * max(0.6, min(1.2, ancho / 1280))
         (ancho_texto, _), _ = cv2.getTextSize(

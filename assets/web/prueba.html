@@ -363,11 +363,11 @@
       <span class="banner-postura" id="banner-postura">❓ Postura desconocida</span>
     </div>
     <div class="leyenda-niveles" aria-label="Leyenda de niveles de alerta">
-      <span class="nivel nivel-verde">Sin caída</span>
-      <span class="nivel nivel-amarillo">Evaluando movimiento</span>
-      <span class="nivel nivel-naranja">Permanencia sin caída confirmada</span>
+      <span class="nivel nivel-verde">Sin caída detectada (esqueleto)</span>
+      <span class="nivel nivel-amarillo">Candidata a caída</span>
       <span class="nivel nivel-rojo">Caída confirmada</span>
       <span class="nivel nivel-gris">Sin evidencia fiable</span>
+      <span class="nivel nivel-naranja">Permanencia en horizontal (solo indicador)</span>
     </div>
     <div class="narracion" id="narracion" aria-live="polite">Esperando el primer fotograma…</div>
     <div class="barra">
@@ -506,12 +506,24 @@ const TRAD_MOTIVO = {
   sin_incidente: "sin incidencias",
   sin_incidenta: "sin incidencias",
   "postura no en suelo": "postura no en horizontal",
+  "Permanencia en suelo": "Permanencia en horizontal",
 };
 function tradMotivo(motivo) {
   if (!motivo) return "";
   const claro = TRAD_MOTIVO[motivo];
-  return claro ? `${claro} (${motivo})` : motivo;
+  if (!claro) return motivo;
+  // Si el código crudo menciona el suelo, se muestra solo la forma en
+  // horizontal: el paréntesis con el código delataría el término viejo.
+  return motivo.includes("suelo") ? claro : `${claro} (${motivo})`;
 }
+
+// Etiqueta visible del estado de permanencia (sin el código crudo del enum).
+const ETIQUETA_PERMANENCIA = {
+  ALERTED: "Permanencia: aviso emitido",
+  ACCUMULATING: "Permanencia: contando",
+  IDLE: "Permanencia: sin contar",
+  BLOCKED: "Permanencia: bloqueada",
+};
 
 function conectarStream() {
   if (reintentoStream) {
@@ -695,7 +707,7 @@ function pintar(datos) {
     $("alerta").hidden = true;
   }
   maxFotogramaVisto = Math.max(maxFotogramaVisto, datos.fotograma || 0);
-  $("pastilla").textContent = datos.estado;
+  $("pastilla").textContent = ETIQUETA_PERMANENCIA[datos.estado] || datos.estado;
   $("pastilla").className = "pastilla " + datos.estado;
   const estadoSombra = datos.diagnostico_sombra?.fall_status || "—";
   $("estado-sombra").textContent = etiquetaCaida(estadoSombra);
@@ -726,7 +738,8 @@ function pintar(datos) {
   $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
   $("fps").textContent = datos.fps.toFixed(1) + " fps";
   $("nombre").textContent = datos.nombre + (datos.evento ? ` · ${datos.evento.dataset} · ${datos.evento.label}` : "");
-  $("motivo").textContent = datos.motivo ? "(" + datos.motivo + ")" : "";
+  $("motivo").textContent = datos.motivo
+    ? "(" + datos.motivo.replaceAll("en suelo", "en horizontal") + ")" : "";
   // Con cámara no hay lista ni navegación entre vídeos: se ocultan para no
   // ofrecer botones que no hacen nada.
   if (datos.camara) {
@@ -915,7 +928,7 @@ function pintarTracks(tracks) {
     if (track.permanencia_estado) {
       const permanencia = document.createElement("p");
       permanencia.textContent =
-        `Permanencia: ${track.permanencia_estado} · ` +
+        `${ETIQUETA_PERMANENCIA[track.permanencia_estado] || track.permanencia_estado} · ` +
         `${Number(track.permanencia_acreditado_s || 0).toFixed(1)} s acreditados` +
         (track.permanencia_motivo ? ` · ${tradMotivo(track.permanencia_motivo)}` : "");
       tarjeta.append(permanencia);
@@ -1014,9 +1027,11 @@ function pintarAlertas(alertas) {
     fila.title = "Ir a este aviso (avanza fotograma a fotograma hasta su instante)";
     fila.addEventListener("click", () => saltarASegundo(alerta.segundo));
     const esPermanencia = alerta.tipo === "permanencia";
+    const estadoTxt = esPermanencia ? "aviso emitido"
+      : (alerta.estado === "CONFIRMED" ? "confirmada" : alerta.estado);
     const texto = document.createElement("span");
     texto.textContent = (esPermanencia ? "PERMANENCIA · " : "CAÍDA · ") +
-      alerta.segundo.toFixed(1) + " s · " + alerta.estado;
+      alerta.segundo.toFixed(1) + " s · " + estadoTxt;
     const marca = document.createElement("span");
     marca.className = "marca" + (!esPermanencia && alerta.veredicto ? " " + alerta.veredicto : "");
     marca.textContent = esPermanencia
