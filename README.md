@@ -101,7 +101,7 @@ Antes de esta entrega dediqué una auditoría a mirar 93 eventos de train a ojo 
 
 ![Visor con una persona flexionada sentada en una silla en le2i_Office_video_23: el banner marca EVALUANDO MOVIMIENTO en candidata, con la postura estabilizada en sentada y sin confirmación](docs/entrega_academica/capturas/manifest_caso_office23_flexion_1280.png)
 
-Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído. Antes: con el motor acumulativo archivado este mismo clip llegó a ser un falso positivo confirmado en vivo ([`MOTOR_BASELINE.md`](MOTOR_BASELINE.md)), y con el motor simplificado anterior quedó en candidata sin confirmar y aun así dejó un aviso de permanencia en el historial. Hoy, recapturada desde el manifiesto, entra en candidata evaluando movimiento en postura sentada (14,8 fps en la captura) y en este instante no confirma ni ha avisado permanencia. No está corregido del todo, porque sigue disparando la candidata al flexionarse; aquel falso positivo confirmado ya no ocurre en esta pasada. La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
+Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído. Antes: con el motor acumulativo archivado este mismo clip llegó a ser un falso positivo confirmado en vivo, y con el motor simplificado anterior quedó en candidata sin confirmar y aun así dejó un aviso de permanencia en el historial. Hoy, recapturada desde el manifiesto, entra en candidata evaluando movimiento en postura sentada (14,8 fps en la captura) y en este instante no confirma ni ha avisado permanencia. No está corregido del todo, porque sigue disparando la candidata al flexionarse; aquel falso positivo confirmado ya no ocurre en esta pasada. La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
 
 ![Visor con una persona de pie en gmdcsa24_Subject_1_Fall_07 y una silla a la izquierda sin esqueleto dibujado, sin candidata](docs/entrega_academica/capturas/manifest_caso_fall07_inicio_1280.png)
 
@@ -130,11 +130,11 @@ Las métricas no salen de vídeos inventados: salen de una caché de prediccione
 
 El reparto es por evento completo, nunca por fotograma: si las cámaras de un mismo chute cayeran en splits distintos, el modelo vería en train casi el mismo vídeo que en val. Los 18 mixtos de URFall quedan fuera de las métricas binarias porque su etiqueta no es defendible como caída o no-caída sin inventarla. Cuatro eventos Le2i de train no tienen predicción en esta caché y quedan fuera de los 652.
 
-Dos fuentes del manifiesto no entran en este universo: OmniSyn (554 filas sintéticas en train) quedó fuera del entrenamiento lr001 aunque el fine-tune n640 anterior sí lo usó, y OOPS solo aparece en `test_real` (818 eventos), reservado y no usado para ajustar nada aquí. El protocolo completo de particiones está en [`docs/EVALUACION.md`](docs/EVALUACION.md); su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
+Dos fuentes del manifiesto no entran en este universo: OmniSyn (554 filas sintéticas en train) quedó fuera del entrenamiento lr001 aunque el fine-tune n640 anterior sí lo usó, y OOPS solo aparece en `test_real` (818 eventos), reservado y no usado para ajustar nada aquí. Su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
 
 ### El peso y las etiquetas
 
-Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también la primera que tuve que aparcar. Lo que hay documentado —con hash y procedencia— está en [`docs/MODELOS.md`](docs/MODELOS.md), y son tres piezas distintas que al principio yo mismo mezclaba:
+Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también la primera que tuve que aparcar. Y son tres piezas distintas que al principio yo mismo mezclaba:
 
 | Pieza | Qué fue | ¿Entró en esta entrega? |
 |---|---|---|
@@ -164,7 +164,7 @@ Dicho en corto: destilación por etiquetas del profesor, no por pérdida de dest
 
 ### Cómo llegué hasta aquí
 
-Este repositorio guarda tres capas recientes que conviene no mezclar. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada en [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo: una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página. Las tres historias están en logbooks de `odd/tasks/`: `h6-alta-frecuencia.md`, `motor-simplificado.md` y `entrega-academica-coherencia-camara-video.md`.
+Este repositorio guarda tres capas recientes que conviene no mezclar. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo: una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página.
 
 Antes de esas tres capas hubo una etapa larga de laboratorio (S27–S67) en la que probé mecanismos y la mayoría no pasó su puerta. Todo se midió a 8 FPS sobre las cachés de la época; el régimen actual a 15 FPS está en la caja de evidencia:
 
@@ -203,7 +203,7 @@ La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el v�
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
 | `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
 
-Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. El detalle está en `docs/entrega_academica/MEDICION_1280_V2.md`. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
+Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
 También puedes lanzar el visor a mano:
 
@@ -216,7 +216,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
 `assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
 
 
-El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree. El registro de Fase 0 lista esos artefactos con tamaños y hashes.
+El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree.
 
 ## Referencia
 
@@ -230,12 +230,9 @@ scripts/                probar_web.py, visor_comun.py
                         y motor_prueba.py con los perfiles
 lanzadores/             BAT de doble clic y config_camara.txt
 configs/                motor_simple_v1_experimental.json (único perfil activo)
-docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
-                        verificación T11, informe final, capturas
-                        y animación de entrega
+docs/entrega_academica/ capturas y animación de entrega
 docs/readme-assets/     capturas del repositorio original que ilustran
                         los casos límite de este README
-odd/tasks/              logbooks de desarrollo
 data/manifests/         manifiestos de eventos y splits
 models/                 LEEME y peso local, no versionado
 assets/web/             página del visor
@@ -245,17 +242,7 @@ pyproject.toml          paquete sin dependencias declaradas; el
 
 ### Documentación
 
-- [`docs/entrega_academica/ESTADO_FASE0.md`](docs/entrega_academica/ESTADO_FASE0.md) cuenta el punto de partida: checkpoint, hashes y baseline.
-- [`docs/entrega_academica/FASE2_DIAGNOSTICO.md`](docs/entrega_academica/FASE2_DIAGNOSTICO.md) desarrolla la comparación cámara/vídeo, la simulación de cadencia y las comparativas T9/T10.
-- [`docs/entrega_academica/VERIFICACION_T11.md`](docs/entrega_academica/VERIFICACION_T11.md) y `capturas/` guardan la corrida en vivo con Playwright y CUDA.
-- [`docs/entrega_academica/MEDICION_1280_V2.md`](docs/entrega_academica/MEDICION_1280_V2.md) detalla costes por etapa, calidad de keypoints 1280 frente a 640 y el contraste antes/después de la unificación.
-- [`docs/entrega_academica/GRABACION_V2.md`](docs/entrega_academica/GRABACION_V2.md) describe el formato de sesión sincronizada (detecciones, timestamps y descartes) y cómo grabar y reproducir una sesión sin volver a ejecutar el modelo.
-- [`docs/entrega_academica/INFORME_FINAL.md`](docs/entrega_academica/INFORME_FINAL.md) consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
-- [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) conserva la baseline histórica del motor.
 - `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay hoy archivado (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
 - `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
-- [`docs/MODELOS.md`](docs/MODELOS.md) separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
-- [`docs/EVALUACION.md`](docs/EVALUACION.md) describe el protocolo del paquete.
-- `odd/tasks/entrega-academica-coherencia-camara-video.md` es el logbook de esta entrega.
