@@ -256,6 +256,13 @@ def _evaluate_variant(
                     dataset_result["lying_frames"] += 1
             if update.fall.event is not None:
                 predicted_fall = True
+        # Cierre de secuencia: un stream continuo emitiría los eventos
+        # retenidos por el veto de sentado al vencer su ventana; sin
+        # este flush, los clips que terminan dentro de la ventana los
+        # censurarían como falsos negativos.
+        for flushed in engine.flush_sitting_veto():
+            if flushed.fall.event is not None:
+                predicted_fall = True
         outcome = (header.get("label", ""), predicted_fall)
         outcomes.append(outcome)
         dataset_result["outcomes"].append(outcome)

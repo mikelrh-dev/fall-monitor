@@ -33,6 +33,7 @@ def _finite_range(
 
 @dataclass(frozen=True)
 class PostureRuleSettings:
+    """Umbrales de las reglas de postura."""
     keypoint_confidence_threshold: float = 0.5
     lying_trunk_min_deg: float = 65.0
     lying_bbox_aspect_min: float = 1.0
@@ -120,6 +121,7 @@ class PostureRuleSettings:
 
 @dataclass(frozen=True)
 class TrackingRuleSettings:
+    """Umbrales de seguimiento de tracks."""
     min_iou: float = 0.1
     max_center_shift: float = 0.75
     max_gap_ns: int = 350_000_000
@@ -296,6 +298,7 @@ class TrackingRuleSettings:
 
 @dataclass(frozen=True)
 class StabilizationRuleSettings:
+    """Umbrales de estabilización temporal de la postura."""
     confirmation_ns: int = 300_000_000
     max_gap_ns: int = 350_000_000
 
@@ -306,6 +309,7 @@ class StabilizationRuleSettings:
 
 @dataclass(frozen=True)
 class FallRuleSettings:
+    """Umbrales para confirmar una caída."""
     min_motion_window_ns: int = 200_000_000
     max_motion_window_ns: int = 1_200_000_000
     max_gap_ns: int = 350_000_000
@@ -333,6 +337,15 @@ class FallRuleSettings:
     transition_sequence_enabled: bool = False
     transition_min_lying_samples: int = 2
     transition_min_lying_span_ns: int = 125_000_000
+    # Veto de sentado (opt-in): si al confirmar la caida la rodilla esta
+    # flexionada y en la ventana siguiente la persona queda sentada de
+    # forma sostenida sin apenas tiempo tumbada, el evento se cancela
+    # en vez de emitirse. Cubre el falso positivo al sentarse.
+    sitting_veto_enabled: bool = False
+    sitting_veto_window_ns: int = 1_000_000_000
+    sitting_veto_min_sitting_ns: int = 500_000_000
+    sitting_veto_max_lying_ns: int = 300_000_000
+    sitting_veto_max_knee_deg: float = 115.0
 
     def __post_init__(self) -> None:
         for name in (
@@ -342,6 +355,8 @@ class FallRuleSettings:
             "lying_confirmation_ns",
             "candidate_timeout_ns",
             "recovery_ns",
+            "sitting_veto_window_ns",
+            "sitting_veto_min_sitting_ns",
         ):
             _positive_integer(getattr(self, name), name)
         if (
@@ -406,6 +421,16 @@ class FallRuleSettings:
             raise ValueError(
                 "transition_min_lying_span_ns debe ser un entero no negativo"
             )
+        if not isinstance(self.sitting_veto_enabled, bool):
+            raise ValueError("sitting_veto_enabled debe ser booleano")
+        if (
+            isinstance(self.sitting_veto_max_lying_ns, bool)
+            or not isinstance(self.sitting_veto_max_lying_ns, int)
+            or self.sitting_veto_max_lying_ns < 0
+        ):
+            raise ValueError(
+                "sitting_veto_max_lying_ns debe ser un entero no negativo"
+            )
         if self.min_motion_window_ns >= self.max_motion_window_ns:
             raise ValueError(
                 "min_motion_window_ns debe ser menor que max_motion_window_ns"
@@ -416,6 +441,7 @@ class FallRuleSettings:
             "min_trunk_rotation_deg",
             "min_compression_ratio",
             "recumbent_min_descent_ratio",
+            "sitting_veto_max_knee_deg",
         ):
             value = getattr(self, name)
             if (
@@ -429,6 +455,7 @@ class FallRuleSettings:
 
 @dataclass(frozen=True)
 class ShadowRuleSettings:
+    """Ajustes de las reglas sombra (salidas experimentales)."""
     posture: PostureRuleSettings = field(default_factory=PostureRuleSettings)
     tracking: TrackingRuleSettings = field(default_factory=TrackingRuleSettings)
     stabilization: StabilizationRuleSettings = field(
@@ -448,6 +475,7 @@ _RULE_SECTIONS = {
 def shadow_rule_settings_from_mapping(
     values: Mapping[str, Any],
 ) -> ShadowRuleSettings:
+    """Construye ShadowRuleSettings desde un mapping, validándolo."""
     if not isinstance(values, Mapping):
         raise ValueError("la configuración del motor debe ser un objeto JSON")
     unknown_sections = set(values) - set(_RULE_SECTIONS)
@@ -477,6 +505,7 @@ def shadow_rule_settings_from_mapping(
 
 
 def load_shadow_rule_settings(path: str | Path) -> ShadowRuleSettings:
+    """Carga y valida los ajustes sombra desde un JSON."""
     with Path(path).open(encoding="utf-8") as source:
         values = json.load(source)
     return shadow_rule_settings_from_mapping(values)

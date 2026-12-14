@@ -46,6 +46,26 @@ def tumbado(hip_y):
     )
 
 
+def tumbado_flexionado():
+    # Tumbado con las rodillas flexionadas (~103 deg): la cruda es LYING
+    # (tronco horizontal) pero la rodilla flexionada habilita el veto.
+    return _det(
+        (0, 100, 190, 220),
+        {5: (20, 140), 6: (30, 140), 11: (70, 140), 12: (80, 140),
+         13: (120, 180), 14: (130, 180), 15: (170, 140), 16: (180, 140)},
+    )
+
+
+def sentado():
+    # Sentado en silla: tronco vertical, muslos horizontales, rodillas
+    # flexionadas y pies apoyados.
+    return _det(
+        (0, 0, 160, 180),
+        {5: (50, 50), 6: (60, 50), 11: (50, 110), 12: (60, 110),
+         13: (110, 115), 14: (120, 115), 15: (110, 175), 16: (120, 175)},
+    )
+
+
 def settings():
     return ShadowRuleSettings(
         posture=PostureRuleSettings(
@@ -78,6 +98,11 @@ def settings():
             recovery_ns=2_000_000_000,
         ),
     )
+
+
+def settings_veto():
+    base = settings()
+    return replace(base, fall=replace(base.fall, sitting_veto_enabled=True))
 
 
 def correr(engine, detecciones):
@@ -146,6 +171,33 @@ class MotorSimpleTest(unittest.TestCase):
         self.assertEqual(len(eventos), 1)
         # Tras >2 s erguido sostenido vuelve a NORMAL (rearme).
         self.assertEqual(estados[-1], FallStatus.NORMAL)
+
+    def test_veto_sentado_cancela_el_evento_al_quedar_sentado(self):
+        # Caida confirmada con rodilla flexionada que acaba sentada de
+        # forma sostenida: el veto retiene y cancela el evento.
+        engine = SimpleRuleEngine(settings=settings_veto())
+        secuencia = [de_pie()] * 10 + [tumbado_flexionado()] * 6 + [sentado()] * 30
+        eventos, _ = correr(engine, secuencia)
+        self.assertEqual(eventos, [])
+
+    def test_veto_sentado_no_cancela_si_permanece_tumbado(self):
+        # La misma confirmacion permanece tumbada: el evento se emite
+        # diferido al cumplirse la ventana del veto.
+        engine = SimpleRuleEngine(settings=settings_veto())
+        secuencia = [de_pie()] * 10 + [tumbado_flexionado()] * 40
+        eventos, _ = correr(engine, secuencia)
+        self.assertEqual(len(eventos), 1)
+
+    def test_flush_emite_el_evento_retenido_al_cerrar_la_secuencia(self):
+        # La secuencia termina dentro de la ventana del veto (aun no
+        # vence ni se cancela): el flush de cierre lo emite.
+        engine = SimpleRuleEngine(settings=settings_veto())
+        secuencia = [de_pie()] * 10 + [tumbado_flexionado()] * 6
+        eventos, _ = correr(engine, secuencia)
+        self.assertEqual(eventos, [])
+        flushed = engine.flush_sitting_veto()
+        self.assertEqual(len(flushed), 1)
+        self.assertIsNotNone(flushed[0].fall.event)
 
 
 def desconocida():

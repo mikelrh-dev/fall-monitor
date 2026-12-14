@@ -84,6 +84,34 @@ class _SimpleContext:
         self.recovery_accum_ns = 0
 
 
+@dataclass
+class _SittingVetoPending:
+    """Evento confirmado retenido a la espera del veto de sentado.
+
+    Al confirmar con la rodilla flexionada, el evento no se emite en
+    el acto: se retiene hasta ``sitting_veto_window_ns`` para ver si
+    la persona queda sentada de forma sostenida sin apenas tiempo
+    tumbado (sentarse voluntario) o si, por el contrario, permanece
+    tumbada y el evento se emite diferido.
+    """
+
+    event: FallEvent
+    trace: CandidateTrace | None
+    origin_ev_ns: int
+    knee_min_deg: float
+    prev_ev_ns: int
+    prev_posture: Posture | None
+    last_detection: Detection
+    last_continuous: bool
+    last_hits: int
+    last_raw: PostureResult | None
+    last_stabilized: StabilizedPosture
+    sitting_run_ns: int = 0
+    sitting_best_ns: int = 0
+    lying_run_ns: int = 0
+    lying_best_ns: int = 0
+
+
 @dataclass(frozen=True)
 class _Features:
     hip_y: float
@@ -151,9 +179,13 @@ class SimpleRuleEngine:
         self._admitidas: tuple = ()
         self._visibles: tuple = ()
         self._filtro_session: str | None = None
+        self._veto_pending: dict[int, _SittingVetoPending] = {}
+        self._veto_suppressed: set[int] = set()
+        self._veto_session: str | None = None
 
     @property
     def filtro_activo(self) -> bool:
+        """True si el filtro anti-fantasmas está activo ahora."""
         return self._filtro.activo
 
     @property
@@ -171,6 +203,7 @@ class SimpleRuleEngine:
         return self._filtro.resumen(track_id, event_ns)
 
     def reset(self) -> None:
+        """Reinicia el motor a su estado inicial."""
         self._tracker.reset()
         self._contexts.clear()
         self._graveyard.clear()
@@ -179,8 +212,12 @@ class SimpleRuleEngine:
         self._admitidas = ()
         self._visibles = ()
         self._filtro_session = None
+        self._veto_pending.clear()
+        self._veto_suppressed.clear()
+        self._veto_session = None
 
     def interrupt(self, reason: str) -> ShadowRuleUpdate:
+        """Interrumpe la candidatura activa y devuelve la actualización con el motivo."""
         self.reset()
         return ShadowRuleUpdate(
             TrackingResult(None, False, reason),
@@ -610,6 +647,196 @@ class SimpleRuleEngine:
             while hist and event_ns - hist[0][0] > max_window:
                 hist.popleft()
 
+    # -- veto de sentado -------------------------------------------------------
+    @staticmethod
+    def _knee_min_deg(raw: PostureResult | None) -> float | None:
+        if raw is None:
+            return None
+        vals = [
+            side.knee_angle_deg
+            for side in (raw.features.left, raw.features.right)
+            if side.knee_angle_deg is not None
+        ]
+        return min(vals) if vals else None
+
+    def _apply_sitting_veto(
+        self,
+        track: TrackRuleUpdate,
+        *,
+        event_ns: int,
+        session_id: str,
+    ) -> TrackRuleUpdate:
+        """Retiene un evento confirmado si acaba en sentado sostenido.
+
+        Solo entra en pendiente una confirmacion con la rodilla
+        flexionada. Si en la ventana siguiente la postura estabilizada
+        acumula sentado sostenido sin apenas tiempo tumbado, el evento
+        se cancela (sentarse voluntario); si no, se emite diferido al
+        cumplirse la ventana. Sin el veto activado, no toca nada.
+        """
+        if session_id != self._veto_session:
+            self._veto_pending.clear()
+            self._veto_suppressed.clear()
+            self._veto_session = session_id
+        fall = self._settings.fall
+        if not fall.sitting_veto_enabled:
+            return track
+        posture = track.stabilized_posture.posture
+        pend = self._veto_pending.get(track.track_id)
+        if pend is not None:
+            pend.last_detection = track.detection
+            pend.last_continuous = track.continuous
+            pend.last_hits = track.hits
+            pend.last_raw = track.raw_posture
+            pend.last_stabilized = track.stabilized_posture
+            dt_ns = event_ns - pend.prev_ev_ns
+            if posture == pend.prev_posture and 0 < dt_ns <= 350_000_000:
+                if posture is Posture.SITTING:
+                    pend.sitting_run_ns += dt_ns
+                    pend.sitting_best_ns = max(
+                        pend.sitting_best_ns, pend.sitting_run_ns
+                    )
+                elif posture is Posture.LYING:
+                    pend.lying_run_ns += dt_ns
+                    pend.lying_best_ns = max(
+                        pend.lying_best_ns, pend.lying_run_ns
+                    )
+            else:
+                if posture is not Posture.SITTING:
+                    pend.sitting_run_ns = 0
+                if posture is not Posture.LYING:
+                    pend.lying_run_ns = 0
+            pend.prev_ev_ns = event_ns
+            pend.prev_posture = posture
+            trace_veto = (
+                replace(pend.trace, candidate_outcome="veto_sentado")
+                if pend.trace is not None
+                else None
+            )
+            if (
+                pend.sitting_best_ns >= fall.sitting_veto_min_sitting_ns
+                and pend.lying_best_ns <= fall.sitting_veto_max_lying_ns
+                and event_ns - pend.origin_ev_ns <= fall.sitting_veto_window_ns
+            ):
+                del self._veto_pending[track.track_id]
+                self._veto_suppressed.add(track.track_id)
+                return replace(
+                    track,
+                    fall=FallUpdate(
+                        FallStatus.NORMAL, None, "veto_sentado", trace_veto
+                    ),
+                )
+            if (
+                event_ns - pend.origin_ev_ns >= fall.sitting_veto_window_ns
+                or pend.lying_best_ns > fall.sitting_veto_max_lying_ns
+            ):
+                # Al superar el maximo tumbado el veto ya es imposible:
+                # se emite en el acto sin esperar a que venza la ventana.
+                del self._veto_pending[track.track_id]
+                return replace(
+                    track,
+                    fall=FallUpdate(
+                        FallStatus.CONFIRMED, pend.event, None, pend.trace
+                    ),
+                )
+            trace_pend = (
+                replace(pend.trace, candidate_outcome="veto_sentado_pendiente")
+                if pend.trace is not None
+                else None
+            )
+            return replace(
+                track,
+                fall=FallUpdate(
+                    FallStatus.CANDIDATE,
+                    None,
+                    "veto_sentado_pendiente",
+                    trace_pend,
+                ),
+            )
+        if track.track_id in self._veto_suppressed:
+            if track.fall.status is FallStatus.NORMAL:
+                self._veto_suppressed.discard(track.track_id)
+                return track
+            trace_veto = (
+                replace(
+                    track.fall.candidate_trace, candidate_outcome="veto_sentado"
+                )
+                if track.fall.candidate_trace is not None
+                else None
+            )
+            return replace(
+                track,
+                fall=FallUpdate(FallStatus.NORMAL, None, "veto_sentado", trace_veto),
+            )
+        if track.fall.event is not None:
+            knee = self._knee_min_deg(track.raw_posture)
+            if knee is not None and knee <= fall.sitting_veto_max_knee_deg:
+                self._veto_pending[track.track_id] = _SittingVetoPending(
+                    event=track.fall.event,
+                    trace=track.fall.candidate_trace,
+                    origin_ev_ns=event_ns,
+                    knee_min_deg=knee,
+                    prev_ev_ns=event_ns,
+                    prev_posture=posture,
+                    last_detection=track.detection,
+                    last_continuous=track.continuous,
+                    last_hits=track.hits,
+                    last_raw=track.raw_posture,
+                    last_stabilized=track.stabilized_posture,
+                )
+                trace_pend = (
+                    replace(
+                        track.fall.candidate_trace,
+                        candidate_outcome="veto_sentado_pendiente",
+                    )
+                    if track.fall.candidate_trace is not None
+                    else None
+                )
+                return replace(
+                    track,
+                    fall=FallUpdate(
+                        FallStatus.CANDIDATE,
+                        None,
+                        "veto_sentado_pendiente",
+                        trace_pend,
+                    ),
+                )
+        return track
+
+    def flush_sitting_veto(self) -> tuple[TrackRuleUpdate, ...]:
+        """Emite los eventos retenidos no cancelados al cerrar la secuencia.
+
+        En vivo el stream continua y el pendiente se emite al cumplirse
+        la ventana; en clips finitos hace falta este cierre para no
+        censurar detecciones validas que aun no han vencido.
+        """
+        fall = self._settings.fall
+        if not fall.sitting_veto_enabled or not self._veto_pending:
+            return ()
+        flushed: list[TrackRuleUpdate] = []
+        for track_id, pend in list(self._veto_pending.items()):
+            del self._veto_pending[track_id]
+            if (
+                pend.sitting_best_ns >= fall.sitting_veto_min_sitting_ns
+                and pend.lying_best_ns <= fall.sitting_veto_max_lying_ns
+            ):
+                self._veto_suppressed.add(track_id)
+                continue
+            flushed.append(
+                TrackRuleUpdate(
+                    track_id=track_id,
+                    detection=pend.last_detection,
+                    continuous=pend.last_continuous,
+                    hits=pend.last_hits,
+                    raw_posture=pend.last_raw,
+                    stabilized_posture=pend.last_stabilized,
+                    fall=FallUpdate(
+                        FallStatus.CONFIRMED, pend.event, None, pend.trace
+                    ),
+                )
+            )
+        return tuple(flushed)
+
     # -- update principal ------------------------------------------------------
     def update(
         self,
@@ -618,6 +845,7 @@ class SimpleRuleEngine:
         event_ns: int,
         session_id: str,
     ) -> ShadowRuleUpdate:
+        """Procesa las detecciones del fotograma y devuelve las actualizaciones del motor."""
         settings = self._settings
         if settings.tracking.duplicate_grouping_enabled:
             detections = agrupar_duplicadas(
@@ -711,15 +939,18 @@ class SimpleRuleEngine:
                     session_id=session_id,
                     raw_posture=raw.posture,
                 )
+            track_update = TrackRuleUpdate(
+                track_id=observation.track_id,
+                detection=detection,
+                continuous=observation.continuous,
+                hits=observation.hits,
+                raw_posture=raw,
+                stabilized_posture=stabilized,
+                fall=fall,
+            )
             track_updates.append(
-                TrackRuleUpdate(
-                    track_id=observation.track_id,
-                    detection=detection,
-                    continuous=observation.continuous,
-                    hits=observation.hits,
-                    raw_posture=raw,
-                    stabilized_posture=stabilized,
-                    fall=fall,
+                self._apply_sitting_veto(
+                    track_update, event_ns=event_ns, session_id=session_id
                 )
             )
 

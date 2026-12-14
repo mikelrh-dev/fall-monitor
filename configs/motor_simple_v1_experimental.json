@@ -33,6 +33,11 @@
   "fall": {
     "min_motion_window_ns": 100000000,
     "lying_confirmation_ns": 125000000,
+    "sitting_veto_enabled": true,
+    "sitting_veto_window_ns": 1000000000,
+    "sitting_veto_min_sitting_ns": 500000000,
+    "sitting_veto_max_lying_ns": 300000000,
+    "sitting_veto_max_knee_deg": 115.0,
     "min_descent_ratio": 0.15,
     "min_shoulder_speed_ratio_per_s": 0.6,
     "min_trunk_rotation_deg": 5.0,
