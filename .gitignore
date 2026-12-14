@@ -38,6 +38,7 @@ __pycache__/
 # Local tool state
 /.atl/
 /.freebuff/
+/AGENTS.md
 
 # Local secrets
 .env
