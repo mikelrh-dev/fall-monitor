@@ -1,4 +1,4 @@
-"""Pruebas del validador de perfiles de `entrega_v2`.
+"""Pruebas del validador de perfiles de `fallmonitor`.
 
 Cubren el rechazo de campos ajenos al perfil de ejecución, los rangos de
 los umbrales de geometría y temporización, y la distinción entre perfil
@@ -12,12 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from entrega_v2.config import ConfigError, load_profile, verify_weights_hash
+from fallmonitor.config import ConfigError, load_profile, verify_weights_hash
 
-RAIZ_PROYECTO = Path(__file__).resolve().parents[1]
-CONFIGS = RAIZ_PROYECTO / "configs"
-
-HASH_S1280 = "a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646"
+HASH_S1280 = "62bb56ea4d5c3d2969bb4418ccfb99cb705412f8b87eff5b1fa260e8494e855d"
 
 
 def perfil_valido():
@@ -52,21 +49,57 @@ def perfil_valido():
     }
 
 
+def perfil_sintetico():
+    """Perfil sintético sin pesos (ex demo_synthetic.json, archivado)."""
+    return {
+        "schema_version": 1,
+        "profile_id": "demo-synthetic",
+        "profile_kind": "synthetic",
+        "description": "Demostración con traza de estados.",
+        "weights": None,
+        "geometry": None,
+        "timing": {
+            "persistence_s": 120,
+            "rearm_s": 2,
+            "max_gap_s": 0.2,
+            "target_decisions_per_s": 8,
+        },
+    }
+
+
+def perfil_plantilla_s1280():
+    """Plantilla s1280 sin geometría (ex configs/s1280.json, archivado)."""
+    datos = perfil_valido()
+    datos["profile_id"] = "s1280"
+    datos["weights"]["inference_device"] = "cuda"
+    datos["geometry"] = None
+    return datos
+
+
+def cargar_perfil(datos):
+    """Escribe el dict en un temporal y lo carga con load_profile."""
+    with tempfile.TemporaryDirectory() as carpeta:
+        ruta = Path(carpeta) / "perfil.json"
+        ruta.write_text(json.dumps(datos), encoding="utf-8")
+        return load_profile(ruta)
+
+
 class PerfilDesdeDiscoTest(unittest.TestCase):
     def test_perfil_sintetico_se_carga(self):
-        perfil = load_profile(CONFIGS / "demo_synthetic.json")
+        perfil = cargar_perfil(perfil_sintetico())
         self.assertEqual(perfil.profile_kind, "synthetic")
         self.assertIsNone(perfil.weights)
         self.assertEqual(perfil.timing.persistence_s, 120)
         self.assertEqual(perfil.timing.max_gap_s, 0.2)
 
     def test_plantilla_s1280_se_carga(self):
-        perfil = load_profile(CONFIGS / "s1280.json")
+        perfil = cargar_perfil(perfil_plantilla_s1280())
         self.assertEqual(perfil.profile_kind, "template")
         self.assertEqual(perfil.weights.sha256, HASH_S1280)
         self.assertEqual(perfil.weights.imgsz, 1280)
         self.assertEqual(perfil.weights.conf, 0.25)
         self.assertEqual(perfil.weights.batch, 1)
+        self.assertEqual(perfil.weights.inference_device, "cuda")
         self.assertEqual(perfil.timing.persistence_s, 120)
         self.assertEqual(perfil.timing.rearm_s, 2)
         self.assertEqual(perfil.timing.max_gap_s, 0.2)
@@ -177,13 +210,13 @@ class HuellaDePesosTest(unittest.TestCase):
             ruta = Path(carpeta) / "pesos.pt"
             ruta.write_bytes(b"otra cosa")
             with self.assertRaises(ConfigError) as contexto:
-                verify_weights_hash(load_profile(CONFIGS / "s1280.json"), ruta)
+                verify_weights_hash(cargar_perfil(perfil_plantilla_s1280()), ruta)
             self.assertIn("SHA-256", str(contexto.exception))
 
     def test_pesos_inexistentes(self):
         with self.assertRaises(ConfigError):
             verify_weights_hash(
-                load_profile(CONFIGS / "s1280.json"),
+                cargar_perfil(perfil_plantilla_s1280()),
                 Path(tempfile.gettempdir()) / "no-existe-entrega-v2.pt",
             )
 

@@ -20,12 +20,40 @@ __pycache__/
 /data/pose_split_v4/data.yaml
 /data/pose_split_v4/data_uniforme.yaml
 /assets/videos/*.mp4
+/assets/videos/**/*.mp4
 
 # Generated training outputs
 /runs/pose_split_v4/
 /models/best_pose_split_v4_*.pt
 
+# Generated caches, temporal datasets and experiment reports
+/artifacts/
+/data/keypoints_l1280_split_v4/
+
+# Generated model weights and training trackers
+*.pt
+/runs/
+/notebooks/mlflow.db
+
+# Local tool state
+/.atl/
+/.freebuff/
+/AGENTS.md
+
 # Local secrets
 .env
 .env.*
 !.env.example
+
+# Intentional untracked working areas (not project content; never add -f)
+/agent/
+/archive/
+# La entrega es reproducible sin el histórico archivado
+/.archive/
+/experiments/
+/prueba/
+/logs/
+/odd/
+# Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
+/_recuperado-original/
+/.playwright-mcp/

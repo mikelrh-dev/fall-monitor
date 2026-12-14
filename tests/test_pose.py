@@ -8,8 +8,8 @@ confianzas de keypoints.
 import unittest
 from types import SimpleNamespace
 
-from entrega_v2.contracts import FramePacket
-from entrega_v2.pose import PoseAdapter, PoseError
+from fallmonitor.contracts import FramePacket
+from fallmonitor.pose import PoseAdapter, PoseError
 
 
 class TensorFalso:
@@ -51,7 +51,9 @@ class ModeloFalso:
         self.resultados = resultados
         self.llamadas = []
 
-    def predict(self, *, source, imgsz, conf, device, verbose):
+    def predict(
+        self, *, source, imgsz, conf, device, verbose, iou=None, max_det=None, batch=1
+    ):
         self.llamadas.append(
             {
                 "source": source,
@@ -59,6 +61,9 @@ class ModeloFalso:
                 "conf": conf,
                 "device": device,
                 "verbose": verbose,
+                "iou": iou,
+                "max_det": max_det,
+                "batch": batch,
             }
         )
         return self.resultados
@@ -81,6 +86,56 @@ def puntos_planos(valor=0.9):
 
 
 class CorrespondenciaTest(unittest.TestCase):
+    def test_lote_conserva_orden_detecciones_y_frames_vacios(self):
+        xy, cf = puntos_planos(0.73)
+        xy_otra, cf_otra = puntos_planos(0.41)
+        primero = resultado_falso(
+            [[10.0, 20.0, 110.0, 220.0], [200.0, 210.0, 310.0, 420.0]],
+            [0.81, 0.62],
+            [xy, xy_otra],
+            [cf, cf_otra],
+        )
+        segundo = resultado_falso([], [], [], [])
+        modelo = ModeloFalso([primero, segundo])
+        adaptador = PoseAdapter(modelo)
+        imagenes = [object(), object()]
+
+        predicciones = adaptador.detect_batch(
+            [paquete(imagen) for imagen in imagenes],
+            conf=0.25,
+            imgsz=1280,
+            device="0",
+            iou=0.7,
+            max_det=300,
+        )
+
+        self.assertEqual(len(predicciones), 2)
+        self.assertEqual(len(predicciones[0]), 2)
+        self.assertEqual(predicciones[0][0].bbox, (10.0, 20.0, 110.0, 220.0))
+        self.assertEqual(predicciones[0][0].confidence, 0.81)
+        self.assertEqual(len(predicciones[0][0].keypoints), 17)
+        self.assertEqual(predicciones[0][0].keypoints[4].confidence, 0.73)
+        self.assertEqual(
+            predicciones[0][1].bbox, (200.0, 210.0, 310.0, 420.0)
+        )
+        self.assertEqual(predicciones[0][1].confidence, 0.62)
+        self.assertEqual(predicciones[0][1].keypoints[0].confidence, 0.41)
+        self.assertEqual(predicciones[1], ())
+        self.assertEqual(modelo.llamadas[0]["source"], imagenes)
+        self.assertEqual(modelo.llamadas[0]["batch"], 2)
+
+    def test_lote_rechaza_un_numero_de_resultados_distinto(self):
+        modelo = ModeloFalso([resultado_falso([], [], [], [])])
+        adaptador = PoseAdapter(modelo)
+
+        with self.assertRaisesRegex(PoseError, "resultados.*lote"):
+            adaptador.detect_batch(
+                [paquete(object()), paquete(object())],
+                conf=0.25,
+                imgsz=1280,
+                device="0",
+            )
+
     def test_caja_y_puntos_del_mismo_indice(self):
         xy0, cf0 = puntos_planos(0.9)
         xy1, cf1 = pocos_puntos()
@@ -168,13 +223,32 @@ class CorrespondenciaTest(unittest.TestCase):
 
         opciones = modelo.llamadas[0]
         self.assertEqual(
-            set(opciones), {"source", "imgsz", "conf", "device", "verbose"}
+            set(opciones),
+            {"source", "imgsz", "conf", "device", "verbose", "iou", "max_det", "batch"},
         )
         self.assertEqual(opciones["conf"], 0.25)
         self.assertEqual(opciones["imgsz"], 1280)
         self.assertEqual(opciones["device"], "cuda:0")
         self.assertIs(opciones["source"], entrada.image)
         self.assertFalse(opciones["verbose"])
+        self.assertIsNone(opciones["iou"])
+        self.assertIsNone(opciones["max_det"])
+
+    def test_inference_thresholds_can_be_configured_for_experiments(self):
+        model = ModeloFalso([resultado_falso([], [], [], [])])
+        adapter = PoseAdapter(model)
+
+        adapter.detect(
+            paquete(),
+            conf=0.12,
+            imgsz=1280,
+            device="cpu",
+            iou=0.55,
+            max_det=80,
+        )
+
+        self.assertEqual(model.llamadas[0]["iou"], 0.55)
+        self.assertEqual(model.llamadas[0]["max_det"], 80)
 
     def test_no_se_reenvia_kconf_al_modelo(self):
         modelo = ModeloFalso([resultado_falso([], [], [], [])])

@@ -1,0 +1,14 @@
+# Config del lanzador probar_web_camara.bat (misma carpeta que el .bat).
+#
+# MOVIL: la IP del telefono que ejecuta IP Webcam. Es la "IPv4 address" que
+# muestra la app abajo. Comprobada el 2026-12-10: 192.168.1.139 responde con
+# el stream MJPEG de IP Webcam. Si el router le da otra, cambia solo esta
+# linea; si se deja vacia, el lanzador la pregunta cada vez.
+MOVIL=192.168.1.139
+
+# Puerto de IP Webcam en el telefono. La app lo dice en "Port" (8080 por defecto).
+PUERTO_MOVIL=8080
+
+# Puerto del visor en ESTE equipo. Se usa 8090 y no 8080 porque 8080 es el
+# puerto que ocupa IP Webcam en el movil y asi no se confunden.
+PUERTO_VISOR=8090

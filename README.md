@@ -1,317 +1,248 @@
-# Entrega v2 · Permanencia en el suelo en tiempo real
+# Detector de caídas
 
-Prototipo autónomo para el TFG: detecta **permanencia** de una persona en el
-suelo dentro de una zona visible, con una cámara local. No deduce que se haya
-producido una caída y no emite avisos operativos: el modo cámara es de sombra,
-sin grabar imágenes ni audio.
+Mira cómo llega el cuerpo al suelo, no un fotograma suelto: pose a 1280 y reglas temporales a 15 FPS. En el replay de 670 eventos caza 330 caídas con 20 falsas alarmas, sin una sola métrica de campo inventada.
 
-## Estado
+Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
-| Parte | Estado |
+![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
+
+La animación resume el proyecto en 26 segundos. El resto de esta página cuenta lo mismo con números y código.
+
+670 eventos · 652 binarios · TP 330 / FP 20 · precisión 0,943 · recall de campo: todavía no
+
+Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-segundos). Si quieres entender la decisión, sigue [Cómo decide](#cómo-decide). Y si quieres auditar cada cifra, el detalle está en [Procedencia e historia](#procedencia-e-historia).
+
+> [!NOTE]
+> **Alcance, en cuatro líneas.**
+>
+> - El **visor web no es el runtime evaluado**: enseña pose, estado y avisos en directo; las cifras de abajo salen del replay sobre caché, no de esas pantallas.
+> - Una postura **tumbada no es una caída confirmada**. Confirmar exige llegar a ella desde vertical en una ventana corta; la permanencia en horizontal es un aviso distinto y también salta durmiendo en una cama.
+> - Todo lo medido es **replay sobre train cacheado y verificación en vídeo**. No hay recall de aceptación ni métricas de campo.
+> - Las cifras solo se reproducen con el **`models/best.pt` exacto** (SHA-256 `62bb56ea…e855d`), local y no versionado, más la caché y los vídeos fuera de git que se listan en [Pruébalo](#pruébalo).
+
+## Pruébalo en 30 segundos
+
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el visor en el navegador con el motor simple, CUDA y el peso especializado, en el puerto 8765. Necesitas el entorno de `requirements.txt` y el peso local `models/best.pt`. La instalación completa, la tabla de lanzadores, el comando manual y los tests están en [Pruébalo](#pruébalo), al final.
+
+## Cómo decide
+
+Primero, YOLO Pose estima una caja y 17 keypoints por persona. Después, una capa de postura convierte esos puntos en estados simples —de pie, sentado, tumbado o desconocido; también sabe abstenerse cuando la pose no da para más— y antes de decidir hay un filtro sencillo para detecciones fantasma: descarta cajas que nacen quietas sobre muebles, con confianza media baja y aspecto de objeto, y las libera si la confianza sube, si aparece movimiento o si el aspecto cambia a cuerpo. En el replay recupera casi todos los fantasmas dorados sin tocar los resultados por evento.
+
+La decisión llega al final y es temporal. Una caída se confirma solo si la persona pasa de una postura vertical a estar tumbada dentro de una ventana temporal corta, con descenso de cadera o velocidad de hombro suficientes. Si la persona se queda tumbada e inmóvil, una segunda capa avisa por permanencia en horizontal. Son avisos distintos y conviene no mezclarlos: la permanencia también salta cuando alguien duerme en una cama, porque para el sistema todo el fotograma es suelo.
+
+| Postura observada | Qué puede pasar |
 |---|---|
-| F1–F3 · paquete, captura, pose, geometría y temporizador | Implementado y probado con dobles. |
-| F4 · composición `demo`/`camera`/`bench` | Implementado. `camera` y `bench` **no se adaptan a la sala**: el suelo es el fotograma completo y los umbrales son provisionales. |
-| F5a · evaluador offline | Implementado y probado con fixtures. |
-| F5b · registro real de avisos | `camera --events-out` escriben un JSON evaluable con base temporal de sesión. **Falta la aceptación** con participantes independientes. |
-| F6 · sombra | Pendiente de permiso institucional. |
-| F7 · empaquetado y defensa | Pendiente de cerrar cifras; la instalación limpia y la demo ya funcionan. |
+| De pie o sentado | Se sigue el track. La caída solo se confirma si desde ahí el cuerpo llega a tumbado en una ventana corta, con descenso o velocidad de hombro suficientes |
+| Tumbado tras ese recorrido | Caída confirmada |
+| Tumbado sin ese recorrido | Aviso de permanencia en horizontal. En el visor la demo acredita 3 s antes de avisar |
+| Desconocido | Se abstiene. Los huecos breves no reinician la candidatura (tolerancias de 750 a 1000 ms) |
 
-Las cifras de las fixtures **no son resultados de campo**. La generalización
-entre habitaciones o personas no está medida.
+```mermaid
+flowchart TD
+    A["Pose YOLO<br/>caja + 17 keypoints"] --> B["Postura por observación<br/>de pie · sentado · tumbado · desconocido"]
+    B --> C{"¿Pasa de vertical a tumbado<br/>en una ventana corta?"}
+    C -->|"Sí, con descenso o velocidad de hombro suficientes"| D["Caída confirmada"]
+    C -->|"No"| E["Permanencia en horizontal<br/>aviso distinto, no es una caída"]
+    E --> F["También salta durmiendo en una cama"]
+```
 
-## Modelo y evaluación
+Estas dos capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y objetivo de 15 FPS, abierto con la lista por defecto del manifiesto de diagnóstico. La cadencia de proceso que muestra la interfaz varía con la escena.
 
-El **runtime** de `entrega_v2` no entrena ningún modelo. Usa el checkpoint
-preentrenado de Ultralytics `yolo26s-pose.pt` a 1280 (`conf=0.25`, `kconf=0.5`).
+![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/manifest_caida_gmdcsa3_fall05_1280.png)
 
-El paquete incluye además un [cuaderno de entrenamiento](notebooks/entrenar_pose_split_v4_estandar.ipynb)
-preparado y **sin ejecutar**: entrena un `yolo26n-pose` a 1280 imitando
-`yolo26l-pose` sobre `splits_v4`, con los datos ya copiados en `data/`. Es un
-ejercicio aparte del runtime y su resultado no se usa en la demo ni en las
-cifras de este documento.
+Caída de GMDCSA24 (sujeto 3, Fall 05), de esa lista del manifiesto. El cuerpo queda tendido en la esterilla a cuadros, la postura es LYING CONFIRMED y el historial guarda la caída a los 4,0 s. El proceso iba a 15,0 fps.
 
-La partición de v2 es `sala_v2` (`calibration`, `acceptance`, `shadow`),
-documentada en [EVALUACION.md](docs/EVALUACION.md). Todavía no hay sesiones de
-`sala_v2`, así que **no hay recall de aceptación de v2**. Las cifras de
-`splits_v2`, `splits_v4_estricto` o `split_v3` son antecedentes de otros
-protocolos y no se presentan aquí como métricas de v2.
+![Persona acostada sobre una cama con el esqueleto dibujado y el estado sin caída mientras la permanencia cuenta](docs/entrega_academica/capturas/manifest_adl_gmdcsa1_adl01_1280.png)
 
-Prueba funcional de los **8 clips** de `assets/videos` (no es recall):
+Una actividad cotidiana de GMDCSA24 (sujeto 1, ADL 01), también de esa lista, con la persona acostada sobre la cama. El motor la marca tumbada y cuenta permanencia (1,5 s acreditados en la captura), sin confirmar caída. El proceso iba a 14,9 fps. Este contraste es el problema abierto del proyecto. La misma postura de tumbado sirve para dormir en una cama y para quedar tendido tras una caída. Hoy el sistema separa muchos casos por cómo se llega a esa postura, pero no todos.
 
-| Prueba | Resultado |
-|---|---:|
-| Caídas que generan aviso | 4/4 |
-| Actividades cotidianas sin aviso | 4/4 |
+## Qué muestra la evidencia
 
-Con ocho clips no se calcula un intervalo ni se presenta como recall; solo
-comprueba que la cadena completa funciona en ambos sentidos.
+Las capturas enseñan el contraste en dos clips. La pregunta es si aguanta en 670 eventos. Las cifras vienen de la caché de predicciones a 15 FPS `f2d423dc`, con el peso `models/best.pt` (SHA256 `62BB56EA…855D`) y el perfil habitual `motor_simple_v1`. El manifiesto tiene 670 eventos: 652 binarios (393 caídas y 259 no caídas) y 18 mixtos de urfall que se cuentan aparte.
 
-## Instalación rápida
+| Configuración (652 binarios) | TP | FP | FN | TN | Precisión | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Grupo total en el perfil activo (actual) | 330 | 20 | 63 | 239 | 0,943 | 0,840 |
+| Sin excepción (histórico `bdd6547`) | 359 | 38 | 34 | 221 | 0,904 | 0,913 |
 
-```bash
-cd entrega_v2
+Los 18 mixtos (`urfall__fall-*`) quedan fuera de esa tabla. Hay predicción de caída en 16 de los 18, con un episodio por evento predicho. `fall-03` y `fall-19` quedan sin predicción en ambas variantes. Contarlos dentro de TP o FP inventaría una etiqueta que no tienen.
+
+La comparación que introdujo la excepción SENTADO —medida antes del grupo total— merece un párrafo propio. Desde sentado exigimos descenso de cadera y velocidad de hombro a la vez. Reclinarse en una cama mueve el hombro sin bajar la cadera, y esa diferencia es justo la que separa tumbarse de rodar al suelo. Con la excepción se perdían 7 caídas del replay, cinco de ellas frontales de fallvision donde la cadera apenas baja en la imagen. A cambio desaparecían 6 falsas alarmas, todas en actividades cotidianas de sentarse o acostarse. Mantuvimos la excepción porque en webcam el comportamiento cambió de forma visible: tumbarse despacio en una cama dejó de confirmar caída y quedó solo el aviso de permanencia. Ese precio quedó en la comparativa anterior; el grupo total movió el resultado a la tabla de arriba.
+
+### Y si faltan frames
+
+La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
+
+> [!NOTE]
+> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con el evaluador de replay (hoy archivado en `archive/scripts/evaluar_replay_cache15.py`): `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
+
+- Regular, toda la caché: TP 330 y FP 20.
+- Retener uno de cada dos frames (stride2): TP 318.
+- Descartar el 20 por ciento al azar (random20): TP 322.
+- Retener uno de cada tres frames (stride3): TP 309.
+- Quitar una ventana de un segundo en mitad del evento (burst1s): TP 241. Son 89 TP menos frente al regular.
+
+Un hueco de un segundo supera las tolerancias de hueco de tracking y estabilización, que hoy son de 1000 ms (las de candidata siguen en 750 ms). Por eso el daño no es proporcional al número de frames quitados. Importa dónde cae el hueco y cuánto dura. Esto explica una parte de la diferencia entre vídeo y cámara. Encontramos además que la ruta de cámara web ni siquiera aplicaba la rejilla temporal que el vídeo usa al leer: procesaba cada frame nuevo del lector sin buffer, a la cadencia que marcara el coste de procesar. Ahora la cámara web selecciona con la misma rejilla `_MuestreadorVideo` sobre el sello de captura. Si el procesado va lento no se descarta ningún frame nuevo. Si va rápido, el exceso sobre el objetivo de 15 FPS se recorta igual que en vídeo. La rejilla no crea frames durante un apagón del sensor. Solo ordena la selección cuando hay frames de sobra.
+
+## Qué se le escapa todavía
+
+- Distingue la mayoría de las tumbadas voluntarias de las caídas (239 de 259 no-caídas sin confirmar en el replay; la excepción SENTADO eliminó 6 FP de acostarse en la comparativa que la introdujo), pero una minoría de tumbadas en cama o sofá aún confirma, y la capa de permanencia no distingue superficie por diseño. Con el grupo total, el recall de las caídas desde cama queda en 36/59 en la caché.
+- Puede perder una caída frontal desde sentado si la cadera no baja lo suficiente en la imagen. La permanencia avisa después si la persona queda tumbada e inmóvil.
+- No hay recall de aceptación ni métricas de campo. Todo lo medido es replay sobre train cacheado y verificación en vídeo.
+- Un apagón de captura de más de un segundo puede matar una candidatura antes de confirmarla. Medir cuántos huecos así produce una cámara real exige una sesión física que no se ha hecho.
+- La resolución ya no separa cámara de vídeo (ambas a 1280). Cuánto aporta el encuadre sigue sin medir en igualdad de escenas.
+- El seguimiento tras cruces u oclusiones largas es greedy y puede cambiar la identidad de una persona.
+
+Falta la sesión física para saber cuánto separa el sistema dormir de haberse caído en una habitación real. Hasta entonces, esa respuesta sigue siendo parcial.
+
+### Casos que lo enseñan
+
+Antes de esta entrega dediqué una auditoría a mirar 93 eventos de train a ojo —30 FN, 20 FP, 15 TP, 15 TN, 11 recuperados y 2 fantasmas, elegidos de forma estratificada—. La muestra es in-sample y no poblacional, así que ninguna tasa sale de ahí; lo que sí salió fue la lista ordenada de palancas por evidencia, y la advertencia de que leer conteos del replay como si fueran instantes visuales es un error. Los patrones que confirmó siguen mandando en esta página: el FP dominante es tumbarse voluntariamente en cama o sofá, el segundo es flexión y agachamiento, y aparecen esqueletos fantasma sobre muebles e identidades que se fragmentan justo al caer al suelo. Las tres capturas siguientes están recapturadas hoy desde el manifiesto; cada pie dice qué pasaba antes, qué pasa hoy y si está corregido.
+
+![Visor con una persona flexionada sentada en una silla en le2i_Office_video_23: el banner marca EVALUANDO MOVIMIENTO en candidata, con la postura estabilizada en sentada y sin confirmación](docs/entrega_academica/capturas/manifest_caso_office23_flexion_1280.png)
+
+Esta captura es el caso que me enseñó a desconfiar de una sola etiqueta. En `Office_video_23` la persona está flexionada sobre una silla, sin haberse caído. Antes: con el motor acumulativo archivado este mismo clip llegó a ser un falso positivo confirmado en vivo, y con el motor simplificado anterior quedó en candidata sin confirmar y aun así dejó un aviso de permanencia en el historial. Hoy, recapturada desde el manifiesto, entra en candidata evaluando movimiento en postura sentada (14,8 fps en la captura) y en este instante no confirma ni ha avisado permanencia. No está corregido del todo, porque sigue disparando la candidata al flexionarse; aquel falso positivo confirmado ya no ocurre en esta pasada. La misma imagen, dos motores, dos respuestas: por eso las cifras de cada régimen se cuentan por separado en este documento.
+
+![Visor con una persona de pie en gmdcsa24_Subject_1_Fall_07 y una silla a la izquierda sin esqueleto dibujado, sin candidata](docs/entrega_academica/capturas/manifest_caso_fall07_inicio_1280.png)
+
+La silla que se creía persona (Fall_07), recapturada hoy desde el manifiesto. Antes el esqueleto de la izquierda no era una persona: era la silla, nacida como track con confianza suficiente y dibujada como si alguien estuviera sentado. Hoy, con el filtro anti-fantasmas, la silla queda sin caja ni esqueleto y la persona de pie queda sin candidata (15,4 fps en la captura); el diagnóstico aún lista un segundo track recién nacido, pero sin dibujar sobre la silla. Corregido en el dibujo y en la decisión de este instante.
+
+![Visor con una persona reclinada en una cama en gmdcsa24_Subject_1_ADL_04, sin candidata mientras la permanencia cuenta](docs/entrega_academica/capturas/manifest_caso_adl04_sentado_1280.png)
+
+Sentarse bien no debería parecer una caída (ADL_04), recapturado hoy desde el manifiesto. Antes, en la auditoría original, quedaba candidata a caída y con una confirmación guardada en el historial a los 1,5 s. Hoy la persona se reclina en la cama sin candidata: la permanencia cuenta 1,5/3 s y no confirma (15,6 fps en la captura). Con la activación pareada desde sentado, tumbarse despacio en la cama dejó de confirmar en esta pasada. El desempate de sentado y la excepción SENTADO que comparé en el replay nacen de casos como este.
+
+## Procedencia e historia
+
+Lo de aquí cuenta de dónde salen los datos, el peso y las decisiones. Es historia y contexto, no el régimen operativo de arriba: cada cifra lleva su fecha.
+
+### De dónde vienen los datos
+
+Las métricas no salen de vídeos inventados: salen de una caché de predicciones sobre 670 eventos de train (`data/manifests/splits_v4.csv`), con detecciones de `best.pt` a 1280. Por fuente, los 652 binarios presentes en la caché de train se reparten así (mismo universo que la tabla de Fase 4; el manifiesto completo tiene 2.463 filas con splits no usados aquí, como holdout y test_real):
+
+| Fuente | Eventos binarios | Qué es |
+|---|---:|---|
+| FallVision | 321 | Caídas y actividades cotidianas en vídeo |
+| MCFD | 120 | Cámaras múltiples en sala (todas las cámaras de un chute van al mismo split) |
+| Le2i | 107 | Caídas escenificadas en cuatro escenarios (hogar, cafetería, oficina, aula); [página oficial UBFC/ImViA](https://search-data.ubfc.fr/imvia/FR-13002091000019-2024-04-09_Fall-Detection-Dataset.html) |
+| GMDCSA24 | 75 | Caídas y ADL de sujetos grabados en sala |
+| URFall | 23 (+18 mixtos) | Secuencias de la Universidad de Rzeszów; [página oficial](https://fenix.ur.edu.pl/mkepski/ds/uf.html) |
+| EDF | 6 | Escenas de caída del conjunto EDF |
+
+El reparto es por evento completo, nunca por fotograma: si las cámaras de un mismo chute cayeran en splits distintos, el modelo vería en train casi el mismo vídeo que en val. Los 18 mixtos de URFall quedan fuera de las métricas binarias porque su etiqueta no es defendible como caída o no-caída sin inventarla. Cuatro eventos Le2i de train no tienen predicción en esta caché y quedan fuera de los 652.
+
+Dos fuentes del manifiesto no entran en este universo: OmniSyn (554 filas sintéticas en train) quedó fuera del entrenamiento lr001 aunque el fine-tune n640 anterior sí lo usó, y OOPS solo aparece en `test_real` (818 eventos), reservado y no usado para ajustar nada aquí. Su partición prospectiva `sala_v2` (calibration/acceptance/shadow) no tiene sesiones todavía, y por eso no hay recall de aceptación que citar.
+
+### El peso y las etiquetas
+
+Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también la primera que tuve que aparcar. Y son tres piezas distintas que al principio yo mismo mezclaba:
+
+| Pieza | Qué fue | ¿Entró en esta entrega? |
+|---|---|---|
+| `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
+| Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
+| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` |
+
+En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo.
+
+La comparativa medida entre ambos especializados (Fase 4, S24) se hizo a 8 FPS, con conf 0,25 y el motor de sombra congelado: el definitivo obtuvo 341 TP/58 FP frente a 352/60 del provisional, con la pérdida concentrada en FallVision. En permanencia bilateral empató a ruido (194 frente a 193 alertas sobre el conjunto fijo anterior, una falsa menos). La única mejora localizable fue de seguimiento: los frames con fantasma en Fall_07 bajaron de 37/41 a 24/41. Es una comparación histórica entre dos modelos especializados, no el régimen actual a 15 FPS.
+
+![Métricas del run n1280_split_v4_lr001_final: precisión, recall y mAP de caja y de pose estabilizándose hacia la época 35](docs/readme-assets/entreno_metricas_recorte.png)
+
+Recorte de métricas del run (precisión, recall y mAP50/mAP50-95 de caja y de pose; el `results.png` completo queda en el run local). La validación de pose cierra con mAP50 ≈ 0,94. Que el modelo entrene bien no garantiza que detecte mejor en el motor: la comparativa de arriba lo demuestra en sentido contrario. La lección que me quedó es de método, no de modelo: un peso sin procedencia medida es una anécdota, no un resultado.
+
+#### De dónde salen las etiquetas (y qué no fue destilación)
+
+El nano no se destiló con la pérdida oficial de Ultralytics. En los tres cuadernos de entrenamiento `distill_model` quedó apagada (`None`; el `args.yaml` del run canónico también dice `null`), y el propio cuaderno deja escrita la decisión: sin verificarla en precisión, no se activaba. Lo que sí transfirió conocimiento del profesor fueron las etiquetas: el `yolo26l-pose` grande generó los keypoints de entrenamiento (`data/keypoints_l1280_split_v4/`, script en `scripts/procedencia/extraer_keypoints.py`) y el nano a 1280 se ajustó contra ellas en el reparto `split_v4`.
+
+```mermaid
+graph LR
+    A["yolo26l-pose<br/>profesor"] --> B["keypoints_l1280<br/>etiquetas de entrenamiento"]
+    B --> C["yolo26n-pose @1280<br/>alumno (best.pt)"]
+```
+
+Dicho en corto: destilación por etiquetas del profesor, no por pérdida de destilación. La mejora afirmable es especialización en el dominio y en la partición, no una ganancia atribuible a `distill_model`, que nunca se activó.
+
+### Cómo llegué hasta aquí
+
+Este repositorio guarda tres capas recientes que conviene no mezclar. La primera es el motor acumulativo: la campaña H6 llevó el replay a 15 FPS y dejó una baseline congelada (tag `motor-acumulativo-v1`). La segunda es el motor simplificado (`motor_simple_v1`, rama `feature/motor-simplificado`): la misma observación y el mismo tracking, pero un núcleo de reglas mucho más pequeño que discutir y mantener. La tercera es la entrega académica de coherencia cámara-vídeo: una única rejilla temporal para cámara y vídeo, la verificación en vivo T11 con Playwright y CUDA, y la animación de portada de esta misma página.
+
+Antes de esas tres capas hubo una etapa larga de laboratorio (S27–S67) en la que probé mecanismos y la mayoría no pasó su puerta. Todo se midió a 8 FPS sobre las cachés de la época; el régimen actual a 15 FPS está en la caja de evidencia:
+
+- **Duplicados (S53–S55):** agrupación de detecciones cableada pero apagada por defecto. Solapamientos −33 %, 0 TP perdidos en C2.
+- **Flexión (S54):** negativa. El mejor punto perdía 7 TP por eliminar 3 FP.
+- **Superficies (S58):** mecanismo completado sin calibrar. Faltaba la sesión física para validarlo.
+- **ML y secuenciales (S59–S63):** ranking MIL estable; GRU, TCN y fusión negativos para utilidad conjunta en ambas particiones.
+- **Robustez (S64):** sin adopción. La degradación sub-4/burst seguía perdiendo observaciones.
+
+El cierre de esa etapa dejó dos cosas claras. La primera es de alcance: todo se midió sobre la caché de train con el YOLO entrenado en ese mismo reparto, sin validación independiente, y las dos pruebas que faltaban —webcam física y validación reservada— quedaron expresamente sin ejecutar. La segunda es de método: ninguno de esos mecanismos entró en el motor simplificado sin pasar antes una puerta medida en ambas particiones.
+
+Antes de simplificar el motor me obligué a revisar si los cuellos de botella eran del motor o de mi experimento. La revisión, sobre la etapa histórica a 8 FPS, estimó que un 40 % del aparente plateau era pérdida de información en la representación (resumir cada ventana en estadísticos agregados, sin coordenadas articulares) y un 60 % era experimento y evidencia (pilotos secuenciales sin normalizar por fold, pocas épocas, métricas que contaban episodios duplicados: 577 episodios totales con 163 redundantes). También dejaba una propuesta honesta y barata —una auditoría de exposición con permutación y bootstrap sobre scores ya guardados, sin entrenar nada— que quedó **propuesta, no ejecutada** en esta entrega. Por eso el motor que queda aquí es más pequeño que el acumulativo.
+
+> La revisión me enseñó a sospechar primero de mi tabla de resultados y después del detector.
+
+Lo cerré también a la cadencia actual, como experimento nuevo y separado de los veredictos a 8 FPS: re-ejecuté MIL y la GRU a 15 FPS con el motor de entonces, y la mejor mediana MIL se quedó en 332 TP con 32 FP frente a los 352 del motor de entonces (el actual, con el grupo total, marca 330), y la GRU ordenó 115 TP en G1 y 68 en G2 en el mismo presupuesto. Ni con el umbral optimista superan al motor. Comparé también un clasificador GRU como puerta previa al motor, en la campaña H6: no superó a su referencia en la comparación reportada y el piloto se cerró sin ampliarlo. Y subir la cadencia de 8 a 15 FPS ganó detecciones, sí, pero también falsas alarmas, hasta el punto de no promover ningún perfil nuevo solo por subir la frecuencia. Aprender a no incorporar lo que no pasa su puerta me ahorró más trabajo del que parece.
+
+![Comparativa MIL pareada: círculos = medianas publicadas a 8 FPS, puntos = extensión a 15 FPS, por familia y partición; casi todos los deltas son negativos](docs/readme-assets/mil15_puntos.png)
+
+*Extensión a 15 FPS frente a lo publicado a 8 FPS, por familia y partición.*
+
+## Pruébalo
+
+Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor y la inferencia.
+
+```bat
 python -m venv .venv
-./.venv/Scripts/python.exe -m pip install .
-./.venv/Scripts/python.exe -B -m unittest discover -s tests -p 'test_*.py' -v
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
-La suite y la demo no necesitan GPU, cámara ni red. `camera` y `bench` sí
-necesitan los pesos locales; no hay nada que calibrar antes de arrancar.
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de cámara del móvil; el resto de variantes se archivó.
 
-## Comandos
+| Lanzador | Qué abre | Perfil | imgsz |
+|---|---|---|---:|
+| `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
+| `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
 
-```bash
-# Preflight: no abre cámara; verifica perfil y pesos.
-./.venv/Scripts/python.exe -m entrega_v2 doctor \
-  --profile configs/s1280.json \
-  --weights <ruta-a-yolo26s-pose.pt>
+Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
-# Demo sintética: temporizador real sobre una traza, sin hardware.
-./.venv/Scripts/python.exe -m entrega_v2 demo --trace tests/fixtures/floor_120s.jsonl
-
-# Modo sombra con la IP Webcam, escribiendo avisos evaluables.
-PYTHONPATH=src ./.venv/Scripts/python.exe -B -m entrega_v2 camera \
-  --profile configs/s1280.json \
-  --weights <ruta-a-yolo26s-pose.pt> \
-  --camera-url http://192.168.1.139:8080/video \
-  --session-id prueba-01 \
-  --events-out work/avisos/prueba-01.json
-
-# Rendimiento real: cadencia, descartes y p95.
-PYTHONPATH=src ./.venv/Scripts/python.exe -B -m entrega_v2 bench \
-  --profile configs/s1280.json \
-  --weights <ruta-a-yolo26s-pose.pt> \
-  --camera-url http://192.168.1.139:8080/video \
-  --duration-s 120 --output work/bench/prueba-01.txt
-
-# Evaluación offline de una sesión anotada.
-./.venv/Scripts/python.exe -m entrega_v2 evaluate \
-  --inventory <inventario.json> --annotations <anotaciones.json> \
-  --events <avisos.json> --output <informe-nuevo.json>
-```
-
-`camera` y `bench` validan el perfil y el hash de los pesos **antes** de abrir
-la cámara. `camera`, `bench` y `evaluate` no sobrescriben ficheros. No se
-descargan pesos ni se instala nada desde el runtime.
-
-## Prueba rápida: cámara y vídeos en bucle
-
-Dos lanzadores independientes para ver la cadena funcionando en cualquier
-sala, sin adaptar nada. Usan umbrales provisionales (3 s de permanencia por
-defecto, para que los clips cortos lleguen a avisar) y el fotograma completo
-como suelo; no son el runtime evaluado ni producen cifras de recall.
+También puedes lanzar el visor a mano:
 
 ```bat
-cd C:\Users\mikel\Documents\pose-fall-monitor\entrega_v2
-
-REM Cámara IP Webcam (ventana con cajas, keypoints, estado y avisos)
-C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe scripts\probar_camara.py ^
-  --pesos models\pesos\yolo26s-pose.pt ^
-  --url http://192.168.1.139:8080/video
-
-REM Cámara local por índice
-C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe scripts\probar_camara.py ^
-  --pesos models\pesos\yolo26s-pose.pt --indice 0
-
-REM Los ocho clips de assets/videos, en bucle hasta pulsar 'q'
-C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe scripts\probar_videos.py ^
-  --pesos models\pesos\yolo26s-pose.pt
-
-REM Un vídeo concreto y umbral corto para ver un aviso rápido
-C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe scripts\probar_videos.py ^
-  assets\videos\gmdsca24_s3_fall_05.mp4 ^
-  --pesos models\pesos\yolo26s-pose.pt --vueltas 1
+python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt ^
+  --dispositivo cuda --perfil motor_simple_v1 --conf 0.10 --imgsz 1280 ^
+  --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-Si el equipo no tiene CUDA disponible, añadir `--dispositivo cpu`. Con `q` o
-ESC se cierra la ventana. `--sin-ventana` permite probar sin pantalla. Los
-clips y su procedencia están en `assets/videos/README.md`.
+`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
 
-### Visor web local
 
-La misma prueba, pero con la interfaz en el navegador: vídeo anotado, estado,
-avisos y botones **Anterior / Pausa / Siguiente**. Cada clip se repite en
-bucle; al rebobinar se reinicia la sesión, así que el estado vuelve a IDLE y
-el aviso puede repetirse. Por defecto solo escucha en `127.0.0.1` y no expone
-archivos.
+El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree.
 
-```bat
-cd C:\Users\mikel\Documents\pose-fall-monitor\entrega_v2
-C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe scripts\probar_web.py ^
-  --pesos models\pesos\yolo26s-pose.pt --puerto 8765 --abrir
-```
+## Referencia
 
-Abre <http://127.0.0.1:8765/>. Teclas: flecha izquierda anterior, flecha
-derecha siguiente, espacio pausa. `Ctrl+C` en la consola detiene el servidor.
-Si el puerto está ocupado, cambia `--puerto`.
-
-Cuando salta un aviso aparece una tarjeta con **Sí, es caída** y **Falsa
-alarma**. El veredicto se guarda en memoria, junto al segundo de vídeo y el
-estado, y se ve en el «Registro de avisos» y en los contadores de la cabecera
-(confirmadas, falsas, sin juzgar). Nunca se escribe en disco. Las alertas se
-pueden volver a juzgar mientras el visor siga abierto.
-
-### Visor en red local
-
-Para abrirlo desde el móvil u otro equipo de la misma red, usa el lanzador de
-doble clic `lanzadores\probar_web_red.bat`. Publica el servidor en `0.0.0.0` y
-abre la IP de **este** equipo, que detecta solo al arrancar. Solo hay que
-elegir el puerto en `lanzadores\config_red.txt`:
-
-```text
-PUERTO=8080
-```
-
-La IP no se escribe a mano a propósito. Antes había un `IP=` y fue la causa de
-un fallo real: apuntaba al móvil con IP Webcam y el navegador abría la página
-del teléfono en vez del visor.
-Los lanzadores prueban `%PYTHON%`, el entorno `pia-gpu`, el `.venv` del paquete y
-el `python` del PATH, y se quedan con el primero que pueda importar
-`ultralytics`; si ninguno sirve, avisan y paran en vez de fallar a medias. La
-primera vez Windows
-puede pedir permiso de firewall: hay que aceptar la red privada. El visor no
-tiene autenticación; úsalo solo en una red de confianza.
-
-### Visor web con la cámara del móvil
-
-`lanzadores\probar_web_camara.bat` hace lo mismo con la cámara de IP Webcam en
-vez de con los clips: abre la URL del móvil, dibuja la pose y publica el
-resultado en `http://<IP del PC>:8090/`, así que también se ve desde el propio
-móvil. La app tiene que estar en «Start server» y en la misma wifi que el PC.
-
-La configuración vive en `lanzadores\config_camara.txt`:
-
-```text
-MOVIL=192.168.1.139
-PUERTO_MOVIL=8080
-PUERTO_VISOR=8090
-```
-
-`MOVIL` es la «IPv4 address» que muestra la app. Si se deja vacío, el lanzador
-la pregunta cada vez; si el router le da otra, cambia solo esa línea. Con cámara se ocultan la lista y los botones de
-navegación, porque no hay clips que recorrer. Si el móvil deja de entregar
-fotogramas, el visor reintenta y reabre la conexión en vez de quedarse helado.
-
-También se puede hacer a mano:
-
-```bat
-REM Clips, accesible desde otros equipos; --abrir-en-red detecta la IP del PC
-python scripts\probar_web.py ^
-  --pesos models\pesos\yolo26s-pose.pt ^
-  --host 0.0.0.0 --puerto 8765 --abrir --abrir-en-red
-
-REM La cámara del móvil, sin pasar por los lanzadores
-python scripts\probar_web.py ^
-  --pesos models\pesos\yolo26s-pose.pt ^
-  --camara http://192.168.1.139:8080/video ^
-  --host 0.0.0.0 --puerto 8090 --abrir --abrir-en-red
-```
-
-## Una sola regla para cualquier sala
-
-Todo el fotograma es suelo y los umbrales son los mismos en todas las
-habitaciones. La detección se apoya en la postura (ángulo del tronco y
-aspecto de la caja), que no depende de la resolución ni de dónde esté la
-cama: por eso `camera` y `bench` arrancan con `configs/s1280.json` sin marcar
-polígonos ni grabar una sesión guiada.
-
-El precio es que una persona tumbada en una **cama o sofá** también cuenta
-como suelo. Es una decisión consciente: la alternativa medida en OmniFall fue
-peor (al vetar el mueble se perdían más caídas reales que falsas alarmas).
-
-## Decisiones
-
-- **Pesos:** `yolo26s-pose.pt` preentrenado, `imgsz=1280`, `conf=0.25`,
-  `kconf=0.5`, lote 1. `entrega_v2` no entrena ningún modelo.
-- **Sin entrenamiento.** El TFG mide observación, sensibilidad de permanencia,
-  falsas alarmas, cobertura y demora por separado.
-- **Una sola decisión** (pesos, umbrales y temporizador) compartida entre
-  habitaciones, sin calibración por sala: el suelo es el fotograma completo.
-- **Cama/sofá:** cuentan como suelo. Vetar el mueble se midió y se descartó
-  porque también silenciaba caídas reales; el solape de la caja con el mueble
-  no veta un aviso.
-- **Tres particiones:** `calibration`, `acceptance` y `shadow`. No se abre
-  `test`, `holdout` ni `test_real`.
-
-## Límites conocidos
-
-- El zoom, la luz o los muebles cambian el aspecto de la escena y no hay
-  nada que avise de ello: no existe calibración que revalidar.
-- El suelo es todo el fotograma: una cama o un sofá en el encuadre pueden
-  producir falsos positivos.
-- No hay recall de aceptación de `entrega_v2`: requiere sesiones de `sala_v2`
-  que todavía no existen. Las cifras históricas de otros splits no lo sustituyen.
-- Sin cámara real no hay medición de latencia de captura ni de apertura del
-  stream; solo de software.
-- Sin sesiones independientes no hay recall de aceptación; sin permiso no hay
-  evidencia de sombra.
-- Una primera prueba en casa demuestra funcionamiento, no generalización.
-
-## Qué hay en el paquete
+### Estructura del repo
 
 ```
-entrega_v2/
-  src/
-    entrega_v2/     runtime (no importa nada de fuera del paquete)
-      reglas/       motor: postura.py (estado) y permanencia.py (aviso)
-    LEEME.md        mapa de cada módulo del runtime
-  scripts/          visores de cámara, vídeos y web
-    procedencia/    los dos scripts que generaron los keypoints (copias)
-  lanzadores/       probar_web.bat, probar_web_red.bat, probar_web_camara.bat
-                    y sus config_red.txt / config_camara.txt
-  configs/          perfiles de ejecución (s1280 y demo sintética)
-  models/
-    pesos/          yolo26s-pose.pt (runtime) y yolo26l-pose.pt (etiquetas)
-    yolo26n-pose.pt peso base del cuaderno
-  data/             manifiestos, keypoints (22 MB) y dataset (4,5 GB)
-  notebooks/        cuaderno de entrenamiento
-  assets/videos/    los ocho clips de la prueba
-  tests/            suite y fixtures
-  docs/             documentación del producto
-  archive/          staging local: docs retirados, copias citadas y artefactos
-                    (no se entrega)
-  NOTICE.md         avisos de licencia
+src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada)
+  reglas/               motor_simple, motor_sombra, filtro_estatico,
+                        postura y permanencia
+scripts/                probar_web.py, visor_comun.py
+                        y motor_prueba.py con los perfiles
+lanzadores/             BAT de doble clic y config_camara.txt
+configs/                motor_simple_v1_experimental.json (único perfil activo)
+docs/entrega_academica/ capturas y animación de entrega
+docs/readme-assets/     capturas del repositorio original que ilustran
+                        los casos límite de este README
+data/manifests/         manifiestos de eventos y splits
+models/                 LEEME y peso local, no versionado
+assets/web/             página del visor
+pyproject.toml          paquete sin dependencias declaradas; el
+                        entorno del visor vive en requirements.txt
 ```
 
-### Qué no se entrega
+### Documentación
 
-Se queda fuera del zip y se puede regenerar: `.venv/`, `build/`, `dist/`,
-`src/*.egg-info/`, `__pycache__/`, `runs/` y `notebooks/mlflow.db` (los crea el
-cuaderno al entrenar). `archive/` es un cajón local para lo retirado, con su
-motivo en `archive/LEEME.md`: no forma parte del paquete.
-
-`frozen/` es lo único que queda fuera, y el cuaderno lo exige como carpeta
-hermana antes de arrancar. El dataset ya copiado en `data/pose_split_v4` (4,5 GB)
-viaja dentro, así que `frozen/` no se lee mientras el dataset esté completo: de
-ahí solo se reconstruiría si faltase. Ver [data/LEEME.md](data/LEEME.md) y
-[models/LEEME.md](models/LEEME.md).
-
-## Documentación
-
-1. [Contrato funcional](docs/SPEC.md).
-2. [Protocolo de evaluación](docs/EVALUACION.md), incluido el formato de avisos.
-3. [Modelos y origen de los pesos](docs/MODELOS.md).
-4. [Fuentes y reutilización](docs/FUENTES.md).
-5. [Cumplimiento del enunciado del reto](docs/CUMPLIMIENTO_RETO.md).
-6. [Plan por fases para cumplir el reto](docs/PLAN_CUMPLIMIENTO_RETO.md).
-7. [Definición operativa de caída](docs/DEFINICION_CAIDA.md).
-8. [Guion de defensa de 12 minutos](docs/GUION_DEFENSA.md).
-9. [Notebook para entrenar pose con splits_v4](notebooks/entrenar_pose_split_v4_estandar.ipynb).
-
-Los planes y análisis retirados del paquete están en `archive/docs/`, con su
-motivo en `archive/LEEME.md`.
-
-## Pendiente de cierre (borrar al entregar)
-
-Lista para el autor, no para el lector del paquete. Se elimina cuando esté hecho.
-
-- [ ] **Renombrar la carpeta a `pose-fall` cuando acabe el entrenamiento** (no
-      antes: el cuaderno tiene resuelta la ruta y escribe `runs/`). Después:
-      reescribir `data/pose_split_v4/data*.yaml`, borrar `labels/*.cache`
-      (guardan rutas absolutas) y revisar las menciones de ruta en este README,
-      `docs/`, `scripts/` y `src/LEEME.md`.
-- [ ] Oleada B: mover `runs/` y `notebooks/mlflow.db` a `archive/generados/` y
-      reinstalar el entorno (`.venv` aún tiene la copia anterior a `reglas/`).
-- [ ] Generar el zip sin `.venv/`, `runs/`, `archive/`, `notebooks/mlflow.db` ni
-      `__pycache__/`.
-- [ ] `docs/DEFINICION_CAIDA.md` §2: la lista numerada salta del 3 al 5.
+- [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
+- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay hoy archivado (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
+- `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
+- `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.

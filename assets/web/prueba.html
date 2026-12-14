@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>entrega_v2 · prueba con vídeos</title>
+<link rel="icon" href="data:,">
+<title>fallmonitor · prueba con vídeos</title>
 <style>
   :root {
     --fondo: #0f1115;
@@ -15,24 +16,34 @@
     --verde: #37d67a;
     --rojo: #ff5c5c;
     --amarillo: #f5c542;
+    --naranja: #ff9f45;
     --gris: #8b95a7;
     --acento: #4c8dff;
   }
   * { box-sizing: border-box; }
+  /* El atributo hidden debe mandar sobre los display:flex de las tarjetas y
+     del pie: sin esto, la tarjeta de aviso pendiente seguía visible con el
+     texto del aviso anterior aunque el JS la marcara como oculta. */
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     background: var(--fondo);
     color: var(--texto);
     font-family: "Segoe UI", system-ui, sans-serif;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    overflow: hidden;
   }
   header {
     display: flex;
     align-items: baseline;
     gap: 16px;
-    padding: 18px 24px;
+    padding: 10px 18px;
     border-bottom: 1px solid var(--borde);
+    flex-wrap: wrap;
   }
-  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 650; }
   header .nota { color: var(--suave); font-size: 13px; }
   .aviso {
     margin-left: auto;
@@ -42,13 +53,23 @@
     color: var(--amarillo);
     font-size: 12px;
   }
+  /* Rejilla principal: vídeo | diagnóstico | lista (sin scroll global de página). */
   main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 16px;
-    padding: 16px 24px;
-    max-width: 1500px;
-    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px) 310px;
+    gap: 12px;
+    padding: 12px 16px;
+    min-height: 0;
+    max-width: none;
+  }
+  @media (max-width: 1500px) {
+    main { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) auto; }
+    aside.panel { grid-column: 1 / -1; max-height: 210px; }
+  }
+  @media (max-width: 980px) {
+    body { height: auto; overflow: auto; }
+    main { grid-template-columns: 1fr; grid-template-rows: none; }
+    .columna { overflow: visible; }
   }
   .panel {
     background: var(--panel);
@@ -56,12 +77,13 @@
     border-radius: 12px;
     overflow: hidden;
   }
+  .columna { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
   .pantalla {
     background: #000;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 320px;
+    min-height: 200px;
   }
   /* La relación de aspecto la fija el JS con el tamaño real del clip:
      el stream MJPEG no siempre comunica su tamaño intrínseco al navegador. */
@@ -72,12 +94,13 @@
     aspect-ratio: 16 / 9;
     object-fit: contain;
     background: #000;
+    max-height: calc(100vh - 380px);
   }
   .barra {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px;
+    gap: 10px;
+    padding: 10px 12px;
     border-top: 1px solid var(--borde);
     flex-wrap: wrap;
   }
@@ -86,19 +109,28 @@
     color: var(--texto);
     border: 1px solid var(--borde);
     border-radius: 8px;
-    padding: 9px 14px;
+    padding: 8px 13px;
     font-size: 14px;
     cursor: pointer;
   }
   button:hover { border-color: var(--acento); }
   button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  /* Narración del episodio: la primera línea de lectura, en castellano claro. */
+  .narracion {
+    padding: 10px 14px;
+    border-top: 1px solid var(--borde);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .narracion.alerta { color: #ffb4ab; background: rgba(255, 92, 92, 0.08); }
+  .narracion.candidata { color: #ffd97a; background: rgba(245, 197, 66, 0.07); }
   .estado {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border-top: 1px solid var(--borde);
-    font-size: 14px;
+    font-size: 13px;
     flex-wrap: wrap;
   }
   .pastilla {
@@ -109,17 +141,21 @@
     background: var(--gris);
     color: #0b0d11;
   }
-  .pastilla.FLOOR { background: var(--rojo); color: #fff; }
+  .pastilla.FLOOR { background: var(--verde); color: #0b0d11; }
   .pastilla.CLEAR_UPRIGHT { background: var(--verde); }
-  .pastilla.CLEAR_OTHER { background: var(--amarillo); }
+  .pastilla.CLEAR_OTHER { background: var(--verde); }
   .pastilla.UNKNOWN { background: var(--gris); }
-  .pastilla.ALERTED { background: var(--rojo); color: #fff; }
+  .pastilla.ALERTED { background: var(--naranja); color: #0b0d11; }
+  .pastilla.CANDIDATE { background: var(--amarillo); }
+  .pastilla.CONFIRMED { background: var(--rojo); color: #fff; }
+  .pastilla.NORMAL { background: var(--verde); }
   .dato { color: var(--suave); }
-  .dato b { color: var(--texto); font-weight: 600; }
-  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 16px 16px 8px; }
+  .dato b { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dato .sub { font-size: 11px; }
+  aside h2, .col-titulo { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 14px 16px 8px; }
   #lista { list-style: none; margin: 0; padding: 0 8px 8px; }
   #lista li {
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-radius: 8px;
     cursor: pointer;
     font-size: 13px;
@@ -131,7 +167,7 @@
   #lista li:hover { background: var(--panel-2); color: var(--texto); }
   #lista li.activo { background: var(--panel-2); color: var(--texto); border-left: 3px solid var(--acento); }
   .num { color: var(--gris); font-variant-numeric: tabular-nums; }
-  .error { color: var(--rojo); padding: 0 16px 16px; font-size: 13px; }
+  .error { color: var(--rojo); padding: 0 16px 12px; font-size: 13px; }
   .tarjeta-alerta {
     margin: 0 16px 12px;
     padding: 12px 14px;
@@ -156,8 +192,8 @@
   }
   .tarjeta-alerta button.si { border-color: var(--verde); color: var(--verde); }
   .tarjeta-alerta button.no { border-color: var(--rojo); color: var(--rojo); }
-  /* Aviso inmediato de suelo: no es una caída, solo informa de que la
-     persona está en el suelo y cuánto falta para confirmarla. */
+  /* Aviso inmediato de horizontal: no es una caída ni prueba de suelo;
+     solo informa de la persistencia horizontal y cuánto falta para confirmarla. */
   .tarjeta-suelo {
     margin: 0 16px 12px;
     padding: 12px 14px;
@@ -186,79 +222,244 @@
     background: var(--amarillo);
   }
   .registro { list-style: none; margin: 0; padding: 0 8px 8px; font-size: 12px; color: var(--suave); }
-  .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; }
+  .registro li { padding: 4px 6px; display: flex; gap: 8px; justify-content: space-between; cursor: pointer; border-radius: 6px; }
+  .registro li:hover { background: var(--panel-2); color: var(--texto); }
+  .diagnostico {
+    margin: 0 0 4px;
+    padding: 12px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--panel-2);
+    font: 12px/1.5 ui-monospace, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--suave);
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  details.tecnico { margin: 0 16px 16px; }
+  details.tecnico summary { cursor: pointer; color: var(--suave); font-size: 13px; padding: 6px 0; }
+  details.tecnico summary:hover { color: var(--texto); }
+  .resumen-diagnostico {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--borde);
+  }
+  .resumen-diagnostico > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    background: var(--panel-2);
+  }
+  .resumen-diagnostico small {
+    color: var(--suave);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+  .resumen-diagnostico strong { font-size: 16px; }
+  .resumen-diagnostico .razon { color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
+  .tracks-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+    margin: 0 16px 16px;
+  }
+  .track-card {
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--borde);
+    border-left: 3px solid var(--suave);
+    border-radius: 6px;
+    background: var(--panel-2);
+  }
+  .track-card[data-status="CANDIDATE"] { border-left-color: var(--amarillo); }
+  .track-card[data-status="CONFIRMED"] { border-left-color: var(--rojo); }
+  .track-card header { display: flex; justify-content: space-between; gap: 8px; }
+  .track-card strong { font-size: 14px; }
+  .track-card p { margin: 4px 0 0; color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
+  .nota-diagnostico {
+    margin: 0 16px 16px;
+    padding: 10px 12px;
+    color: var(--suave);
+    font-size: 12px;
+    line-height: 1.5;
+  }
   .marca {
     border-radius: 999px;
     padding: 1px 8px;
     font-size: 11px;
     border: 1px solid var(--borde);
   }
+  #lista li .sub { display:block; font-size:11px; color: var(--suave); margin-left:28px; }
   .marca.caida { color: var(--verde); border-color: var(--verde); }
   .marca.falsa { color: var(--rojo); border-color: var(--rojo); }
-  footer { color: var(--suave); font-size: 12px; padding: 0 24px 24px; max-width: 1500px; margin: 0 auto; }
-  @media (max-width: 900px) {
-    main { grid-template-columns: 1fr; }
+  /* Línea temporal inferior: posición y salto hacia adelante por pasos (sin endpoint nuevo). */
+  #tl-pie {
+    border-top: 1px solid var(--borde);
+    background: var(--panel);
+    padding: 8px 16px 4px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
+  #tl-pie input[type="range"] { flex: 1; accent-color: var(--acento); }
+  #tl-fotograma { font-size: 13px; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #tl-aviso { font-size: 11px; color: var(--suave); white-space: nowrap; }
+  footer { color: var(--suave); font-size: 12px; padding: 4px 24px 10px; }
+  /* Banner de estado ACTUAL (un solo estado, sincronizado con el fotograma) */
+  .banner-estado { display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    border-radius: 10px; border: 3px solid var(--borde); background: #2a2f36; }
+  .banner-estado .banner-icono { font-size: 34px; line-height: 1; }
+  .banner-estado strong { display: block; font-size: 26px; letter-spacing: .04em; }
+  .banner-estado .banner-sub { display: block; font-size: 14px; opacity: .92; margin-top: 2px; }
+  .banner-estado .banner-postura { margin-left: auto; font-size: 19px; font-weight: 700;
+    white-space: nowrap; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.12); }
+  .banner-estado.caida { background: #a31616; border-color: #ff6b5e; color: #fff; }
+  .banner-estado.evaluando { background: #6b5a00; border-color: #f5c542; color: #fff9e0; }
+  .banner-estado.permanencia { background: #8a5a00; border-color: #ffb02e; color: #fff3e0; }
+  .banner-estado.sin-caida { background: #14532d; border-color: #34d399; color: #eafff3; }
+  .banner-estado.sin-evidencia { background: #3a3f47; border-color: #8a93a1; color: #e8ecf1; }
+  .leyenda-niveles { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px;
+    border-top: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
+  .leyenda-niveles .nivel::before { content: "●"; margin-right: 5px; }
+  .leyenda-niveles .nivel-verde::before { color: var(--verde); }
+  .leyenda-niveles .nivel-amarillo::before { color: var(--amarillo); }
+  .leyenda-niveles .nivel-naranja::before { color: var(--naranja); }
+  .leyenda-niveles .nivel-rojo::before { color: var(--rojo); }
+  .leyenda-niveles .nivel-gris::before { color: var(--gris); }
+  .chips-estado { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 999px;
+    border: 2px solid var(--borde); background: var(--panel); color: var(--texto); }
+  .chip.alerta-permanencia { background: #8a5a00; border-color: #ffb02e; color: #fff; }
+  .chip.recuperado { background: #14532d; border-color: #34d399; color: #eafff3; }
+  .chip.problema { background: #5b2333; border-color: #fb7185; color: #ffe4e6; }
+  .tarjeta-alerta { border-style: dashed; opacity: .88; }
 </style>
 </head>
 <body>
 <header>
   <h1>Prueba con vídeos</h1>
-  <span class="nota">pose + estado + temporizador</span>
+  <span class="nota">pose + reglas en sombra + permanencia</span>
   <span class="aviso" id="umbral">umbral provisional</span>
 </header>
 
 <main>
-  <section class="panel">
+  <section class="panel columna">
     <div class="pantalla">
       <img id="directo" src="/video_feed" alt="Aún no llega el vídeo: recarga con Ctrl+F5 y asegúrate de que la dirección empieza por http://">
     </div>
+    <div class="banner-estado sin-evidencia" id="banner-estado" role="status">
+      <span class="banner-icono" id="banner-icono">⚪</span>
+      <div>
+        <strong id="banner-titulo">Sin evidencia suficiente</strong>
+        <span class="banner-sub" id="banner-sub">Esperando detección…</span>
+      </div>
+      <span class="banner-postura" id="banner-postura">❓ Postura desconocida</span>
+    </div>
+    <div class="chips-estado" aria-live="polite">
+      <span class="chip" id="chip-permanencia">⏱ Permanencia: 0,0 s</span>
+      <span class="chip" id="chip-seguimiento">Seguimiento: —</span>
+      <span class="chip recuperado" id="chip-recuperacion" hidden>✓ Se recuperó (ya no está en el suelo)</span>
+    </div>
+    <div class="leyenda-niveles" aria-label="Leyenda de niveles de alerta">
+      <span class="nivel nivel-verde">Sin caída</span>
+      <span class="nivel nivel-amarillo">Evaluando movimiento</span>
+      <span class="nivel nivel-naranja">Permanencia sin caída confirmada</span>
+      <span class="nivel nivel-rojo">Caída confirmada</span>
+      <span class="nivel nivel-gris">Sin evidencia fiable</span>
+    </div>
+    <div class="narracion" id="narracion" aria-live="polite">Esperando el primer fotograma…</div>
     <div class="barra">
       <button id="anterior" title="Vídeo anterior (flecha izquierda)">◀ Anterior</button>
       <button id="pausa" title="Pausar o reanudar (espacio)">Pausar</button>
+      <button id="paso-siguiente" title="Avanzar un fotograma (.)">Fotograma ▶</button>
+      <button id="paso-x10" title="Avanzar 10 fotogramas">×10</button>
       <button id="siguiente" class="principal" title="Vídeo siguiente (flecha derecha)">Siguiente ▶</button>
       <span class="dato" id="nombre"></span>
     </div>
     <div class="estado" aria-live="polite">
       <span class="pastilla" id="pastilla">—</span>
-      <span class="dato">acreditado: <b id="acreditado">0.0 s</b></span>
-      <span class="dato">avisos: <b id="avisos">0</b></span>
-      <span class="dato">confirmadas: <b id="confirmadas">0</b></span>
-      <span class="dato">falsas: <b id="falsas">0</b></span>
-      <span class="dato">sin juzgar: <b id="pendientes">0</b></span>
-      <span class="dato">proceso: <b id="fps">0.0 fps</b></span>
+      <span class="dato" title="Segundos acreditados en suelo (permanencia)">acreditado: <b id="acreditado">0.0 s</b></span>
+      <span class="dato" title="Avisos emitidos en este vídeo">avisos: <b id="avisos">0</b></span>
+      <span class="dato" title="Avisos juzgados como caída real">juzgadas caída: <b id="confirmadas">0</b></span>
+      <span class="dato" title="Avisos juzgados como falsa alarma">juzgadas falsa: <b id="falsas">0</b></span>
+      <span class="dato" title="Avisos aún sin juzgar">sin juzgar: <b id="pendientes">0</b></span>
+      <span class="dato" title="Fotogramas procesados por segundo">proceso: <b id="fps">0.0 fps</b></span>
       <span class="dato" id="motivo"></span>
-    </div>
-    <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
-      <strong>EN EL SUELO</strong>
-      <span id="suelo-texto">confirmando caída…</span>
-      <span class="barra-progreso"><span id="suelo-barra"></span></span>
-    </div>
-    <div class="tarjeta-alerta" id="alerta" hidden>
-      <strong id="alerta-texto">ALERTA</strong>
-      <span>¿es una caída real?</span>
-      <button class="si" id="alerta-si">Sí, es caída</button>
-      <button class="no" id="alerta-no">Falsa alarma</button>
     </div>
     <div class="error" id="error" hidden></div>
   </section>
 
-  <aside class="panel">
+  <section class="panel columna">
+    <h2 class="col-titulo">Diagnóstico por persona</h2>
+    <div class="resumen-diagnostico" aria-live="polite">
+      <div>
+        <small>Postura instantánea → estabilizada</small>
+        <strong id="postura-sombra">Esperando detección</strong>
+        <span class="razon" id="motivo-postura-sombra"></span>
+      </div>
+      <div>
+        <small>Detector de caída</small>
+        <strong class="pastilla" id="estado-sombra">—</strong>
+        <span class="razon" id="motivo-sombra">—</span>
+      </div>
+      <div>
+        <small>Seguimiento</small>
+        <strong id="seguimiento-sombra">—</strong>
+        <span class="razon">Estado del track de referencia; las tarjetas muestran cada persona.</span>
+      </div>
+    </div>
+    <div id="tracks-list" class="tracks-list" aria-live="polite" aria-label="Estado por persona">
+      <p class="nota-diagnostico">Esperando tracks…</p>
+    </div>
+    <div class="tarjeta-suelo" id="suelo" hidden aria-live="assertive">
+      <strong>Permanencia en suelo</strong>
+      <span id="suelo-texto">confirmando permanencia…</span>
+      <span class="barra-progreso"><span id="suelo-barra"></span></span>
+    </div>
+    <div class="tarjeta-alerta" id="alerta" hidden>
+      <strong id="alerta-texto">Último aviso pendiente de juicio</strong>
+      <span>¿es una caída real?</span>
+      <button class="si" id="alerta-si">Sí, es caída</button>
+      <button class="no" id="alerta-no">Falsa alarma</button>
+    </div>
+    <details class="tecnico">
+      <summary>Detalles técnicos (evidencia y umbrales del detector)</summary>
+      <pre class="diagnostico" id="diagnostico-sombra" aria-live="polite">Esperando el primer fotograma de diagnóstico…</pre>
+    </details>
+  </section>
+
+  <aside class="panel columna">
     <h2 id="titulo-videos">Vídeos</h2>
     <ul id="lista"></ul>
-    <h2>Registro de avisos</h2>
+    <h2>Historial de avisos</h2>
     <ul class="registro" id="registro">
       <li><span>Todavía no hay avisos.</span></li>
     </ul>
-    <div class="error" id="nota">
-      Umbrales provisionales de prueba. No es la decisión calibrada ni una
-      medición de recall.
+    <div class="nota-diagnostico" id="nota">
+      Motor en sombra: no sustituye los avisos de permanencia. Se muestran las
+      evidencias y umbrales de la instancia actual. El motor solo devuelve
+      motivos agregados y no asigna IDs persistentes.
     </div>
   </aside>
 </main>
 
+<footer id="tl-pie">
+  <span id="tl-fotograma">Fotograma —</span>
+  <input id="tl-rango" type="range" min="0" max="0" value="0"
+         aria-label="Posición en el evento (avanza por pasos; sin retroceso dentro del vídeo)">
+  <span id="tl-aviso">salto hacia adelante por pasos · clic en un aviso del historial para ir a su instante</span>
+</footer>
+
 <footer id="pie">
-  Cada vídeo se repite en bucle. Teclas: ← anterior, → siguiente, espacio pausa.
+  Cada vídeo se repite en bucle. Teclas: ←/→ vídeos, espacio pausa, punto: avanzar fotograma.
   No se graba nada.
 </footer>
 
@@ -270,6 +471,45 @@ const ES_ARCHIVO = location.protocol === "file:";
 let reintentoStream = null;
 // Aviso que el operador está juzgando ahora mismo (el último sin veredicto).
 let alertaActual = null;
+// Último estado recibido y fotograma máximo visto (para la línea temporal).
+let ultimoEstado = null;
+let maxFotogramaVisto = 0;
+// Nombre del vídeo actual: al cambiar de vídeo, el máximo visto del anterior
+// no debe arrastrarse al rango de la línea temporal del nuevo.
+let nombreVideoActual = null;
+
+// Traducción de motivos técnicos a castellano claro. Lo desconocido se muestra
+// con su id original entre paréntesis: nunca se parafrasea lo no verificado.
+const TRAD_MOTIVO = {
+  pose_no_fiable: "la pose no es fiable para juzgar una caída",
+  pose_no_elegible: "la detección no es elegible para seguimiento",
+  pose_no_fiable_transitoria: "pose no fiable de forma transitoria",
+  evidencia_ambigua: "postura ambigua con los puntos visibles",
+  evidencia_insuficiente: "puntos insuficientes para juzgar la postura",
+  lados_en_conflicto: "los lados izquierdo y derecho no coinciden",
+  candidato_caducado: "la sospecha caducó sin confirmarse",
+  candidato_en_curso: "sospecha en curso",
+  recuperacion_observada: "se observó recuperación",
+  recuperacion_no_observada: "sin recuperación observada (sigue tendida)",
+  rearme_observado: "recuperación observada: episodio cerrado sin caída",
+  rearme_pendiente: "rearme pendiente del episodio anterior",
+  hueco_temporal: "hueco temporal entre observaciones",
+  sesion_nueva: "sesión nueva: la evidencia se reinicia",
+  timestamp_no_monotono: "marca temporal no monotónica: la evidencia se reinicia",
+  sin_deteccion: "sin detección",
+  track_ausente: "la persona ya no está visible",
+  track_expirado: "el seguimiento expiró",
+  track_joven: "seguimiento recién iniciado",
+  rasgos_de_movimiento_no_disponibles: "rasgos de movimiento no disponibles",
+  sin_candidato: "sin candidato",
+  sin_incidente: "sin incidencias",
+  sin_incidenta: "sin incidencias",
+};
+function tradMotivo(motivo) {
+  if (!motivo) return "";
+  const claro = TRAD_MOTIVO[motivo];
+  return claro ? `${claro} (${motivo})` : motivo;
+}
 
 function conectarStream() {
   if (reintentoStream) {
@@ -298,13 +538,198 @@ function mostrarError(texto) {
   caja.hidden = !texto;
 }
 
+const ICONOS_POSTURA = { STANDING: "🧍", SITTING: "🪑", LYING: "🛏️", UNKNOWN: "❓" };
+
+// Track de permanencia que resume el chip y la tarjeta de suelo: primero el
+// avisado, luego el de más tiempo acreditado (mismo criterio que el panel).
+function permanenciaRepresentante(datos) {
+  return (datos.permanencia_tracks || []).reduce((mejor, track) => {
+    if (!mejor) return track;
+    const clave = (t) => [t.estado === "ALERTED" ? 1 : 0, Number(t.acreditado_s) || 0];
+    const [alertaTrack, creditoTrack] = clave(track);
+    const [alertaMejor, creditoMejor] = clave(mejor);
+    return alertaTrack > alertaMejor ||
+      (alertaTrack === alertaMejor && creditoTrack > creditoMejor) ? track : mejor;
+  }, null);
+}
+
+// Estado de caída del representante, leído del payload: por ID de track si se
+// conoce; si no, el estado global del diagnóstico. null = sin dato, y entonces
+// no se afirma nada sobre caída.
+function estadoCaidaDe(datos, trackId) {
+  const d = datos.diagnostico_sombra;
+  if (trackId != null) {
+    const track = (d?.tracks || []).find((t) => t.track_id === trackId);
+    return track ? (track.fall_status || "NORMAL") : null;
+  }
+  return d?.fall_status || null;
+}
+
+// Banner de estado ACTUAL: se deriva solo del diagnóstico de ESTE estado
+// (mismo fotograma/persona/sesión que tarjetas y chips). El historial de
+// avisos nunca se pinta como presente: vive en su tarjeta separada.
+function pintarBanner(datos) {
+  const banner = $("banner-estado");
+  if (!banner) return;
+  const d = datos.diagnostico_sombra;
+  const tracks = d?.tracks || [];
+  const trackConfirmado = tracks.find((t) => t.fall_status === "CONFIRMED");
+  const trackCandidato = tracks.find((t) => t.fall_status === "CANDIDATE");
+  const sinEvidencia = !d || d.stabilized_posture === "UNKNOWN" ||
+    String(d.fall_reason || "").includes("pose_no_fiable");
+  const permanenciaAvisada = datos.estado === "ALERTED" ||
+    (datos.permanencia_tracks || []).some((t) => t.estado === "ALERTED");
+  // Precedencia: caída confirmada > evaluando > sin evidencia > permanencia
+  // > sin caída. La permanencia nunca tapa una caída ni la falta de
+  // evidencia; estar tumbado sin candidata ni confirmación es "sin caída".
+  const clase = trackConfirmado || d?.fall_status === "CONFIRMED" ? "caida"
+    : trackCandidato || d?.fall_status === "CANDIDATE" ? "evaluando"
+    : sinEvidencia ? "sin-evidencia"
+    : permanenciaAvisada ? "permanencia"
+    : "sin-caida";
+  banner.className = "banner-estado " + clase;
+  $("banner-icono").textContent =
+    { caida: "🔴", evaluando: "🟡", permanencia: "🟠", "sin-caida": "🟢", "sin-evidencia": "⚪" }[clase];
+  $("banner-titulo").textContent =
+    { caida: "Caída detectada", evaluando: "Evaluando movimiento",
+      permanencia: "Permanencia en suelo",
+      "sin-caida": "Sin caída", "sin-evidencia": "Sin evidencia suficiente" }[clase];
+  const ref = trackConfirmado || trackCandidato ||
+    (d ? { track_id: d.track_id, posture: d.stabilized_posture } : null);
+  const posturaRef = ref?.posture || d?.stabilized_posture || "UNKNOWN";
+  $("banner-postura").textContent =
+    `${ICONOS_POSTURA[posturaRef] || "❓"} ${etiquetaPostura(posturaRef)}` +
+    (ref?.track_id != null ? ` · ID ${ref.track_id}` : "");
+  let sub = "";
+  if (clase === "caida") {
+    sub = "Confirmada en este fotograma" +
+      (d?.fall_reason ? ` (${tradMotivo(d.fall_reason)})` : "") + ".";
+  } else if (clase === "evaluando") {
+    sub = "Se evalúa un posible movimiento de caída; aún sin confirmación.";
+  } else if (clase === "permanencia") {
+    sub = "Permanencia prolongada en el suelo; no hay caída confirmada.";
+  } else if (clase === "sin-evidencia") {
+    sub = d ? "No se puede juzgar: " + tradMotivo(d.fall_reason || d.raw_reason || "sin_deteccion")
+            : "Esperando detección…";
+  } else {
+    sub = `Postura ${etiquetaPostura(posturaRef).toLowerCase()} · seguimiento ` +
+      `${d?.tracking_continuous ? "continuo" : "interrumpido"}.`;
+    const pendientes = datos.veredictos?.pendientes || 0;
+    if (pendientes > 0) {
+      sub += ` ${pendientes} aviso${pendientes === 1 ? "" : "s"} pendiente${pendientes === 1 ? "" : "s"} de juicio en el historial.`;
+    }
+  }
+  $("banner-sub").textContent = sub;
+  const chipP = $("chip-permanencia");
+  // Mismo representante que el panel del vídeo. Sin datos por track se
+  // mantiene el resumen global.
+  const permanenciaRep = permanenciaRepresentante(datos);
+  const estadoPermanencia = permanenciaRep ? permanenciaRep.estado : datos.estado;
+  const acreditadoPermanencia = permanenciaRep
+    ? Number(permanenciaRep.acreditado_s) || 0
+    : Number(datos.acreditado_s || 0);
+  const caidaChip = estadoCaidaDe(
+    datos, permanenciaRep ? permanenciaRep.track_id : null);
+  // El aviso de que la permanencia no es una caída solo aparece cuando el
+  // track representante no tiene candidata ni confirmación: junto a una
+  // caída real sería contradictorio.
+  const sufijoPermanencia =
+    estadoPermanencia === "ALERTED"
+      ? (caidaChip === "CONFIRMED" ? " · ¡aviso emitido! · con caída confirmada"
+        : caidaChip === "CANDIDATE" ? " · ¡aviso emitido!"
+        : caidaChip === "NORMAL" ? " · ¡aviso emitido! (no es una caída)"
+        : " · ¡aviso emitido!")
+      : estadoPermanencia === "ACCUMULATING"
+      ? (caidaChip === "CONFIRMED" ? " · contando · con caída confirmada"
+        : caidaChip === "CANDIDATE" ? " · contando"
+        : caidaChip === "NORMAL" ? " · contando (no es una caída)"
+        : " · contando")
+      : " · sin contar";
+  chipP.textContent =
+    `⏱ Permanencia ${permanenciaRep ? `ID ${permanenciaRep.track_id}` : "(resumen)"}: ` +
+    `${acreditadoPermanencia.toFixed(1)} s` + sufijoPermanencia;
+  chipP.className = "chip" + (estadoPermanencia === "ALERTED" ? " alerta-permanencia" : "");
+  const chipS = $("chip-seguimiento");
+  const problemaSeg = !!datos.error ||
+    (d && d.tracking_reason && d.tracking_reason !== "sin_deteccion");
+  chipS.textContent = "Seguimiento: " + (d
+    ? (d.tracking_reason ? tradMotivo(d.tracking_reason)
+       : (d.tracking_continuous ? "continuo" : "sin continuidad previa"))
+    : "—");
+  chipS.className = "chip" + (problemaSeg ? " problema" : "");
+  const razon = String(d?.fall_reason || "");
+  $("chip-recuperacion").hidden =
+    !(razon.includes("recuperacion_observada") || razon.includes("rearme_observado"));
+}
+
+function narrar(datos) {
+  const el = $("narracion");
+  if (!el) return;
+  const d = datos.diagnostico_sombra;
+  el.className = "narracion";
+  if (!d) { el.textContent = "Esperando detección…"; return; }
+  const tracks = d.tracks || [];
+  if (d.fall_status === "CONFIRMED" || tracks.some((t) => t.fall_status === "CONFIRMED")) {
+    el.classList.add("alerta");
+    el.textContent = "Caída confirmada ahora mismo" +
+      (d.fall_reason ? ": " + tradMotivo(d.fall_reason) : "") + ".";
+  } else if (d.fall_status === "CANDIDATE" || tracks.some((t) => t.fall_status === "CANDIDATE")) {
+    el.classList.add("candidata");
+    el.textContent = "Evaluando movimiento: aún no se confirma la caída" +
+      (d.fall_reason ? " (" + tradMotivo(d.fall_reason) + ")" : "") + ".";
+  } else if (d.stabilized_posture === "UNKNOWN" ||
+             String(d.fall_reason || "").includes("pose_no_fiable")) {
+    el.textContent = "Sin evidencia suficiente para juzgar (" +
+      tradMotivo(d.fall_reason || d.raw_reason) + ").";
+  } else {
+    el.textContent = `Sin caída: postura ${etiquetaPostura(d.stabilized_posture).toLowerCase()} · ` +
+      `seguimiento ${d.tracking_continuous ? "continuo" : "interrumpido"}.`;
+  }
+}
+
 function pintar(datos) {
+  ultimoEstado = datos;
+  if (datos.nombre !== nombreVideoActual) {
+    nombreVideoActual = datos.nombre;
+    maxFotogramaVisto = 0;
+    // Un aviso pendiente del vídeo anterior no debe seguir ofreciéndose a
+    // juicio: se oculta hasta que el vídeo actual emita el suyo.
+    alertaActual = null;
+    $("alerta").hidden = true;
+  }
+  maxFotogramaVisto = Math.max(maxFotogramaVisto, datos.fotograma || 0);
   $("pastilla").textContent = datos.estado;
   $("pastilla").className = "pastilla " + datos.estado;
+  const estadoSombra = datos.diagnostico_sombra?.fall_status || "—";
+  $("estado-sombra").textContent = etiquetaCaida(estadoSombra);
+  $("estado-sombra").className = "pastilla " + estadoSombra;
+  const diagnostico = datos.diagnostico_sombra;
+  $("postura-sombra").textContent = diagnostico
+    ? `postura: ${etiquetaPostura(diagnostico.raw_posture)} → ${etiquetaPostura(diagnostico.stabilized_posture)}`
+    : "Esperando detección";
+  $("motivo-postura-sombra").textContent = diagnostico
+    ? `Instantánea: ${tradMotivo(diagnostico.raw_reason) || "sin motivo"} · estabilización: ${tradMotivo(diagnostico.stabilized_reason) || "sin motivo"}`
+    : "";
+  $("seguimiento-sombra").textContent = diagnostico
+    ? "seguimiento: " +
+      (diagnostico.tracking_reason
+        ? tradMotivo(diagnostico.tracking_reason)
+        : (diagnostico.tracking_continuous ? "continuo" : "sin continuidad previa"))
+    : "seguimiento: —";
+  pintarTracks(diagnostico?.tracks || []);
+  $("motivo-sombra").textContent = diagnostico
+    ? tradMotivo(diagnostico.fall_reason || (
+      diagnostico.fall_status === "CANDIDATE"
+        ? "candidato activo"
+        : diagnostico.fall_status === "CONFIRMED"
+        ? "evento probable confirmado"
+        : "sin candidato"
+    )) || "—"
+    : "—";
   $("acreditado").textContent = datos.acreditado_s.toFixed(1) + " s";
   $("avisos").textContent = datos.avisos;
   $("fps").textContent = datos.fps.toFixed(1) + " fps";
-  $("nombre").textContent = datos.nombre;
+  $("nombre").textContent = datos.nombre + (datos.evento ? ` · ${datos.evento.dataset} · ${datos.evento.label}` : "");
   $("motivo").textContent = datos.motivo ? "(" + datos.motivo + ")" : "";
   // Con cámara no hay lista ni navegación entre vídeos: se ocultan para no
   // ofrecer botones que no hacen nada.
@@ -315,11 +740,15 @@ function pintar(datos) {
     $("anterior").hidden = true;
     $("siguiente").hidden = true;
     $("pausa").hidden = true;
+    $("paso-siguiente").hidden = true;
+    $("paso-x10").hidden = true;
+    $("tl-pie").hidden = true;
     $("pie").textContent =
       "Cámara en directo: no hay lista ni bucle. No se graba nada.";
   }
   $("umbral").textContent = "umbral provisional " + datos.umbral_s + " s";
   $("pausa").textContent = datos.pausado ? "Reanudar" : "Pausar";
+  $("diagnostico-sombra").textContent = textoDiagnostico(datos);
   if (datos.ancho > 0 && datos.alto > 0) {
     $("directo").style.aspectRatio = datos.ancho + " / " + datos.alto;
   }
@@ -342,10 +771,186 @@ function pintar(datos) {
   }
   pintarSuelo(datos);
   pintarAlertas(datos.alertas || []);
+  pintarBanner(datos);
+  narrar(datos);
+  const rango = $("tl-rango");
+  const fot = datos.fotograma || 0;
+  rango.max = Math.max(maxFotogramaVisto, 1);
+  rango.value = fot;
+  $("tl-fotograma").textContent = "Fotograma " + fot +
+    (maxFotogramaVisto > fot ? ` (máx. visto ${maxFotogramaVisto})` : "");
 
   document.querySelectorAll("#lista li").forEach((elemento, indice) => {
     elemento.classList.toggle("activo", indice === datos.indice);
   });
+}
+
+// Salto hacia adelante dentro del evento usando solo /paso (sin endpoint nuevo):
+// pausa si hace falta y avanza hasta el fotograma objetivo. Hacia atrás dentro
+// del evento reinicia el vídeo (/seleccionar) y avanza desde el inicio.
+async function saltarAFotograma(objetivo) {
+  if (!ultimoEstado) return;
+  if (objetivo < (ultimoEstado.fotograma || 0)) {
+    await accion("/seleccionar?i=" + ultimoEstado.indice);
+  }
+  if (ultimoEstado && !ultimoEstado.pausado) await accion("/pausa");
+  let guard = 0;
+  while (ultimoEstado && (ultimoEstado.fotograma || 0) < objetivo && guard++ < 4000) {
+    await accion("/paso");
+  }
+}
+
+async function saltarASegundo(segundo) {
+  if (!ultimoEstado) return;
+  const tActual = (ultimoEstado.diagnostico_sombra?.event_ns || 0) / 1e9;
+  if (segundo < tActual - 0.05) {
+    await accion("/seleccionar?i=" + ultimoEstado.indice);
+  }
+  if (ultimoEstado && !ultimoEstado.pausado) await accion("/pausa");
+  let guard = 0;
+  while (guard++ < 4000) {
+    const t = (ultimoEstado?.diagnostico_sombra?.event_ns || 0) / 1e9;
+    if (t >= segundo - 0.05) break;
+    await accion("/paso");
+  }
+}
+
+function textoDiagnostico(datos) {
+  const d = datos.diagnostico_sombra;
+  if (!d) return "Esperando el primer fotograma de diagnóstico…";
+  const motivoCaida = d.fall_reason || (
+    d.fall_status === "CANDIDATE"
+      ? "candidato activo; sin motivo de rechazo"
+      : d.fall_status === "CONFIRMED"
+      ? "evento probable confirmado"
+      : "sin candidato; el motor no aporta otro motivo"
+  );
+  const lineas = [
+    `Origen del resultado: ${etiquetaOrigen(d.origen_resultado)}`,
+    `Vídeo: ${(d.event_ns / 1e9).toFixed(2)} s · fotograma ${datos.fotograma}`,
+    `Seguimiento: ${d.tracking_continuous ? "continuo" : "interrumpido"} · motivo: ${d.tracking_reason || "sin incidencia"}`,
+    `Postura instantánea: ${etiquetaPostura(d.raw_posture)} · motivo: ${d.raw_reason || "—"}`,
+    `Postura estabilizada: ${etiquetaPostura(d.stabilized_posture)} · motivo: ${d.stabilized_reason || "—"}`,
+    `Detector de caída: ${etiquetaCaida(d.fall_status)} · motivo: ${motivoCaida} · evento: ${d.fall_event ? "sí" : "no"}`,
+    `Confianza mínima de articulación: ${d.confidence_threshold}`,
+  ];
+  (d.tracks || []).forEach((track) => {
+    const motivoTrack = track.fall_reason || track.stabilized_reason || track.raw_reason || "sin incidencia";
+    lineas.push(
+      `ID ${track.track_id}: ${etiquetaPostura(track.raw_posture)} → ${etiquetaPostura(track.stabilized_posture)} · ` +
+      `${etiquetaCaida(track.fall_status)} · motivo: ${motivoTrack} · ` +
+      `persistencia: ${track.hits} detecciones · continuidad: ${track.continuous ? "sí" : "no"}`
+    );
+  });
+  (d.detections || []).forEach((persona, indice) => {
+    lineas.push(
+      `Detección ${indice + 1}: caja ${persona.bbox.map((n) => n.toFixed(1)).join(", ")} · confianza ${persona.confidence.toFixed(3)} · ` +
+      (persona.track_id == null ? "sin ID de track" : `ID ${persona.track_id}`)
+    );
+  });
+  if (d.geometry) {
+    lineas.push(
+      `Geometría: ratio caja ${formatear(d.geometry.bbox_aspect_ratio)} · altura ${formatear(d.geometry.bbox_height_px)} px`
+    );
+    for (const lado of ["left", "right"]) {
+      const g = d.geometry[lado];
+      lineas.push(
+        `${lado}: tronco ${formatear(g.trunk_angle_deg)}° · cadera ${formatear(g.hip_angle_deg)}° · rodilla ${formatear(g.knee_angle_deg)}° · muslo ${formatear(g.thigh_angle_deg)}°`
+      );
+    }
+  }
+  if (d.motion) {
+    const m = d.motion;
+    lineas.push(
+      `Evidencia FallDetector: postura=${etiquetaPostura(m.posture)} · cadera y=${formatear(m.hip_y)} px · hombro y=${formatear(m.shoulder_y)} px · tronco=${formatear(m.trunk_rotation_deg)}° · altura=${formatear(m.person_height_px)} px`
+    );
+  }
+  if (d.thresholds && Object.keys(d.thresholds).length) {
+    lineas.push(
+      "Umbrales del detector: " +
+      Object.entries(d.thresholds).map(([nombre, valor]) => `${nombre}=${valor}`).join(" · ")
+    );
+  }
+  return lineas.join("\n");
+}
+
+function pintarTracks(tracks) {
+  const contenedor = $("tracks-list");
+  contenedor.replaceChildren();
+  if (!tracks.length) {
+    const vacio = document.createElement("p");
+    vacio.className = "nota-diagnostico";
+    vacio.textContent = "No hay tracks elegibles en este fotograma.";
+    contenedor.append(vacio);
+    return;
+  }
+
+  for (const track of tracks) {
+    const tarjeta = document.createElement("article");
+    tarjeta.className = "track-card";
+    tarjeta.dataset.status = track.fall_status || "NORMAL";
+
+    const encabezado = document.createElement("header");
+    const identidad = document.createElement("strong");
+    identidad.textContent = `ID ${track.track_id}`;
+    const estado = document.createElement("span");
+    estado.className = "marca";
+    estado.textContent = etiquetaCaida(track.fall_status);
+    encabezado.append(identidad, estado);
+
+    const postura = document.createElement("p");
+    postura.textContent =
+      `${etiquetaPostura(track.raw_posture)} → ` +
+      `${etiquetaPostura(track.stabilized_posture)}`;
+    const persistencia = document.createElement("p");
+    persistencia.textContent =
+      `${track.hits} detecciones · ` +
+      (track.continuous ? "continuo" : "discontinuidad observada");
+    const motivo = document.createElement("p");
+    motivo.textContent =
+      tradMotivo(track.fall_reason || track.stabilized_reason || track.raw_reason) ||
+      "Sin motivo adicional.";
+    tarjeta.append(encabezado, postura, persistencia);
+    if (track.permanencia_estado) {
+      const permanencia = document.createElement("p");
+      permanencia.textContent =
+        `Permanencia: ${track.permanencia_estado} · ` +
+        `${Number(track.permanencia_acreditado_s || 0).toFixed(1)} s acreditados` +
+        (track.permanencia_motivo ? ` · ${tradMotivo(track.permanencia_motivo)}` : "");
+      tarjeta.append(permanencia);
+    }
+    tarjeta.append(motivo);
+    contenedor.append(tarjeta);
+  }
+}
+
+function formatear(valor) {
+  return valor == null ? "—" : Number(valor).toFixed(2);
+}
+
+function etiquetaPostura(postura) {
+  return ({
+    STANDING: "De pie",
+    SITTING: "Sentada",
+    LYING: "Tumbada",
+    UNKNOWN: "Desconocida",
+  })[postura] || "No disponible";
+}
+
+function etiquetaOrigen(origen) {
+  return ({
+    multi_track: "multi-track experimental",
+    legacy_single_track: "legacy single-track (respaldo)",
+    sin_track_elegible: "sin track elegible",
+  })[origen] || "sin clasificar";
+}
+
+function etiquetaCaida(estado) {
+  return ({
+    NORMAL: "Sin candidato",
+    CANDIDATE: "Candidata",
+    CONFIRMED: "Evento probable confirmado",
+  })[estado] || "No disponible";
 }
 
 function pintarSuelo(datos) {
@@ -356,8 +961,17 @@ function pintarSuelo(datos) {
     tarjeta.hidden = true;
     return;
   }
+  // Misma regla que el chip: el paréntesis sobre caída solo se mantiene si el
+  // representante no tiene candidata ni confirmación.
+  const repSuelo = permanenciaRepresentante(datos);
+  const caidaSuelo = estadoCaidaDe(datos, repSuelo ? repSuelo.track_id : null);
+  const notaSuelo =
+    caidaSuelo === "CONFIRMED" ? " (con caída confirmada)"
+    : caidaSuelo === "CANDIDATE" ? " (evaluando movimiento)"
+    : caidaSuelo === "NORMAL" ? " (no es una caída)"
+    : "";
   $("suelo-texto").textContent =
-    "confirmando caída: " + datos.acreditado_s.toFixed(1) + " / " +
+    "permanencia" + notaSuelo + ": en suelo " + datos.acreditado_s.toFixed(1) + " / " +
     datos.umbral_s + " s";
   const fraccion = datos.umbral_s > 0
     ? Math.min(1, datos.acreditado_s / datos.umbral_s)
@@ -373,7 +987,11 @@ function pintarAlertas(alertas) {
   const tarjeta = $("alerta");
   if (alertaActual) {
     $("alerta-texto").textContent =
-      "ALERTA a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
+      "Último aviso pendiente de juicio" +
+      (alertaActual.track_id != null ? ` · ID ${alertaActual.track_id}` : "") +
+      " — " +
+      (alertaActual.tipo === "permanencia" ? "PERMANENCIA" : "CAÍDA") +
+      " a los " + alertaActual.segundo.toFixed(1) + " s (" + alertaActual.estado + ")";
     tarjeta.hidden = false;
   } else {
     tarjeta.hidden = true;
@@ -390,6 +1008,8 @@ function pintarAlertas(alertas) {
   // El más reciente arriba: es el que se está mirando en directo.
   alertas.slice().reverse().forEach((alerta) => {
     const fila = document.createElement("li");
+    fila.title = "Ir a este aviso (avanza fotograma a fotograma hasta su instante)";
+    fila.addEventListener("click", () => saltarASegundo(alerta.segundo));
     const texto = document.createElement("span");
     texto.textContent = alerta.segundo.toFixed(1) + " s · " + alerta.estado;
     const marca = document.createElement("span");
@@ -413,16 +1033,37 @@ function juzgar(valor) {
 $("alerta-si").addEventListener("click", () => juzgar("caida"));
 $("alerta-no").addEventListener("click", () => juzgar("falsa"));
 
+function tradDiag(codigo) {
+  return ({
+    adl_sin_aviso: "sin aviso (era ADL)",
+    fall_detectada: "caída detectada",
+    fall_no_detectada: "caída no detectada",
+  })[codigo] || (codigo + " (código)");
+}
+
 async function cargarLista() {
   try {
     const respuesta = await fetch("/lista");
     const datos = await respuesta.json();
     const lista = $("lista");
     lista.innerHTML = "";
-    datos.nombres.forEach((nombre, indice) => {
+    const nombres = datos.eventos && datos.eventos.length ? datos.eventos.map((e) => e.event_id) : datos.nombres;
+    nombres.forEach((nombre, indice) => {
       const elemento = document.createElement("li");
       elemento.innerHTML = '<span class="num">' + (indice + 1) + "</span><span></span>";
       elemento.lastElementChild.textContent = nombre;
+      const ev = datos.eventos && datos.eventos[indice];
+      if (ev) {
+        const sub = document.createElement("span"); sub.className = "sub";
+        const outcome = (ev.notas || "").match(/diag: ([^;]+)/);
+        // Ojo: `label` es la etiqueta real del evento; `diag:` en notas es
+        // el resultado de una evaluación histórica anterior, no el actual.
+        const etiquetaReal = ev.label === "fall" ? "caída real"
+          : ev.label === "not_fallen" ? "no caída" : (ev.label || "");
+        sub.textContent = `${ev.dataset} · ${etiquetaReal} · diag. anterior: ${outcome ? tradDiag(outcome[1]) : "—"}`;
+        elemento.title = `Evento: ${nombre}\nEtiqueta real: ${ev.label || "—"}\nEstrato: ${ev.stratum || "—"}\nDiagnóstico histórico: ${outcome ? outcome[1] : "—"}`;
+        elemento.appendChild(sub);
+      }
       elemento.addEventListener("click", () => accion("/seleccionar?i=" + indice));
       lista.appendChild(elemento);
     });
@@ -461,12 +1102,20 @@ $("directo").addEventListener("error", () => {
 $("anterior").addEventListener("click", () => accion("/anterior"));
 $("siguiente").addEventListener("click", () => accion("/siguiente"));
 $("pausa").addEventListener("click", () => accion("/pausa"));
+$("paso-siguiente").addEventListener("click", () => accion("/paso"));
+$("paso-x10").addEventListener("click", async () => {
+  for (let i = 0; i < 10; i++) await accion("/paso");
+});
+$("tl-rango").addEventListener("change", (evento) => {
+  saltarAFotograma(parseInt(evento.target.value, 10));
+});
 
 document.addEventListener("keydown", (evento) => {
   if (evento.target.tagName === "INPUT" || evento.target.tagName === "TEXTAREA") return;
   if (evento.key === "ArrowRight") { evento.preventDefault(); accion("/siguiente"); }
   if (evento.key === "ArrowLeft") { evento.preventDefault(); accion("/anterior"); }
-  if (evento.key === " ") { evento.preventDefault(); accion("/pausa"); }
+  if (evento.key === " " || evento.key === "Spacebar") { evento.preventDefault(); accion("/pausa"); }
+  if (evento.key === ".") { evento.preventDefault(); accion("/paso"); }
 });
 
 if (ES_ARCHIVO) {

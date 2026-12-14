@@ -1,17 +1,50 @@
-"""entrega_v2 · detector local de permanencia en el suelo (prototipo TFG).
+"""Compatibilidad: alias del paquete renombrado a `fallmonitor`.
 
-Convierte detecciones de pose en un aviso único cuando una persona permanece
-tumbada. La cadena se apoya en tres piezas:
-
-- `pose`: adaptador de Ultralytics (caja y 17 keypoints por persona).
-- `reglas`: estado por fotograma (`postura`) y permanencia (`permanencia`).
-- `app`: orquesta captura, pose, reglas y telemetría.
-
-Los puntos de entrada son `doctor` (comprueba entorno y pesos), `demo` (traza
-sintética) y `serve` (visor web). El paquete no depende del repositorio padre:
-solo usa la biblioteca estándar y las dependencias de `pyproject.toml`.
+El paquete pasó a llamarse `fallmonitor` (ver
+`docs/entrega_academica/PLAN_REESTRUCTURACION_SRC.md`). Este shim registra
+cada submódulo histórico `entrega_v2.<modulo>` como el *mismo* objeto
+módulo que su equivalente `fallmonitor.<modulo>`, para que los experimentos
+y el archivo histórico sigan importando por el nombre viejo sin duplicar
+clases ni estado. La superficie de entrega ya importa por el nombre nuevo;
+el shim se retirará cuando ese código histórico se archive o se actualice.
 """
 
-__all__ = ["__version__"]
+import importlib as _importlib
+import sys as _sys
 
-__version__ = "0.1.0"
+import fallmonitor as _fallmonitor
+
+_SUBMODULOS = [
+    "config",
+    "contracts",
+    "pose",
+    "experimentacion",
+    "experimentacion.evaluacion",
+    "experimentacion.predicciones",
+    "reglas",
+    "reglas.agrupacion_duplicadas",
+    "reglas.clasificador_postura",
+    "reglas.configuracion",
+    "reglas.filtro_estatico",
+    "reglas.motor_simple",
+    "reglas.permanencia",
+    "reglas.permanencia_multi",
+    "reglas.postura",
+    "reglas.rasgos_pose",
+    "reglas.seguimiento_postura",
+    "reglas.tipos_evento",
+]
+
+for _nombre in _SUBMODULOS:
+    _modulo = _importlib.import_module(f"fallmonitor.{_nombre}")
+    _sys.modules.setdefault(f"entrega_v2.{_nombre}", _modulo)
+    _padre_nombre, _, _hijo = _nombre.rpartition(".")
+    _padre = (
+        _sys.modules[f"entrega_v2.{_padre_nombre}"]
+        if _padre_nombre
+        else _sys.modules[__name__]
+    )
+    setattr(_padre, _hijo, _modulo)
+
+__version__ = _fallmonitor.__version__
+__all__ = ["__version__"]
