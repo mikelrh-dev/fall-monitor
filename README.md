@@ -73,13 +73,14 @@ La comparación que introdujo la excepción SENTADO —medida antes del grupo to
 
 La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
 
-> [!WARNING]
-> Esta simulación se midió con el motor anterior al grupo total (el del regular TP 352/FP 32). Con el motor actual el caso regular es TP 330/FP 20 y la simulación queda pendiente de remedición.
+> [!NOTE]
+> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con `scripts/evaluar_replay_cache15.py`: `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
 
-- Regular, toda la caché: TP 352 y FP 32.
-- Retener uno de cada dos frames: TP 344. Se pierden 14 caídas y aparecen 2 que antes no estaban.
-- Descartar el 20 por ciento al azar: TP 346.
-- Quitar una ventana de un segundo en mitad del evento: TP 269. Se pierden 96 caídas.
+- Regular, toda la caché: TP 330 y FP 20.
+- Retener uno de cada dos frames (stride2): TP 318.
+- Descartar el 20 por ciento al azar (random20): TP 322.
+- Retener uno de cada tres frames (stride3): TP 309.
+- Quitar una ventana de un segundo en mitad del evento (burst1s): TP 241. Son 89 TP menos frente al regular.
 
 Un hueco de un segundo supera las tolerancias de hueco de tracking y estabilización, que hoy son de 1000 ms (las de candidata siguen en 750 ms). Por eso el daño no es proporcional al número de frames quitados. Importa dónde cae el hueco y cuánto dura. Esto explica una parte de la diferencia entre vídeo y cámara. Encontramos además que la ruta de cámara web ni siquiera aplicaba la rejilla temporal que el vídeo usa al leer: procesaba cada frame nuevo del lector sin buffer, a la cadencia que marcara el coste de procesar. Ahora la cámara web selecciona con la misma rejilla `_MuestreadorVideo` sobre el sello de captura. Si el procesado va lento no se descarta ningún frame nuevo. Si va rápido, el exceso sobre el objetivo de 15 FPS se recorta igual que en vídeo. La rejilla no crea frames durante un apagón del sensor. Solo ordena la selección cuando hay frames de sobra.
 
@@ -139,7 +140,7 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 |---|---|---|
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
-| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` y el informe de Fase 4 archivado en `.archive/docs/FASE4_MODELO_DEFINITIVO.md` |
+| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` |
 
 En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo.
 
@@ -187,11 +188,12 @@ Lo cerré también a la cadencia actual, como experimento nuevo y separado de lo
 
 ## Pruébalo
 
-Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` no declara dependencias (Python ≥3.12, solo biblioteca estándar): el entorno de arriba es el del visor, la inferencia y la suite completa.
+Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor, la inferencia y la suite completa.
 
 ```bat
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
 La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Los demás lanzadores cubren variantes y conviene saber cuáles no son la ruta habitual.
@@ -202,7 +204,7 @@ La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el v�
 | `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 1280 |
 | `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
 | `probar_web_camara_local.bat` | Webcam local en navegador, puerto 8090 | `motor_simple_v1` | 1280 |
-| `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO | `motor_simple_v1` | n/a |
+| `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO (requiere la caché local f2d423dc, no incluida) | `motor_simple_v1` | n/a |
 | `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | `motor_simple_v1` | n/a |
 | `probar_web.bat` | Vídeo web local | `motor_simple_v1` | 1280 |
 | `probar_web_red.bat` | Vídeo web en la red local | `motor_simple_v1` | 1280 |
@@ -217,9 +219,9 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. La plantilla `configs/s1280.json` declara 120 segundos de persistencia y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada en `.archive/`); el camino operativo hoy es el visor con `motor_simple_v1`. La interfaz lo indica en pantalla.
+`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. La plantilla `configs/s1280.json` declara 120 segundos de persistencia y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada); el camino operativo hoy es el visor con `motor_simple_v1`. La interfaz lo indica en pantalla.
 
-La suite activa se ejecuta con el entorno de dependencias de arriba: importar todos sus módulos pide `cv2` y compañía, y ejecutarla solo con la biblioteca estándar termina en errores de importación. Con ese entorno, la ejecución observada fue de 271 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) están en `.archive/tests/` y no se ejecutan por defecto.
+La suite activa se ejecuta con el entorno de dependencias de arriba: importar todos sus módulos pide `cv2` y compañía, y ejecutarla solo con la biblioteca estándar termina en errores de importación. Con ese entorno, la ejecución observada fue de 280 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) no forman parte de la suite activa.
 
 ```powershell
 $env:PYTHONPATH = "src;scripts"
@@ -233,7 +235,7 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 ### Estructura del repo
 
 ```
-src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada en .archive)
+src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada)
   reglas/               motor_simple, motor_sombra, filtro_estatico,
                         postura y permanencia
 scripts/                probar_web.py, probar_camara.py, visor_comun.py
@@ -247,8 +249,6 @@ docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
                         y animación de entrega
 docs/readme-assets/     capturas del repositorio original que ilustran
                         los casos límite de este README
-.archive/               histórico retirado, con índice y restauración
-.archive/experiments/   trabajo histórico de motores y replay (archivado por oleadas)
 odd/tasks/              logbooks de desarrollo
 data/manifests/         manifiestos de eventos y splits
 models/                 LEEME y peso local, no versionado
@@ -267,10 +267,9 @@ pyproject.toml          paquete sin dependencias declaradas; el
 - [`docs/entrega_academica/INFORME_FINAL.md`](docs/entrega_academica/INFORME_FINAL.md) consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
 - [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) conserva la baseline histórica del motor.
-- `notebooks/reproducir_replay.ipynb` es el replay ejecutado de las métricas anteriores al grupo total (352/32/41/227 asertados en el propio cuaderno); con el grupo total, esas aserciones quedan pendientes de actualizar.
+- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando a `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
 - `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
 - [`docs/MODELOS.md`](docs/MODELOS.md) separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.
 - [`docs/EVALUACION.md`](docs/EVALUACION.md) describe el protocolo del paquete.
-- [`.archive/INDEX.md`](.archive/INDEX.md) dice qué se retiró de la entrega activa y cómo restaurarlo.
 - `odd/tasks/entrega-academica-coherencia-camara-video.md` es el logbook de esta entrega.
