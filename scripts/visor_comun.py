@@ -859,6 +859,14 @@ def _nivel_de_resultado(resultado: ResultadoFrame) -> str:
     )
 
 
+def _es_franja_de_borde(deteccion, ancho_frame: int) -> bool:
+    """Franja fina pegada a un borde con confianza baja: fantasma típico de encuadre."""
+    x1, _, x2, _ = deteccion.bbox
+    toca_borde = x1 <= 2 or x2 >= ancho_frame - 2
+    estrecha = (x2 - x1) < 0.08 * ancho_frame
+    return toca_borde and estrecha and deteccion.confidence < 0.25
+
+
 def dibujar_resultado(
     imagen,
     resultado: ResultadoFrame,
@@ -917,6 +925,9 @@ def dibujar_resultado(
             else _nivel_de_resultado(resultado)
         )
         color_deteccion = COLOR_POR_NIVEL[nivel]
+        # Franja fantasma de borde: no se dibuja (el motor la sigue tratando igual).
+        if _es_franja_de_borde(resultado.detecciones[indice_dibujo], ancho):
+            continue
         cv2.rectangle(lienzo, (x1, y1), (x2, y2), color_deteccion, grosor_caja)
 
         fiables = [confianza >= kconf for _, _, confianza in puntos]
@@ -953,7 +964,7 @@ def dibujar_resultado(
     if shadow_update is not None:
         for detection in resultado.detecciones:
             track = tracks_by_detection.get(id(detection))
-            if track is None:
+            if track is None or _es_franja_de_borde(detection, ancho):
                 continue
             postura = _postura_visible(track)
             permanencia_track = (
