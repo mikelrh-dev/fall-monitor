@@ -111,8 +111,8 @@ distinguir "va lento" de "el backend entrega tarde".
 **Qué hace.** `Pipeline` une fuente, pose, postura, temporizador y telemetría en
 un ciclo (`step`, `step_if_due`). Encima construye los tres modos: `run_trace`
 (demo sintética), `run_camera` (sombra hasta que el operador pare) y `run_bench`
-(medición con cadencia). Aquí vive también `DEFAULT_DEMO_TIMING`, espejo de
-`configs/demo_synthetic.json`, que un test compara para que no se separen.
+(medición con cadencia). Aquí vive también `DEFAULT_DEMO_TIMING`, espejo del
+perfil sintético archivado, que un test compara para que no se separen.
 
 **Si faltara.** Cada comando repetiría el orden de las llamadas, y ese orden es
 justamente lo que se evalúa.
@@ -170,8 +170,8 @@ por dentro.
 
 ## Reglas, una a una
 
-Estos son los números del paquete tal y como se entrega. `configs/s1280.json` y
-`configs/demo_synthetic.json` declaran `geometry: null`, así que el runtime usa
+Estos son los números del paquete tal y como se entrega. Las plantillas de
+perfil archivadas declaran `geometry: null`, así que el runtime usa
 `CRITERIOS_AGNOSTICOS` para la postura y la temporización del perfil para la
 permanencia. Si un perfil declarase `geometry`, sus valores sustituirían a los
 provisionales.
@@ -188,10 +188,9 @@ provisionales.
 | 8 | Aviso único y rearme | 1 aviso; rearme con 2 s de `CLEAR_UPRIGHT` | ciclo de la alarma | repetir el aviso en cada fotograma |
 
 Las reglas 1–6 viven en `reglas/postura.py` y las 7–8 en
-`reglas/permanencia.py`. Los umbrales se ajustan en `configs/s1280.json`
-(bloque `geometry` y `timing`) o en `CRITERIOS_AGNOSTICOS` si el perfil no los
-declara. La explicación conceptual, con qué sí y qué no cuenta como caída, está
-en [`docs/DEFINICION_CAIDA.md`](../docs/DEFINICION_CAIDA.md).
+`reglas/permanencia.py`. Los umbrales se ajustan en el perfil activo
+(bloques `geometry` y `timing`) o en `CRITERIOS_AGNOSTICOS` si el perfil no los
+declara.
 
 Dos matices que suelen confundirse:
 
@@ -222,7 +221,7 @@ no habrá un segundo aviso automático. El operador puede reiniciarla a mano.
 PYTHONPATH=src python -B -m unittest discover -s tests -p "test_*.py"
 
 # Entorno y pesos, sin abrir cámara
-PYTHONPATH=src python -m entrega_v2 doctor --profile configs/s1280.json \
+PYTHONPATH=src python -m entrega_v2 doctor --profile <perfil-json> \
     --weights models/pesos/yolo26s-pose.pt
 
 # Traza sintética: 120 s en el suelo deben dar exactamente un aviso

@@ -390,7 +390,7 @@ def _ip_de_red() -> str | None:
 
 
 def _ips_de_este_equipo() -> set[str]:
-    """IPs IPv4 locales, para avisar si config_red.txt apunta a otra."""
+    """IPs IPv4 locales, para avisar si la URL indicada apunta a otra."""
     ips: set[str] = set()
     try:
         ips.update(socket.gethostbyname_ex(socket.gethostname())[2])
@@ -2052,7 +2052,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"AVISO: {host_configurado} no es una IP de este equipo. "
                     f"IPs detectadas: {', '.join(sorted(locales)) or 'ninguna'}. "
-                    "Revisa fallmonitor/lanzadores/config_red.txt."
+                    "Revisa la URL indicada al arrancar."
                 )
     print(f"Visor web en {url_abrir}  (Ctrl+C para parar)")
     if args.abrir:
