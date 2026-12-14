@@ -1,4 +1,4 @@
-"""Shared fall-rule engine factory for the existing validation viewers."""
+"""Factoría del motor de reglas para los visores de validación."""
 
 import json
 import os
@@ -12,10 +12,8 @@ if str(ROOT / "src") not in sys.path:
 from fallmonitor.reglas.configuracion import load_shadow_rule_settings  # noqa: E402
 from fallmonitor.reglas.motor_simple import SimpleRuleEngine  # noqa: E402
 
-# Allowlist de perfiles: solo el motor simple definitivo. Los perfiles
-# acumulativos (c2, candidatas H6, s1/s2, estricto) se archivaron en la
-# oleada 3 de .archive/; un nombre retirado falla con ValueError, sin
-# fallback silencioso a otro motor.
+# Allowlist de perfiles: solo el motor simple definitivo. Un nombre retirado
+# falla con ValueError, sin fallback silencioso a otro motor.
 PERFILES = {
     "motor_simple_v1": ROOT / "configs" / "motor_simple_v1_experimental.json",
 }
@@ -33,12 +31,7 @@ def ruta_perfil(perfil: str) -> Path:
 
 
 class _RecordingEngine:
-    """Pass-through wrapper logging per-track transitions/events (JSONL).
-
-    Never alters decisions: records status changes and fall events with
-    raw/stabilized posture and mean hip angle. Enabled only when the
-    FALLMONITOR_TRACE env var names an output file.
-    """
+    """Envoltura que registra transiciones en JSONL sin alterar decisiones; solo con FALLMONITOR_TRACE."""
 
     def __init__(self, inner, path: Path) -> None:
         object.__setattr__(self, "_inner", inner)
@@ -124,12 +117,7 @@ class _RecordingEngine:
 
 
 def crear_motor_prueba(perfil: str = PERFIL_POR_DEFECTO) -> SimpleRuleEngine:
-    """Crea el motor simple con la configuracion del perfil elegido.
-
-    Un error de lectura o de parseo del JSON se propaga tal cual. Los
-    perfiles acumulativos retirados ya no estan en la allowlist y fallan
-    con ``ValueError`` desde `ruta_perfil`.
-    """
+    """Crea el motor con el perfil elegido; los nombres retirados fallan en `ruta_perfil` (sin fallback)."""
     settings = load_shadow_rule_settings(ruta_perfil(perfil))
     engine = SimpleRuleEngine(settings=settings)
     trace_path = os.environ.get("FALLMONITOR_TRACE")

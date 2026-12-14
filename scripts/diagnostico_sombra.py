@@ -158,6 +158,7 @@ def _side(features) -> dict:
 
 
 def _thresholds(engine) -> dict:
+    """Umbrales del motor para el diagnóstico web, leídos de sus ajustes; {} si no hay motor."""
     if engine is None:
         return {}
     settings = getattr(engine, "_settings", None)

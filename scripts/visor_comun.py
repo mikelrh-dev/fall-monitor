@@ -88,10 +88,8 @@ ESQUELETO_COCO = (
     (0, 1), (0, 2), (1, 3), (2, 4),  # cabeza
 )
 
-# Un solo nivel de alerta por track decide el color de la caja, del
-# esqueleto y de la etiqueta. Es representación: no altera ninguna
-# decisión del motor. Estar tumbado sin candidata ni confirmación es
-# "normal" (verde); la permanencia avisada se pinta naranja.
+# Un nivel por track decide el color de caja, esqueleto y etiqueta: es
+# representación, no altera ninguna decisión del motor.
 COLOR_POR_NIVEL = {
     "caida": ROJO,
     "evaluando": AMARILLO,
@@ -208,11 +206,7 @@ def agregar_argumentos_comunes(
 
 
 class RegistroMetricas:
-    """Escritor JSONL bufferizado de telemetría por fotograma.
-
-    Sin ruta es inerte. Las filas se acumulan y se vuelcan en bloques
-    para no introducir un flush por frame en el bucle de procesado.
-    """
+    """Escritor JSONL de telemetría con volcado por bloques; sin ruta es inerte."""
 
     def __init__(self, ruta=None) -> None:
         self._ruta = Path(ruta) if ruta else None
@@ -250,18 +244,7 @@ class RegistroMetricas:
 
 
 class LectorSinBuffer:
-    """Lee una cámara en un hilo y conserva solo el fotograma más reciente.
-
-    `CAP_PROP_BUFFERSIZE` no basta: el backend FFMPEG, que es el que usa
-    OpenCV para una URL MJPEG, lo rechaza y sigue acumulando fotogramas. Si
-    se lee uno por cada uno que se procesa, el búfer crece y la imagen se
-    retrasa cada vez más (no solo baja el fps: aumenta la latencia).
-
-    Aquí el hilo lee sin parar y sustituye el frame pendiente, de modo que
-    quien procesa siempre recibe el más nuevo y los viejos se descartan.
-    Es seguro para el temporizador: la decisión usa el reloj real del
-    fotograma, no cuántos frames se hayan podido saltar.
-    """
+    """Hilo lector que conserva solo el fotograma más reciente: el búfer de FFMPEG no se puede limitar y acumularía latencia."""
 
     def __init__(
         self,
@@ -334,11 +317,7 @@ class LectorSinBuffer:
 
     @property
     def instante_ns(self) -> int | None:
-        """`monotonic_ns` de captura del último fotograma dado por `nueva()`.
-
-        Es `None` hasta la primera entrega: correlaciona el fotograma con
-        el instante en que se leyó, no con el (posterior) de procesado.
-        """
+        """`monotonic_ns` de captura del último fotograma entregado (None hasta la primera entrega)."""
         with self._condicion:
             return self._instante_ns
 
@@ -440,12 +419,7 @@ class LectorSinBuffer:
             return self._frame
 
     def nueva(self, secuencia_vista: int):
-        """Devuelve `(frame, secuencia)` solo si llegó uno posterior.
-
-        Si no hay novedad devuelve `(None, secuencia_vista)`: así quien
-        procesa no repite el mismo fotograma y el bucle del visor puede
-        esperar al siguiente en vez de gastar GPU dos veces.
-        """
+        """Fotograma nuevo si llegó alguno posterior; si no, (None, secuencia_vista) para no reprocesar el mismo."""
         with self._condicion:
             if self._frame is None or self._secuencia == secuencia_vista:
                 return None, secuencia_vista
@@ -462,18 +436,7 @@ class LectorSinBuffer:
 
 
 class LectorEnCola(LectorSinBuffer):
-    """Como `LectorSinBuffer` pero entregando los fotogramas en orden.
-
-    El lector sin buffer conserva solo el mas reciente: si quien procesa
-    va lento, los intermedios se sobrescriben y la secuencia que ve el
-    motor tiene huecos (en directo el tracking salta de ID). Esta version
-    guarda una cola acotada y `siguiente()` entrega el mas viejo primero,
-    con la semantica de `_leer_siguiente` en video: cada fotograma
-    seleccionado llega exactamente una vez, en orden, con su instante de
-    captura. Solo si la cola se llena (proceso sostenidamente mas lento
-    que la camara) se descartan los mas viejos y se cuentan. La apertura,
-    los reintentos y el cierre se heredan del lector sin buffer.
-    """
+    """Como el sin buffer pero en orden: entrega cada seleccionado una vez; solo descarta viejos si la cola se llena."""
 
     def __init__(
         self,
@@ -540,6 +503,7 @@ class LectorEnCola(LectorSinBuffer):
             return len(self._cola)
 
     def _bucle(self) -> None:
+        """Hilo de la cola en orden: lee sin parar, reabre si la captura falla y entrega por `siguiente()`."""
         fallos = 0
         while not self._parar.is_set():
             if self._captura is None and not self._abrir():
@@ -649,16 +613,7 @@ def cargar_config_bilateral(ruta: Path | None = None) -> dict:
 
 
 class EvaluadorPermanenciaBilateral(GeometryEvaluator):
-    """Variante experimental de los visores de prueba (bilateral_sombra_35_0.4).
-
-    `FLOOR` si cualquier lado fiable muestra tronco ≥ umbral con aspecto ≥
-    umbral (mismo criterio que la postura `LYING` del detector, por lado;
-    umbrales por defecto 35/0,4). El resto de
-    estados conserva la lógica original con los criterios de los visores
-    (60°/1,1) como referencia. Ojo: esto acredita *horizontal persistente*;
-    estar tumbado en cama o sofá también lo cumple — no es evidencia de
-    suelo literal.
-    """
+    """Variante experimental: FLOOR si un lado fiable supera tronco/aspecto (acredita horizontal, no suelo literal)."""
 
     def __init__(self, criterios, *, tronco_min_deg=35.0, aspecto_min=0.4):
         super().__init__(criterios)
@@ -684,12 +639,7 @@ class EvaluadorPermanenciaBilateral(GeometryEvaluator):
 
 
 def crear_permanencia_multi(args, *, bilateral_sombra: bool = False) -> PermanenciaMultiTrack:
-    """Gestor de permanencia por track con los parámetros de los visores.
-
-    Por defecto usa el evaluador original (60°/1,1 de los argumentos). Con
-    ``bilateral_sombra=True`` (solo visores de prueba) usa la variante
-    bilateral experimental; ningún default de producción cambia.
-    """
+    """Permanencia por track con los parámetros del visor; la variante bilateral es solo de prueba y no cambia defaults."""
     if bilateral_sombra:
         config = cargar_config_bilateral()
         fabrica = functools.partial(
@@ -710,11 +660,7 @@ def crear_permanencia_multi(args, *, bilateral_sombra: bool = False) -> Permanen
 
 
 class Procesador:
-    """Pose + geometría + temporizador para una sesión de prueba.
-
-    Comparte el adaptador de modelo entre vídeos, pero crea su propio
-    temporizador: las sesiones no heredan acumulación.
-    """
+    """Pose + geometría + temporizador de una sesión; comparte adaptador pero no hereda acumulación entre sesiones."""
 
     def __init__(
         self,
@@ -756,6 +702,7 @@ class Procesador:
         self._dispositivo = dispositivo
 
     def procesar(self, imagen: object, *, frame_id: int, event_ns: int) -> ResultadoFrame:
+        """Detecta, clasifica y actualiza el temporizador de un fotograma."""
         paquete = FramePacket(
             frame_id=frame_id,
             event_ns=event_ns,
@@ -777,12 +724,7 @@ class Procesador:
         return ResultadoFrame(detecciones, observacion, actualizacion)
 
     def reiniciar(self, sesion: str) -> None:
-        """Empieza una vuelta nueva de un vídeo en bucle.
-
-        La repetición no es una continuación de la caída anterior: se
-        descartan la asociación y el temporizador para que el estado vuelva
-        a IDLE y el aviso pueda repetirse en la siguiente vuelta.
-        """
+        """Nueva vuelta del vídeo: descarta asociación y temporizador para volver a IDLE y poder avisar otra vez."""
         self.sesion = sesion
         self._geometria.reset()
         self._temporizador.reset("vuelta del vídeo")
@@ -807,14 +749,7 @@ def _iou(
 
 
 class SuavizadorDibujo:
-    """Estabiliza cajas y puntos **solo para dibujar**.
-
-    El detector trabaja fotograma a fotograma, así que la caja oscila unos
-    píxeles aunque la persona esté quieta. Se aplica una media exponencial a
-    lo que se pinta; las reglas siguen recibiendo las detecciones originales.
-    Si la caja salta a otra persona (IoU bajo) se descarta el historial para
-    no arrastrar una caja fantasma.
-    """
+    """Suaviza cajas y puntos solo para dibujar (media exponencial); las reglas ven las detecciones originales."""
 
     def __init__(self, alfa: float = 0.45) -> None:
         if not 0.0 < alfa <= 1.0:
@@ -890,13 +825,7 @@ def _nivel_alerta(
     permanencia_alertada: bool = False,
     postura: str | None = None,
 ) -> str:
-    """Nivel de presentación de un track, de más a menos grave.
-
-    Precedencia: caída confirmada > evaluando > sin evidencia >
-    permanencia > normal. Solo cambia color y texto; no toca ninguna
-    condición del motor. La permanencia avisada nunca tapa un estado de
-    caída ni la falta de evidencia.
-    """
+    """Nivel de presentación, de más a menos grave; solo cambia color y texto, nunca una condición del motor."""
     if fall_status == "CONFIRMED":
         return "caida"
     if fall_status == "CANDIDATE":
@@ -941,13 +870,7 @@ def dibujar_resultado(
     shadow_update=None,
     permanencia_por_track=None,
 ):
-    """Dibuja caja, esqueleto y panel de estado sobre una copia del frame.
-
-    Solo se pintan los puntos que la geometría considera fiables (`kconf`):
-    dibujar los de baja confianza llenaba la imagen de puntos fuera del
-    cuerpo. El grosor y el radio se escalan con el ancho para que el
-    esqueleto se vea igual de bien en 320x240 y en 1280x720.
-    """
+    """Dibuja caja, esqueleto y panel sobre una copia; solo puntos fiables (kconf) y grosor escalado al ancho."""
     lienzo = imagen.copy()
     alto, ancho = lienzo.shape[:2]
     escala = max(0.6, min(2.0, ancho / 960))
@@ -1070,11 +993,8 @@ def dibujar_resultado(
                 cv2.LINE_AA,
             )
 
-    # Panel de estado proporcional a la resolución: a 720p ocupa lo mismo
-    # que siempre; en fotogramas pequeños se reduce (fuente, grosor y caja
-    # medidos del texto) para no tapar a la persona. En vídeos bajos la
-    # línea de detalle (avisos/umbral/motivo) se omite del vídeo: en la web
-    # ya se muestra fuera, en las tarjetas de diagnóstico.
+    # Panel proporcional a la resolución: en pequeños no tapa a la persona; la
+    # línea de detalle se omite en vídeo (en la web va en las tarjetas).
     escala_texto = max(0.5, min(1.0, min(ancho, alto) / 720))
     paso_linea = max(14, round(27 * escala_texto))
     margen = max(5, round(10 * escala_texto))

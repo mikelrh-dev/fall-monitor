@@ -186,6 +186,7 @@ class FloorTimer:
         return self._update(None, "observación incierta breve")
 
     def _on_clear(self, observation: Observation) -> TimerUpdate:
+        """Observación no-FLOOR: según el estado, pausa sin perder lo acreditado, resetea o rearma."""
         if self._blocked:
             return self._update(None, "bloqueado tras perder la asociación")
 
@@ -198,10 +199,8 @@ class FloorTimer:
                 and observation.event_ns - self._last_floor_event_ns
                 <= self._max_gap_ns
             ):
-                # Duda breve sobre la misma persona: no se descarta lo
-                # acumulado, pero el hueco tampoco se abona al volver a FLOOR
-                # (nunca se acredita tiempo sin una observación FLOOR válida
-                # que lo delimite por ambos lados de forma continua).
+                # Duda breve tolerada: se conserva lo acumulado, pero el hueco
+                # no se abona (sin FLOOR que lo delimite, ese tiempo no cuenta).
                 self._last_state = observation.state
                 return self._update(None, "postura no concluyente breve")
             self._reset_episode()
@@ -245,6 +244,7 @@ class FloorTimer:
         return self._update(None, "rearme en curso")
 
     def _on_floor(self, observation: Observation) -> TimerUpdate:
+        """Observación FLOOR: acredita tiempo y confirma el aviso al superar la persistencia."""
         if self._blocked:
             return self._update(None, "bloqueado tras perder la asociación")
 
@@ -279,10 +279,8 @@ class FloorTimer:
                     None, "hueco mayor que max_gap: acumulación reiniciada"
                 )
         else:
-            # Vuelta tras UNKNOWN o una duda tolerada: el hueco se mide desde
-            # la última FLOOR válida, no desde la observación intermedia. Si
-            # supera el límite se reinicia y se empieza a acumular desde esta
-            # observación.
+            # Tras UNKNOWN o duda tolerada se mide desde la última FLOOR válida;
+            # si el hueco supera el límite, se reinicia desde esta observación.
             if self._last_floor_event_ns is not None:
                 hueco = observation.event_ns - self._last_floor_event_ns
                 if hueco > self._max_gap_ns:
@@ -292,10 +290,8 @@ class FloorTimer:
                     return self._update(
                         None, "hueco mayor que max_gap: acumulación reiniciada"
                     )
-                # Con tolerancia el episodio se conserva, pero el hueco no
-                # se abona: solo cuentan intervalos entre observaciones
-                # FLOOR consecutivas (la rama de arriba). El tiempo de la
-                # duda/ausencia breve nunca suma al acreditado.
+                # El episodio se conserva, pero el hueco no se abona: solo cuentan
+                # los intervalos entre observaciones FLOOR consecutivas.
 
         self._last_floor_event_ns = observation.event_ns
         self._last_state = State.FLOOR

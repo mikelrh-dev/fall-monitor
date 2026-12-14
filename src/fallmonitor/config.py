@@ -173,6 +173,7 @@ class Profile:
 
 
 def _leer_pesos(valor: object) -> WeightSettings:
+    """Valida el bloque weights; sha256 exige 64 hex y batch debe ser 1."""
     objeto = _objeto(valor, "weights")
     _revisar_claves(
         objeto,
@@ -216,6 +217,7 @@ def _leer_pesos(valor: object) -> WeightSettings:
 
 
 def _leer_geometria(valor: object) -> GeometryThresholds:
+    """Valida el bloque geometry con la cota de cada umbral."""
     objeto = _objeto(valor, "geometry")
     claves = (
         "min_trunk_keypoint_conf",

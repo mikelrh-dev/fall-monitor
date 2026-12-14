@@ -49,10 +49,8 @@ class PostureRuleSettings:
     # asimétrico con una pierna extendida (quedaba UNKNOWN). Solo resuelve
     # ese conflicto concreto; nunca gana a LYING. Apagado por defecto.
     sitting_wins_side_conflict: bool = False
-    # Abstención opt-in ante flexionado (bent-over): si el lado cumple el
-    # gate LYING pero muslo vertical + rodilla recta + cadera flexionada,
-    # el lado se abstiene (UNKNOWN) en vez de decir LYING. Apagado por
-    # defecto (False = comportamiento actual).
+    # Abstención opt-in ante flexionado: el lado se abstiene (UNKNOWN) en vez
+    # de decir LYING. Apagado por defecto (False = comportamiento actual).
     bent_over_abstains_lying: bool = False
     standing_trunk_max_deg: float = 35.0
     standing_knee_min_deg: float = 150.0
@@ -66,6 +64,7 @@ class PostureRuleSettings:
     sitting_thigh_min_deg: float = 50.0
 
     def __post_init__(self) -> None:
+        """Valida rangos finitos de los ajustes de postura (umbrales de keypoints y ángulos)."""
         _finite_range(
             self.keypoint_confidence_threshold,
             "keypoint_confidence_threshold",
@@ -132,11 +131,8 @@ class TrackingRuleSettings:
     bootstrap_dominance_ratio: float = 1.3
     multi_track_enabled: bool = False
     multi_track_min_hits: int = 3
-    # Supresión opt-in de tracks estáticos de baja confianza (fantasmas
-    # sobre muebles): si está activa, un track que desde su nacimiento
-    # apenas se desplaza (rango del centro < max_range_rel * altura media)
-    # durante >= min_dur_ns con confianza media < max_conf no se alimenta
-    # al detector. Apagada por defecto (False = comportamiento actual).
+    # Supresión opt-in de tracks fantasma casi inmóviles y de baja confianza.
+    # Apagada por defecto (False = comportamiento actual).
     static_track_suppression_enabled: bool = False
     static_track_min_dur_ns: int = 2_000_000_000
     static_track_max_range_rel: float = 0.10
@@ -153,30 +149,25 @@ class TrackingRuleSettings:
     duplicate_grouping_iou_min: float = 0.30
     duplicate_grouping_max_kp_dist: float = 0.15
     duplicate_grouping_min_common: int = 8
-    # Dedup opt-in entre episodios (window 0 = off): un segundo evento se
-    # suprime solo si ocurre dentro de la ventana Y cerca de donde se
-    # emitió el anterior (centros de caja a menos de
-    # fall_dedup_max_center_dist_rel * altura mayor). Una caída lejana
-    # (otra persona) o tardía nunca se bloquea por esta vía.
+    # Dedup opt-in entre episodios (ventana 0 = off): suprime un segundo evento
+    # solo si cae en la ventana y cerca del anterior; una caída lejana o
+    # tardía nunca se bloquea por esta vía.
     fall_dedup_window_ns: int = 0
     fall_dedup_max_center_dist_rel: float = 0.75
-    # Compuerta opt-in de estabilización en la confirmación: un evento del
-    # detector (postura cruda) solo se emite cuando la postura
-    # ESTABILIZADA es LYING; si no llega en el plazo se descarta. Cierra la
-    # vía raw-contra-estabilizada.
+    # Compuerta opt-in: el evento solo se emite si la postura estabilizada
+    # es LYING al confirmar; si no llega en plazo, se descarta.
     fall_confirm_require_stabilized_lying: bool = False
     fall_confirm_stabilized_timeout_ns: int = 1_000_000_000
     # Motor simplificado S1 (opt-in): el detector recibe la postura
     # ESTABILIZADA en vez de la cruda (una sola verdad temporal por track).
     detector_use_stabilized_posture: bool = False
-    # Continuidad episódica (I5, opt-in): al expirar un track, su contexto
-    # (detector+estabilizador) se ofrece a un ID nuevo que nazca en la
-    # misma zona dentro de la ventana; el episodio continúa en vez de
-    # empezar de cero. Reusa fall_dedup_max_center_dist_rel para la zona.
+    # Continuidad episódica opt-in (I5): un ID nuevo en la misma zona hereda
+    # el contexto del track expirado en vez de empezar de cero.
     episode_inheritance_enabled: bool = False
     episode_inheritance_window_ns: int = 15_000_000_000
 
     def __post_init__(self) -> None:
+        """Valida los ajustes de tracking (IoU, huecos y modo de arranque)."""
         _finite_range(self.min_iou, "min_iou", minimum=0.0, maximum=1.0)
         if (
             isinstance(self.max_center_shift, bool)
@@ -337,10 +328,8 @@ class FallRuleSettings:
     transition_sequence_enabled: bool = False
     transition_min_lying_samples: int = 2
     transition_min_lying_span_ns: int = 125_000_000
-    # Veto de sentado (opt-in): si al confirmar la caida la rodilla esta
-    # flexionada y en la ventana siguiente la persona queda sentada de
-    # forma sostenida sin apenas tiempo tumbada, el evento se cancela
-    # en vez de emitirse. Cubre el falso positivo al sentarse.
+    # Veto de sentado opt-in: cancela el evento si tras confirmar la persona
+    # queda sentada sostenida con apenas tiempo tumbada (falso positivo al sentarse).
     sitting_veto_enabled: bool = False
     sitting_veto_window_ns: int = 1_000_000_000
     sitting_veto_min_sitting_ns: int = 500_000_000
@@ -348,6 +337,7 @@ class FallRuleSettings:
     sitting_veto_max_knee_deg: float = 115.0
 
     def __post_init__(self) -> None:
+        """Valida enteros positivos y tolerancias de la caída (incluido el veto de sentado)."""
         for name in (
             "min_motion_window_ns",
             "max_motion_window_ns",

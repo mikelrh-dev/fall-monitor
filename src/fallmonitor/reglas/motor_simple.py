@@ -464,6 +464,7 @@ class SimpleRuleEngine:
         session_id: str,
         raw_posture: Posture,
     ) -> FallUpdate:
+        """Un paso del detector sobre el contexto del track: candidata, confirmación y veto de sentado."""
         fall = self._settings.fall
         gap_ns = self._settings.tracking.max_gap_ns
         upright = governing in (Posture.STANDING, Posture.SITTING)
@@ -520,11 +521,9 @@ class SimpleRuleEngine:
                     "candidato_caducado",
                     candidate_trace=trace,
                 )
-            # UNKNOWN pausa la candidata (no la resetea): caduca solo
-            # por candidate_timeout (arriba). Resetearla por gap de
-            # pose borraba caidas por fases con tramo a ciegas
-            # (Office_8: candidata 10,80 s, LYING sostenido desde
-            # 12,68 s ya en NORMAL sin reactivacion posible).
+            # UNKNOWN pausa la candidata, no la resetea: caduca solo por
+            # candidate_timeout. Resetearla por huecos de pose perdía caídas
+            # a más de un tramo (Office_8).
             if feats is not None:
                 if ctx.state == "NORMAL":
                     self._try_activate(

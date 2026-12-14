@@ -75,12 +75,7 @@ def _detection_from_record(record):
 
 
 def cargar_eventos_cache(manifiesto=DIAGNOSTICO_CSV):
-    """Lee el manifiesto de diagnóstico (train, 40 eventos) en streaming ligero.
-
-    No abre vídeos ni JPEGs: solo devuelve rutas y metadatos por evento.
-    `carpeta_temporal`, `ruta_cache` y `video_local` se resuelven contra
-    `RAIZ_ENTREGA` si son relativas, para que el manifiesto sea portable.
-    """
+    """Lee el manifiesto de diagnóstico sin abrir vídeos; las rutas relativas se resuelven contra la raíz."""
     eventos = []
     with open(manifiesto, encoding="utf-8-sig", newline="") as fh:
         for row in csv.DictReader(fh):
@@ -107,9 +102,7 @@ def cargar_eventos_cache(manifiesto=DIAGNOSTICO_CSV):
 
 
 def cargar_eventos_cache15(manifiesto=None):
-    """Eventos train (670) para el modo cacheado15: predicciones de la cache
-    derivada f2d423dc y video original por evento (sin extraccion nueva).
-    Falla cerrado si falta cualquier fuente: nunca mezcla con otra cache."""
+    """Eventos train del modo cacheado15; falla cerrado si falta la caché o el vídeo (nunca mezcla fuentes)."""
     manifiesto = manifiesto or MANIFIESTO670
     from fallmonitor.experimentacion.predicciones import load_video_events
     resueltos = {e["event_id"]: e for e in load_video_events(
@@ -149,11 +142,7 @@ def cargar_eventos_cache15(manifiesto=None):
 
 
 def cargar_videos_del_manifiesto(manifiesto=DIAGNOSTICO_CSV):
-    """Rutas `video_local` del manifiesto resueltas desde la raíz del repo.
-
-    Devuelve solo las que existen, en el orden del manifiesto. Es la lista
-    de los 40 vídeos seleccionados materializados en `assets/videos/`.
-    """
+    """Vídeos del manifiesto que existen en disco, en el orden del manifiesto."""
     rutas = []
     with open(manifiesto, encoding="utf-8-sig", newline="") as fh:
         for row in csv.DictReader(fh):
@@ -169,13 +158,7 @@ def cargar_videos_del_manifiesto(manifiesto=DIAGNOSTICO_CSV):
 
 
 def _iter_cache_frames(ruta_cache, cache_id=CACHE_ID):
-    """Valida la caché con el lector de evaluación y devuelve {ts: (índice, dets)}.
-
-    Reutiliza `visor_comun._read_event_cache`: rechaza cachés
-    incompletas o truncadas (sin marcador `complete`), con recuento de
-    fotogramas inconsistente o de otro split/caché. No repara nada: el
-    error se propaga para mostrarse antes de reproducir.
-    """
+    """Valida la caché con el lector común y devuelve {ts: (índice, detecciones)}; no repara nada."""
     header, registros = _read_event_cache(
         Path(ruta_cache), cache_id=cache_id, split="train"
     )
@@ -189,10 +172,7 @@ def _iter_cache_frames(ruta_cache, cache_id=CACHE_ID):
 
 
 def _origen_resultado(hay_tracks_multi: bool, *, es_cacheado: bool) -> str:
-    """Origen del resultado visible: multi-track, respaldo legacy o sin track.
-
-    Solo clasifica la fuente del resumen mostrado; no decide nada del motor.
-    """
+    """Clasifica la fuente del resumen visible; no decide nada del motor."""
     if hay_tracks_multi:
         return "multi_track"
     return "sin_track_elegible" if es_cacheado else "legacy_single_track"
@@ -212,13 +192,7 @@ def _leer_manifest_temporal(carpeta):
 
 
 class RitmoReproduccion:
-    """Cadencia de visualización separada del coste de procesado.
-
-    `programar` fija el instante objetivo del siguiente fotograma a partir del
-    delta temporal de la fuente. Si el procesado ya llegó tarde, la deuda se
-    descarta (`max(..., ahora)`) en vez de acumular una ráfaga de recuperación:
-    nunca se duerme de más ni se intenta "recuperar" tiempo perdido.
-    """
+    """Cadencia de visualización: si el procesado llega tarde, descarta la deuda en vez de recuperar tiempo perdido."""
 
     def __init__(self, reloj=time.perf_counter) -> None:
         self._reloj = reloj
@@ -236,13 +210,7 @@ class RitmoReproduccion:
 
 
 def _pos_msec_lectura(captura) -> float | None:
-    """`CAP_PROP_POS_MSEC` del puntero de lectura, o `None` si no se puede.
-
-    Se consulta *antes* de `read()`: el puntero apunta al fotograma que se
-    va a decodificar, así que su posición es el timestamp de ese fotograma
-    y no el del siguiente. Un backend que no lo exponga devuelve algo
-    inválido aquí y el muestreador cae al índice de fotograma.
-    """
+    """Posición del puntero antes de decodificar; si el backend no la expone, None y manda el índice del fotograma."""
     try:
         valor = captura.get(cv2.CAP_PROP_POS_MSEC)
     except Exception:
@@ -251,20 +219,7 @@ def _pos_msec_lectura(captura) -> float | None:
 
 
 class _MuestreadorVideo:
-    """Selecciona fotogramas en la rejilla temporal (15 FPS por defecto) al leer.
-
-    Replica la semántica de `sampled_frames`
-    (`fallmonitor.experimentacion.predicciones`): el primer fotograma en o
-    tras cada instante de la rejilla se selecciona y la rejilla avanza
-    hasta superar su timestamp. No interpola ningún fotograma.
-
-    El timestamp de cada fotograma decodificado es `CAP_PROP_POS_MSEC`
-    (consultado antes de leer) mientras sea finito, no negativo y
-    estrictamente creciente; en otro caso, el índice del fotograma
-    decodificado dividido entre el fps del vídeo. Cambiar de fuente a
-    mitad de vídeo nunca hace retroceder el timestamp: si el respaldo
-    quedara por detrás del último valor, se suma un intervalo de vídeo.
-    """
+    """Selecciona el primer fotograma en o tras cada instante de la rejilla (15 FPS por defecto), sin interpolar."""
 
     def __init__(self, fps_video: float, fps_objetivo: float = 15.0) -> None:
         try:
@@ -322,39 +277,21 @@ class _MuestreadorVideo:
 
 
 def _evento_ns_camara(instante_captura_ns, origen_ns: int) -> int | None:
-    """Rebasa el sello de captura de cámara al origen del vídeo web.
-
-    El resto de modos del visor web usa timestamps relativos al inicio del
-    vídeo (segundos de vídeo en alertas y diagnóstico); el sello del lector
-    es absoluto (`monotonic_ns`), así que el origen debe ser también un
-    `monotonic_ns` tomado al abrir la fuente. Ojo: en Windows
-    `monotonic_ns` y `perf_counter` no comparten origen (pueden diferir
-    en segundos), y mezclarlos desplazaría todo el timeline de la cámara.
-    Un fotograma capturado justo antes de fijar el origen da 0.
-    """
+    """Rebasa el sello absoluto de la cámara al origen del vídeo (ambos monotonic_ns); lo anterior al origen da 0."""
     if instante_captura_ns is None:
         return None
     return max(0, int(instante_captura_ns) - int(origen_ns))
 
 
 def _fuente_camara(args) -> str | int | None:
-    """Fuente de camara en directo: URL (--camara) o indice local, o None.
-
-    El indice 0 es una fuente valida aunque sea falsy; por eso el modo
-    camara se comprueba siempre con `is not None`, nunca por veracidad.
-    """
+    """URL o índice de cámara local; el índice 0 vale pese a ser falsy, así que se comprueba con `is not None`."""
     if getattr(args, "camara", None):
         return args.camara
     return getattr(args, "camara_indice", None)
 
 
 def _dispositivo_con_margen(dispositivo: str) -> str:
-    """Evita lanzar la inferencia en una GPU que ya está llena.
-
-    Con el cuaderno de entrenamiento ocupando casi toda la tarjeta, pedir
-    `cuda` acaba en un fallo de memoria a mitad de prueba. Mejor avisar y
-    seguir en CPU: se ve igual, solo va más lento.
-    """
+    """Con la GPU casi llena (cuaderno entrenando), avisa y baja a CPU en vez de fallar a mitad de la prueba."""
     if dispositivo != "cuda":
         return dispositivo
     try:
@@ -375,11 +312,7 @@ def _dispositivo_con_margen(dispositivo: str) -> str:
 
 
 def _ip_de_red() -> str | None:
-    """IP de este equipo en la red local, la que puede abrir otro dispositivo.
-
-    Se pregunta al sistema qué interfaz usaría para salir a internet: es más
-    fiable que una IP escrita a mano, que cambia cuando el router la renueva.
-    """
+    """IP de salida a internet según el sistema; más fiable que una IP escrita a mano."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sonda:
             sonda.connect(("8.8.8.8", 80))
@@ -407,11 +340,7 @@ def _ips_de_este_equipo() -> set[str]:
 
 
 class Reproductor:
-    """Procesa un vídeo cada vez y conserva el último fotograma anotado.
-
-    Todo el acceso al pipeline pasa por un cerrojo: el stream y los botones
-    pueden llegar en hilos distintos.
-    """
+    """Procesa un vídeo cada vez; el pipeline va bajo un cerrojo porque stream y botones llegan en hilos distintos."""
 
     def __init__(
         self,
@@ -529,6 +458,7 @@ class Reproductor:
         return len(self._eventos_cache) if self._eventos_cache else self.total
 
     def estado(self) -> dict:
+        """Foto del estado para la web; se lee bajo el mismo cerrojo que el resto del pipeline."""
         with self._lock:
             return {
                 "indice": self._indice,
@@ -642,6 +572,7 @@ class Reproductor:
             self._lector = None
 
     def _abrir(self, indice: int) -> None:
+        """Abre la fuente de un episodio (vídeo, cámara o caché) y deja el primer fotograma listo."""
         self._cerrar_captura()
         if self._eventos_cache:
             self._indice = indice % len(self._eventos_cache)
@@ -659,12 +590,9 @@ class Reproductor:
             # Origen ANTES de abrir el lector: los frames ya en cola al
             # fijarlo despues quedaban clampados a 0 repetido.
             self._inicio_video_ns = time.monotonic_ns()
-            # La cámara se lee en su propio hilo a una cola acotada en
-            # orden: con FFMPEG el búfer no se puede limitar, pero entregar
-            # cada seleccionado una sola vez (como en video) evita los
-            # huecos de secuencia que el descarte por sobrescritura metia
-            # en el tracking. Si el proceso no da abasto, la cola descarta
-            # los mas viejos y los cuenta en vez de retrasarse sin limite.
+            # La cámara va en su propio hilo a una cola acotada en orden: el búfer
+            # de FFMPEG no se puede limitar, y entregar cada seleccionado una vez
+            # evita huecos en el tracking (si no da abasto, descarta los viejos y los cuenta).
             lector = LectorEnCola(
                 lambda: cv2.VideoCapture(self._camara),
                 max_frames=60,
@@ -716,10 +644,8 @@ class Reproductor:
         alto, ancho = frame.shape[:2]
 
         self._inicio_video = time.perf_counter()
-        # Mismo reloj que el sello de captura de la cámara (monotonic_ns):
-        # es el origen al que se rebasa ese sello en modo cámara. En modo
-        # camara ya se fijo antes de abrir el lector (ver _abrir); no se
-        # pisa para no clampar a 0 los frames ya capturados.
+        # Mismo reloj (monotonic_ns) que el sello de la cámara: no se pisa el
+        # origen fijado al abrir para no clampar a 0 los frames ya capturados.
         if self._camara is None:
             self._inicio_video_ns = time.monotonic_ns()
         self._fps_video = fps
@@ -796,11 +722,7 @@ class Reproductor:
         return frame
 
     def _abrir_cacheado(self, evento) -> None:
-        """Prepara un evento cacheado: JPEGs del temporal + detecciones de caché.
-
-        No carga YOLO. Los fotogramas se sirven desde el dataset temporal
-        (8 FPS) sincronizados por timestamp_ns con frame_index de la caché.
-        """
+        """Prepara un evento cacheado sin YOLO: detecciones de la caché sincronizadas por timestamp con sus imágenes."""
         # cargar en memoria solo este evento (bajo consumo: tip. <500 frames)
         try:
             if self._cacheado15:
@@ -878,11 +800,8 @@ class Reproductor:
             if perfil == PERFIL_POR_DEFECTO
             else crear_motor_prueba(perfil=perfil)
         )
-        # Permanencia por track en modo cacheado: un GeometryEvaluator +
-        # FloorTimer por identificador del multi-track, alimentados con las
-        # detecciones cacheadas (sin YOLO) y solo desde la geometría de cada
-        # detección. Independiente del detector de caídas: nunca se convierte
-        # LYING/CONFIRMED en FLOOR ni se abona tiempo sin observar al track.
+        # Permanencia por track sin YOLO: evaluador+temporizador por ID, solo
+        # con la geometría cacheada e independientes del detector de caídas.
         self._permanencia_multi = crear_permanencia_multi(self._args, bilateral_sombra=True)
         self._permanencia_tracks = {}
         kconf = self._motor_sombra._confidence_threshold
@@ -928,13 +847,7 @@ class Reproductor:
             self._paso_pendiente = True
 
     def intervalo_stream(self) -> float:
-        """Espera restante para mostrar el siguiente fotograma.
-
-        En vídeo y caché la cadencia la marcan los timestamps de la fuente: el
-        procesado ya consumió su tiempo y aquí solo se completa lo que falte.
-        Si el procesado fue más lento que la fuente, devuelve 0 (sin esperas
-        añadidas). En cámara manda el reloj real.
-        """
+        """Espera que falta hasta el siguiente fotograma; en vídeo manda la fuente, en cámara el reloj real."""
         with self._lock:
             if self._pausado:
                 return 0.15
@@ -1023,14 +936,7 @@ class Reproductor:
         return False
 
     def _diagnostico_camara(self, resultado, event_ns: int, detecciones: int) -> None:
-        """Escribe en consola cada cambio de estado/motivo, con el hueco real.
-
-        `dt` es el tiempo entre fotogramas procesados: si supera
-        `--max-gap-s`, la acumulación se reinicia por diseño y el contador
-        nunca sube. Los motivos `multiples_detecciones` o
-        `continuidad_rechazada` indican que la asociación se rompe, otro
-        modo de dejar el contador a cero.
-        """
+        """Imprime en consola cada cambio de estado/motivo con el hueco real, para ver por qué no sube el contador."""
         hueco_ms = 0.0
         if self._ultimo_evento_ns is not None:
             hueco_ms = (event_ns - self._ultimo_evento_ns) / 1e6
@@ -1054,15 +960,7 @@ class Reproductor:
         )
 
     def _leer_siguiente(self) -> int | None:
-        """Lee hasta el siguiente fotograma seleccionado (rejilla 8 FPS).
-
-        Los no seleccionados se descartan *al leer*, antes de procesar;
-        el seleccionado queda guardado en `self._frame` con su timestamp
-        fuente y se procesa exactamente una vez en el siguiente turno:
-        que el procesado vaya lento nunca salta una observación elegida.
-        Devuelve el timestamp_ns del seleccionado (o `None` en cámara y
-        si no se pudo rebobinar tras el final).
-        """
+        """Lee y descarta hasta el siguiente fotograma seleccionado; cada seleccionado se procesa exactamente una vez."""
         if self._captura is None or self._camara is not None:
             return None
         muestreador = getattr(self, "_muestreador", None)
@@ -1155,11 +1053,8 @@ class Reproductor:
             detecciones_vista = detecciones
             if getattr(self._motor_sombra, "filtro_activo", False):
                 detecciones_vista = self._motor_sombra.detecciones_visibles
-            # Permanencia por track, independiente del detector de caídas: cada
-            # identificador reutiliza su GeometryEvaluator+FloorTimer y solo
-            # acredita con sus propias observaciones FLOOR. El resumen visible
-            # es el track presente con más tiempo acreditado (o ya alertado);
-            # el detalle por persona va en las tarjetas.
+            # Permanencia por track independiente del detector: el resumen visible es
+            # el track con más tiempo acreditado (o ya alertado); el detalle, en tarjetas.
             permanencia_todos = (
                 self._permanencia_multi.actualizar(
                     shadow_update.tracks, event_ns=ts, session_id=self._sesion_base
@@ -1264,28 +1159,11 @@ class Reproductor:
         return self._ultimo_jpeg
 
     def _seleccionar_frame_camara(self, event_ns: int) -> bool:
-        """Aplica a la camara la misma rejilla temporal que al video.
-
-        El video selecciona al leer en `_leer_siguiente` y procesa cada
-        seleccionado exactamente una vez; la camara web procesaba cada
-        fotograma nuevo del lector sin buffer, a la cadencia que marcara
-        el coste de procesar. Con la rejilla por sello de captura, a ritmo
-        lento no se descarta ningun frame nuevo (cada uno cruza el siguiente
-        instante) y a ritmo rapido solo se procesa el primero de cada
-        intervalo objetivo, igual que en video.
-        """
+        """Aplica a la cámara la misma rejilla temporal que al vídeo, por sello de captura."""
         return self._seleccionar_frame_camara_ts(event_ns)[0]
 
     def _seleccionar_frame_camara_ts(self, event_ns: int) -> tuple[bool, int]:
-        """Como `_seleccionar_frame_camara` pero devuelve el timestamp muestrado.
-
-        El motor debe recibir la timeline del muestreador, no el
-        `event_ns` crudo: al arrancar, varios frames quedan clampados a
-        0 y el muestreador ya genera una secuencia creciente ante
-        repetidos (respaldo por indice). Pasar el 0 duplicado al tracker
-        lo resetea por timestamp no monotónico y fragmenta el tracking;
-        en video el frame y su timestamp muestreado viajan juntos.
-        """
+        """Como la anterior, pero devuelve el timestamp muestreado: al motor debe llegar la timeline de la rejilla, no el sello crudo."""
         muestreador = getattr(self, "_muestreador_camara", None)
         if muestreador is None:
             _lector = getattr(self, "_lector", None)
@@ -1313,11 +1191,7 @@ class Reproductor:
         hilo.start()
 
     def _bucle_camara(self) -> None:
-        """Procesa cámara en continuo, sin esperar peticiones del stream.
-
-        Cada cliente del MJPEG lee el último JPEG publicado; ni el número
-        de clientes ni su ritmo cambian cuántos frames procesa el motor.
-        """
+        """Procesa la cámara en continuo; los clientes del MJPEG leen el último JPEG publicado."""
         parar = self._parar_camara
         while not parar.is_set():
             antes = getattr(self, "_frame_id", 0)
@@ -1349,11 +1223,7 @@ class Reproductor:
         return self._frame_jpeg_sincrono()
 
     def _frame_jpeg_sincrono(self) -> bytes | None:
-        """Procesa un fotograma y devuelve el JPEG anotado.
-
-        Con cámara devuelve `None` si todavía no ha llegado un fotograma
-        nuevo: repetir el mismo solo gastaría GPU y ancho de banda.
-        """
+        """Procesa un fotograma y devuelve su JPEG; en cámara, None si aún no llegó ninguno nuevo."""
         with self._lock:
             if self._eventos_cache:
                 if self._pausado and not self._paso_pendiente:
@@ -1377,11 +1247,8 @@ class Reproductor:
                     )
                 return desde_captura
 
-            # En un vídeo manda el timestamp fuente del fotograma ya
-            # seleccionado al leerlo. En una cámara manda el instante de
-            # *captura* que publica el lector, rebasado al origen del
-            # vídeo; sin sello, el tiempo real de procesado, porque el
-            # temporizador debe medir segundos de verdad.
+            # En vídeo manda el timestamp fuente ya seleccionado; en cámara, el
+            # instante de captura rebasado al origen (sin sello, tiempo real de procesado).
             instante_captura_ns = None
             event_ns: int | None = None
             camara_ya_seleccionada = False
@@ -1389,10 +1256,8 @@ class Reproductor:
                 if self._lector is None:
                     return self._ultimo_jpeg
                 if hasattr(self._lector, "siguiente"):
-                    # Cola en orden (como en video): se consume descartando
-                    # al leer hasta el siguiente seleccionado por rejilla;
-                    # ninguno seleccionado se salta aunque el proceso vaya
-                    # lento, y cada uno se procesa exactamente una vez.
+                    # Cola en orden: se consume descartando al leer hasta el seleccionado
+                    # por rejilla; ninguno se salta aunque el proceso vaya lento.
                     while True:
                         frame, secuencia, instante_captura_ns = (
                             self._lector.siguiente())
@@ -1455,15 +1320,10 @@ class Reproductor:
 
             _t1_proceso = time.perf_counter()
             self._frame_id += 1
-            # En vídeo `_instante_s`/`_ts_video_ns` ya son los del fotograma
-            # seleccionado (fijados al leerlo); la cadencia hasta el siguiente
-            # se programa al final, tras leerlo, con el delta real entre
-            # ambos timestamps. El coste de inferencia se descuenta de esa
-            # espera y nunca se suma a ella (`RitmoReproduccion` intacto).
-            # Permanencia por track (multi-track), ya calculada en el try:
-            # cada identificador tiene su propio evaluador+temporizador,
-            # alimentados solo con la geometría de su detección. Sin tracks
-            # multi-track se conserva exactamente el camino single-track.
+            # En vídeo los timestamps ya vienen fijados al leer; el coste de
+            # inferencia se descuenta de la espera hasta el siguiente, no se suma.
+            # Permanencia multi-track ya calculada arriba; sin tracks se conserva
+            # exactamente el camino single-track.
             ids_presentes = {track.track_id for track in shadow_update.tracks}
             permanencia = {
                 track_id: resultado_perm
@@ -1572,11 +1432,8 @@ class Reproductor:
                 self._ultimo_jpeg = bufer.tobytes()
             _t4_jpeg = time.perf_counter()
 
-            # Procesar -> dibujar -> codificar ya ocurrió sobre este mismo
-            # fotograma; solo ahora se lee el siguiente seleccionado. La
-            # cadencia al siguiente es el delta real entre timestamps
-            # fuente (como en modo cacheado); si la lectura rebobinó, la
-            # vuelta ya reinició el ritmo y no hay delta que programar.
+            # El siguiente seleccionado se lee solo tras procesar/dibujar/codificar
+            # este; si rebobinó, el ritmo ya se reinició y no hay delta que programar.
             siguiente_ts = self._leer_siguiente()
             if self._camara is None:
                 if siguiente_ts is not None and siguiente_ts > event_ns:
@@ -1660,13 +1517,7 @@ class Reproductor:
 
 
 def _comprobar_puerto_libre(host: str, puerto: int) -> None:
-    """Falla si ya hay otro servidor en el puerto (sin reutilizar dirección).
-
-    Con `allow_reuse_address` (como trae `ThreadingHTTPServer`) dos procesos
-    pueden acabar escuchando el mismo puerto en Windows y el navegador
-    conectar contra el código de un proceso antiguo. Esta sonda sin
-    reutilización detecta la colisión antes de arrancar el servidor real.
-    """
+    """Sonda el puerto sin reutilizar dirección: en Windows, reutilizar permitiría dos servidores en el mismo puerto."""
     familia = socket.AF_INET6 if ":" in host else socket.AF_INET
     with socket.socket(familia, socket.SOCK_STREAM) as sonda:
         sonda.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
@@ -1681,9 +1532,11 @@ class _ServidorWeb(ThreadingHTTPServer):
 
 
 def _crear_handler(reproductor: Reproductor):
+    """Crea el handler HTTP del visor atado a este reproductor."""
     pagina_html = PAGINA.read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
+        """Responde las rutas del visor (página, estado, MJPEG y botones)."""
         protocol_version = "HTTP/1.0"
 
         def log_message(self, formato, *args):  # silencio: es una app local
@@ -1802,14 +1655,7 @@ def _crear_handler(reproductor: Reproductor):
 
 
 def _dibujar_confianzas(imagen, detecciones, umbral: float) -> None:
-    """Etiqueta la confianza en el visor web, sin cambiar otros visores.
-
-    Solo se etiquetan los puntos sobre el umbral: los de baja confianza
-    (la mayoria en un fantasma) saturaban la imagen de numeros rojos sin
-    aportar decision. Fuente y desplazamiento proporcionales al tamaño
-    del fotograma y posición recortada dentro de la imagen, para no
-    desbordar los bordes ni invadir el panel en vídeos pequeños.
-    """
+    """Etiqueta las confianzas sobre el umbral, escaladas al fotograma y recortadas en los bordes."""
     alto, ancho = imagen.shape[:2]
     escala = max(0.55, min(1.0, min(ancho, alto) / 720))
     tamanyo = 0.4 * escala
@@ -1939,10 +1785,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.carpeta is not None:
             rutas.extend(sorted(args.carpeta.glob("*.mp4")))
         if not rutas and args.modo == "inferencia":
-            # Por defecto, los 40 vídeos seleccionados del manifiesto
-            # (video_local, relativos a la raíz). Con rutas posicionales o
-            # --carpeta se respeta lo pedido; sin manifiesto utilizable se
-            # vuelve al glob histórico de assets/videos/*.mp4.
+            # Sin rutas pedidas: los 40 vídeos del manifiesto; con rutas o --carpeta
+            # se respeta lo pedido, y sin manifiesto utilizable manda el glob histórico.
             try:
                 rutas = cargar_videos_del_manifiesto(args.manifiesto)
             except Exception:

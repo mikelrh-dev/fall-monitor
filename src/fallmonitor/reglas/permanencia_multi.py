@@ -146,10 +146,8 @@ class PermanenciaMultiTrack:
                 actualizacion.status is TimerStatus.BLOCKED
                 and observacion.state is State.CLEAR_UPRIGHT
             ):
-                # Recuperación válida tras el bloqueo: el temporizador de
-                # este track se sustituye por uno a cero (sin transferir
-                # nada). El aviso de este fotograma sigue siendo el
-                # BLOCKED ya emitido; el siguiente parte de cero.
+                # Recuperación válida tras el bloqueo: temporizador nuevo a cero,
+                # sin transferir nada; este fotograma ya emitió su BLOCKED.
                 contexto.temporizador = self._nuevo_temporizador()
 
         for track_id, contexto in list(self._contextos.items()):
