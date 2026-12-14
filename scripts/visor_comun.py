@@ -862,9 +862,9 @@ def _nivel_de_resultado(resultado: ResultadoFrame) -> str:
 def _es_franja_de_borde(deteccion, ancho_frame: int) -> bool:
     """Franja fina pegada a un borde con confianza baja: fantasma típico de encuadre."""
     x1, _, x2, _ = deteccion.bbox
-    toca_borde = x1 <= 2 or x2 >= ancho_frame - 2
-    estrecha = (x2 - x1) < 0.08 * ancho_frame
-    return toca_borde and estrecha and deteccion.confidence < 0.25
+    toca_borde = x1 <= 0.02 * ancho_frame or x2 >= 0.98 * ancho_frame
+    estrecha = (x2 - x1) < 0.12 * ancho_frame
+    return toca_borde and estrecha and deteccion.confidence < 0.35
 
 
 def dibujar_resultado(
@@ -1028,6 +1028,12 @@ def dibujar_resultado(
         observacion_panel = resultado_rep.observacion
         texto_estado_panel = f"ID {track_rep} {_texto_estado(actualizacion_panel)}"
     if shadow_update is not None:
+        # El panel ignora las franjas fantasma de borde: un track UNKNOWN
+        # de relleno no debe arrastrarlo a sin-evidencia ni a caida.
+        tracks_panel = [
+            track for track in shadow_update.tracks
+            if not _es_franja_de_borde(track.detection, ancho)
+        ]
         niveles = [
             _nivel_de_track(
                 track,
@@ -1035,13 +1041,17 @@ def dibujar_resultado(
                 if permanencia_por_track is not None
                 else None,
             )
-            for track in shadow_update.tracks
+            for track in tracks_panel
         ]
         if "caida" in niveles:
             nivel_panel = "caida"
         elif "evaluando" in niveles:
             nivel_panel = "evaluando"
-        elif "sin-evidencia" in niveles or (
+        elif tracks_panel and all(
+            _postura_visible(t) is Posture.UNKNOWN for t in tracks_panel
+        ):
+            nivel_panel = "sin-evidencia"
+        elif not tracks_panel and (
             shadow_update.stabilized_posture.posture.value == "UNKNOWN"
         ):
             nivel_panel = "sin-evidencia"

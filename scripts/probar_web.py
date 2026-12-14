@@ -42,7 +42,7 @@ from visor_comun import (  # el propio directorio está en sys.path
     dibujar_resultado,
 )
 from motor_prueba import PERFIL_POR_DEFECTO, PERFILES, crear_motor_prueba
-from visor_comun import _read_event_cache
+from visor_comun import _es_franja_de_borde, _read_event_cache
 from diagnostico_sombra import serializar_diagnostico
 from fallmonitor.contracts import Detection, Keypoint, Observation, State
 from fallmonitor.reglas.permanencia import TimerUpdate
@@ -896,9 +896,17 @@ class Reproductor:
         for track in shadow_update.tracks:
             if track.fall.status.value == "NORMAL":
                 self._alerta_caida_activa.discard(track.track_id)
+            deteccion_track = getattr(track, "detection", None)
             if (
                 track.fall.event is not None
                 and track.track_id not in self._alerta_caida_activa
+                # Franja fantasma de borde: el motor la trata igual, pero el
+                # visor no la lleva ni al historial ni al juicio.
+                and not (
+                    deteccion_track is not None
+                    and _es_franja_de_borde(
+                        deteccion_track, getattr(self, "_ancho", 1280))
+                )
             ):
                 self._alerta_caida_activa.add(track.track_id)
                 self._registrar_alerta(
