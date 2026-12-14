@@ -177,4 +177,5 @@ class PermanenciaMultiTrack:
         return resultados
 
     def ids_activos(self) -> tuple[int, ...]:
+        """IDs de tracks con contexto vivo ahora mismo."""
         return tuple(sorted(self._contextos))

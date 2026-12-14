@@ -29,6 +29,7 @@ class PoseModel(Protocol):
     """Interfaz mínima del modelo: `predict` con una imagen o un lote."""
 
     def predict(self, **opciones: Any) -> Any:
+        """Predice detecciones para una imagen (protocolo)."""
         ...
 
 
@@ -169,6 +170,7 @@ class PoseAdapter:
         iou: float | None = None,
         max_det: int | None = None,
     ) -> tuple[Detection, ...]:
+        """Detecta personas en un FramePacket y devuelve las Detection."""
         if paquete.image is None:
             raise PoseError(
                 f"el frame {paquete.frame_id} no transporta imagen; no se "

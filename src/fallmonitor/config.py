@@ -105,6 +105,7 @@ def _exigir(objeto: dict, claves: tuple[str, ...], contexto: str) -> None:
 
 @dataclass(frozen=True)
 class WeightSettings:
+    """Ajustes del peso local: ruta y hash esperado."""
     sha256: str
     imgsz: int
     conf: float
@@ -131,6 +132,7 @@ class GeometryThresholds:
 
 @dataclass(frozen=True)
 class Timing:
+    """Temporización del motor: persistencias y huecos máximos."""
     persistence_s: float
     rearm_s: float
     max_gap_s: float
@@ -139,6 +141,7 @@ class Timing:
 
 @dataclass(frozen=True)
 class Profile:
+    """Perfil completo ya validado (peso, geometría y tiempos)."""
     schema_version: int
     profile_id: str
     profile_kind: str

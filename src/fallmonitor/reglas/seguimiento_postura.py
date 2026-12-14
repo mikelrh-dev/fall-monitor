@@ -17,6 +17,7 @@ _BODY_KEYPOINT_INDICES = (5, 6, 11, 12, 13, 14, 15, 16)
 
 @dataclass(frozen=True)
 class TrackingResult:
+    """Resultado de asociar detecciones a tracks en un fotograma."""
     detection: Detection | None
     continuous: bool
     reason: str | None
@@ -24,6 +25,7 @@ class TrackingResult:
 
 @dataclass(frozen=True)
 class StabilizedPosture:
+    """Postura estabilizada tras aplicar la ventana temporal."""
     posture: Posture
     raw_posture: Posture
     reason: str | None
@@ -113,6 +115,7 @@ class SinglePersonTracker:
         self._session_id: str | None = None
 
     def reset(self) -> None:
+        """Reinicia el tracker de una sola persona."""
         self._previous = None
         self._last_event_ns = None
         self._session_id = None
@@ -124,6 +127,7 @@ class SinglePersonTracker:
         event_ns: int,
         session_id: str,
     ) -> TrackingResult:
+        """Actualiza el tracker con las detecciones y devuelve el resultado."""
         if isinstance(event_ns, bool) or not isinstance(event_ns, int) or event_ns < 0:
             raise ValueError("event_ns debe ser un entero no negativo")
         if not session_id:
@@ -306,6 +310,7 @@ class MultiPersonTracker:
         self._last_reason: str | None = None
 
     def reset(self) -> None:
+        """Reinicia todos los tracks."""
         self._tracks.clear()
         self._next_id = 1
         self._session_id = None
@@ -314,6 +319,7 @@ class MultiPersonTracker:
 
     @property
     def active_ids(self) -> frozenset[int]:
+        """IDs de tracks activos ahora mismo."""
         return frozenset(self._tracks)
 
     @property
@@ -328,6 +334,7 @@ class MultiPersonTracker:
         event_ns: int,
         session_id: str,
     ) -> tuple[TrackObservation, ...]:
+        """Asocia las detecciones a los tracks y devuelve el resultado."""
         if isinstance(event_ns, bool) or not isinstance(event_ns, int) or event_ns < 0:
             raise ValueError("event_ns debe ser un entero no negativo")
         if not session_id:
@@ -467,6 +474,7 @@ class PostureStabilizer:
         self._stable_event_ns: int | None = None
 
     def reset(self) -> None:
+        """Reinicia la estabilización (ventana temporal vacía)."""
         self._candidate = None
         self._candidate_start_ns = None
         self._last_event_ns = None
@@ -481,6 +489,7 @@ class PostureStabilizer:
         event_ns: int,
         session_id: str,
     ) -> StabilizedPosture:
+        """Añade una observación y devuelve la postura estabilizada."""
         if not isinstance(raw_posture, Posture):
             raise ValueError("raw_posture debe ser Posture")
         if isinstance(event_ns, bool) or not isinstance(event_ns, int) or event_ns < 0:

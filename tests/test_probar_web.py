@@ -411,16 +411,14 @@ class VideosDelManifiestoTest(unittest.TestCase):
 
 
 class LanzadoresInferenciaBATest(unittest.TestCase):
-    """Los 4 BAT de inferencia usan el especializado en CUDA; el cacheado no."""
+    """Los 2 BAT de inferencia que quedan usan el especializado en CUDA."""
 
     BAT_INFERENCIA = (
-        "probar_web.bat",
-        "probar_web_red.bat",
         "probar_web_camara.bat",
-        "probar_camara.bat",
+        "probar_web_simple.bat",
     )
 
-    def test_los_cuatro_bat_de_inferencia_usan_best_pt_cuda_y_pct_al_final(self):
+    def test_los_dos_bat_de_inferencia_usan_best_pt_cuda_y_pct_al_final(self):
         for nombre in self.BAT_INFERENCIA:
             with self.subTest(bat=nombre):
                 texto = (RAIZ_ENTREGA / "lanzadores" / nombre).read_text(
@@ -437,15 +435,6 @@ class LanzadoresInferenciaBATest(unittest.TestCase):
                     l for l in texto.splitlines() if "%*" in l
                 ][-1]
                 self.assertTrue(linea_pct.rstrip().endswith("%*"), linea_pct)
-
-    def test_el_bat_cacheado_queda_sin_pesos_ni_cuda(self):
-        texto = (RAIZ_ENTREGA / "lanzadores" / "probar_web_cacheado.bat").read_text(
-            encoding="utf-8"
-        )
-        self.assertNotIn("--pesos", texto)
-        self.assertNotIn("--dispositivo cuda", texto)
-        self.assertNotIn("best.pt", texto)
-
 
 class MuestreadorVideoTest(unittest.TestCase):
     """Rejilla de 8 FPS al leer: misma selección que `sampled_frames`."""

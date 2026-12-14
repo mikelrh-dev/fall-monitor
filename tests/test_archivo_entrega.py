@@ -2,29 +2,24 @@ import unittest
 from pathlib import Path
 
 
-class ArchivoEntregaTest(unittest.TestCase):
-    """El contenido archivado no se duplica en su ruta original."""
+class EntregaSinArchiveTest(unittest.TestCase):
+    """La entrega es reproducible sin .archive: el histórico no vuelve al árbol."""
 
-    def test_lote1_calibraciones_solo_en_archive(self):
+    def test_calibraciones_historicas_no_en_configs(self):
         raiz = Path(__file__).resolve().parents[1]
         patron = "provisional_train_calibration*.json"
         self.assertEqual(list((raiz / "configs").glob(patron)), [])
-        self.assertEqual(len(list((raiz / ".archive" / "configs").glob(patron))), 15)
 
-    def test_index_de_archivo_presente(self):
+    def test_sin_directorio_archive_en_la_entrega(self):
         raiz = Path(__file__).resolve().parents[1]
-        self.assertTrue((raiz / ".archive" / "INDEX.md").is_file())
+        self.assertFalse((raiz / ".archive").exists())
 
 
 class LanzadoresInferencia1280Test(unittest.TestCase):
     """S1/S5: todo lanzador de inferencia usa imgsz 1280 y motor_simple_v1."""
 
     INFERENCIA = (
-        "probar_camara.bat",
-        "probar_web.bat",
         "probar_web_camara.bat",
-        "probar_web_camara_local.bat",
-        "probar_web_red.bat",
         "probar_web_simple.bat",
     )
 

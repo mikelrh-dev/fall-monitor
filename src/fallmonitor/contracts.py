@@ -19,6 +19,7 @@ TRACE_SCHEMA_VERSION = 1
 # Estados de entrada del temporizador. No son resultados del modelo:
 # describen la observación ya interpretada por la geometría.
 class State(str, Enum):
+    """Estados posibles de una observación por fotograma."""
     FLOOR = "FLOOR"
     CLEAR_UPRIGHT = "CLEAR_UPRIGHT"
     CLEAR_OTHER = "CLEAR_OTHER"
@@ -113,10 +114,12 @@ class Detection:
 
     @property
     def width(self) -> float:
+        """Devuelve el ancho."""
         return self.bbox[2] - self.bbox[0]
 
     @property
     def height(self) -> float:
+        """Devuelve el alto."""
         return self.bbox[3] - self.bbox[1]
 
     @property
@@ -165,6 +168,7 @@ class FloorPersistenceEvent:
 
 @dataclass(frozen=True)
 class TraceHeader:
+    """Cabecera de una traza: metadatos de la sesión registrada."""
     schema_version: int
     session_id: str
     start_ns: int
@@ -182,11 +186,13 @@ class Trace:
 
     @property
     def duration_ns(self) -> int:
+        """Duración total de la traza en nanosegundos."""
         if not self.observations:
             return 0
         return self.observations[-1].event_ns - self.header.start_ns
 
     def counts_by_state(self) -> dict[str, int]:
+        """Cuenta las observaciones por estado."""
         recuento = {estado.value: 0 for estado in State}
         for observacion in self.observations:
             recuento[observacion.state.value] += 1

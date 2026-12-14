@@ -211,6 +211,7 @@ class GeometryEvaluator:
         session_id: str,
         detections: tuple[Detection, ...] | list[Detection],
     ) -> Observation:
+        """Clasifica las detecciones del fotograma y devuelve la observación de postura."""
         detecciones = tuple(detections)
 
         if not detecciones:

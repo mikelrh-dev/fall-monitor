@@ -47,8 +47,11 @@ __pycache__/
 # Intentional untracked working areas (not project content; never add -f)
 /agent/
 /archive/
+# La entrega es reproducible sin el histórico archivado
+/.archive/
+/experiments/
+/prueba/
+/logs/
 # Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
 /_recuperado-original/
-
-# S25 experiment outputs (generated JSON traces/reports; code+tests stay tracked)
-/experiments/s25_motor/salidas/
+/.playwright-mcp/

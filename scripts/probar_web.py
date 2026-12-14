@@ -42,7 +42,7 @@ from visor_comun import (  # el propio directorio está en sys.path
     dibujar_resultado,
 )
 from motor_prueba import PERFIL_POR_DEFECTO, PERFILES, crear_motor_prueba
-from evaluar_reglas_cacheadas import _read_event_cache
+from visor_comun import _read_event_cache
 from diagnostico_sombra import serializar_diagnostico
 from fallmonitor.contracts import Detection, Keypoint, Observation, State
 from fallmonitor.reglas.permanencia import TimerUpdate
@@ -57,6 +57,7 @@ DIAGNOSTICO_CSV = RAIZ_ENTREGA / "data" / "manifests" / "diagnostico_train.csv"
 CACHE_ID = "b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96"
 # Modo cacheado15 (H6): cache derivada entera <=30 FPS (f2d423dc...), mismos
 # eventos train que el replay H6; imagenes desde los videos originales.
+# La caché no se entrega (202 MB locales); si falta, el modo avisa y sale.
 CACHE15_ID = "f2d423dc8e375529cba9dfe7b392ac10b193b988973daee55611b670a592333a"
 CACHE15_ROOT = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia/cache15"
                 / CACHE15_ID / "train")
@@ -170,7 +171,7 @@ def cargar_videos_del_manifiesto(manifiesto=DIAGNOSTICO_CSV):
 def _iter_cache_frames(ruta_cache, cache_id=CACHE_ID):
     """Valida la caché con el lector de evaluación y devuelve {ts: (índice, dets)}.
 
-    Reutiliza `evaluar_reglas_cacheadas._read_event_cache`: rechaza cachés
+    Reutiliza `visor_comun._read_event_cache`: rechaza cachés
     incompletas o truncadas (sin marcador `complete`), con recuento de
     fotogramas inconsistente o de otro split/caché. No repara nada: el
     error se propaga para mostrarse antes de reproducir.
@@ -250,7 +251,7 @@ def _pos_msec_lectura(captura) -> float | None:
 
 
 class _MuestreadorVideo:
-    """Selecciona fotogramas en la rejilla de 8 FPS en tiempo de lectura.
+    """Selecciona fotogramas en la rejilla temporal (15 FPS por defecto) al leer.
 
     Replica la semántica de `sampled_frames`
     (`fallmonitor.experimentacion.predicciones`): el primer fotograma en o
@@ -843,6 +844,7 @@ class Reproductor:
                        if self._cache_ts else None)
         else:
             self._cache15_meta = None
+            # Ruta cacheada clásica: régimen histórico a 8 FPS (no el de 15 del visor).
             self._fps_video = 8.0
             # primer fotograma para tamaño
             primero = None
@@ -1960,6 +1962,9 @@ def main(argv: list[str] | None = None) -> int:
     eventos_cache = None
     adaptador = None
     if args.modo == "cacheado15":
+        if not CACHE15_ROOT.is_dir():
+            print("error: la caché f2d423dc no está en este árbol (no se entrega; son ~202 MB locales)", file=sys.stderr)
+            return 2
         try:
             eventos_cache = cargar_eventos_cache15()
         except Exception as error:

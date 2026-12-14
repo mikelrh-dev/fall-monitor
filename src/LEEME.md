@@ -1,6 +1,11 @@
-# Mapa del runtime (`src/entrega_v2`)
+# Mapa histórico del runtime (`src/entrega_v2`, archivado)
 
-Aquí está el código que se instala y se ejecuta. Son 13 ficheros y 3.772 líneas.
+> Nota de la reestructura: este mapa describe el paquete legado ya archivado,
+> no el runtime vigente. Hoy el código vive en `src/fallmonitor/` y se ejecuta
+> con los visores de `scripts/` vía `lanzadores/`; no hay CLI activa.
+> Se conserva como referencia de cómo se componía la cadena original.
+
+Son 13 ficheros y 3.772 líneas.
 Ninguno importa nada del repositorio padre: solo la biblioteca estándar y, para
 cámara y entrenamiento, lo que declara `requirements.txt`.
 

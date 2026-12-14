@@ -13,6 +13,7 @@ from fallmonitor.reglas.rasgos_pose import (
 
 
 class Posture(str, Enum):
+    """Etiquetas de postura que produce el clasificador."""
     STANDING = "STANDING"
     SITTING = "SITTING"
     LYING = "LYING"
@@ -21,6 +22,7 @@ class Posture(str, Enum):
 
 @dataclass(frozen=True)
 class PostureResult:
+    """Resultado de clasificar una detección: postura y confianza."""
     posture: Posture
     reason: str | None
     features: PoseFeatures

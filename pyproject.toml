@@ -8,11 +8,41 @@ version = "0.1.0"
 description = "Detector local de permanencia en el suelo para el TFG (prototipo)"
 readme = "README.md"
 requires-python = ">=3.12"
-# La fase 1 solo usa la biblioteca estándar. Ultralytics y OpenCV entran en
-# la fase 2 con una tarea y justificación propias.
+# El núcleo no declara dependencias: importar el paquete no pide visión.
+# El runtime del visor va en el extra `runtime` y los tests que importan
+# scripts en `dev`, con las mismas versiones que `requirements.txt`.
+# Con uv, torch sale del índice CUDA de abajo; con pip manda
+# `requirements.txt` (con `.[runtime]` pip instala la build de PyPI sin CUDA).
 dependencies = []
 
-# Sin entry points de consola: el CLI se archivó en la oleada 3 (ver .archive/INDEX.md).
+[project.optional-dependencies]
+runtime = [
+    "ultralytics==8.4.218",
+    "torch==2.14.1",
+    "torchvision==0.29.2",
+    "opencv-python==5.1.0.95",
+    "numpy==2.5.2",
+    "PyYAML==6.0.3",
+    "pillow==12.3.0",
+]
+dev = [
+    "numpy==2.5.2",
+    "opencv-python==5.1.0.95",
+    "torch==2.14.1",
+    "torchvision==0.29.2",
+    "ultralytics==8.4.218",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132" }
+torchvision = { index = "pytorch-cu132" }
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+# Sin entry points de consola: el CLI se archivó en la oleada 3 y no forma parte de la entrega.
 
 [tool.setuptools]
 package-dir = { "" = "src" }

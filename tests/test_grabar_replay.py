@@ -9,6 +9,7 @@ from pathlib import Path
 RAIZ_ENTREGA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ_ENTREGA / "src"))
 sys.path.insert(0, str(RAIZ_ENTREGA / "scripts"))
+sys.path.insert(0, str(RAIZ_ENTREGA / "scripts" / "replay"))
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402

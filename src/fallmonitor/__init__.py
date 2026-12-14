@@ -8,8 +8,8 @@ se apoya en dos piezas:
 - `reglas`: estado por fotograma (`postura`), permanencia (`permanencia`) y el
   motor de reglas que produce los eventos.
 
-Los puntos de entrada son los visores de `scripts/` (`probar_web`,
-`probar_camara`) y las herramientas de grabación/replay. El paquete no
+Los puntos de entrada son el visor de `scripts/` (`probar_web`) y las
+herramientas de grabación/replay. El paquete no
 depende del repositorio padre: solo usa la biblioteca estándar y las
 dependencias de `pyproject.toml`.
 """

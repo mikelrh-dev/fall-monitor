@@ -1,7 +1,0 @@
-{
-  "descripcion": "Configuración experimental de permanencia SOLO para los visores de prueba (web y cámara). No es un default de producción: el runtime y el camino single-track conservan sus criterios originales. Con esta variante, la permanencia acredita horizontal persistente (cualquier lado fiable con tronco >= tronco_min_deg y aspecto >= aspecto_min); estar tumbado en cama o sofá también acumula — no equivale a contacto literal con el suelo.",
-  "bilateral_sombra": {
-    "tronco_min_deg": 35.0,
-    "aspecto_min": 0.4
-  }
-}

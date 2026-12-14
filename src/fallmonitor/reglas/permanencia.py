@@ -19,6 +19,7 @@ class TimerError(ValueError):
 
 
 class TimerStatus(str, Enum):
+    """Estados del temporizador de permanencia."""
     IDLE = "IDLE"
     ACCUMULATING = "ACCUMULATING"
     ALERTED = "ALERTED"
@@ -27,6 +28,7 @@ class TimerStatus(str, Enum):
 
 @dataclass(frozen=True)
 class TimerUpdate:
+    """Resultado de actualizar el temporizador: estado y aviso si toca."""
     status: TimerStatus
     alerted: bool
     credited_ns: int
@@ -81,6 +83,7 @@ class FloorTimer:
 
     @property
     def status(self) -> TimerStatus:
+        """Estado actual del temporizador."""
         if self._blocked:
             return TimerStatus.BLOCKED
         if self._alerted:
@@ -122,6 +125,7 @@ class FloorTimer:
     # -- actualización ---------------------------------------------------
 
     def update(self, observation: Observation) -> TimerUpdate:
+        """Actualiza el temporizador con una observación nueva."""
         if self._session_id is not None and observation.session_id != self._session_id:
             self.reset(f"sesión nueva: {observation.session_id}")
             self._session_id = observation.session_id

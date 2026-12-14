@@ -8,6 +8,7 @@ from typing import Iterable
 def event_level_metrics(
     outcomes: Iterable[tuple[str, bool]],
 ) -> dict[str, int | float | None]:
+    """Calcula métricas por evento desde pares etiqueta/predicción."""
     tp = fp = tn = fn = excluded_mixed = 0
     for label, predicted_fall in outcomes:
         if label == "mixed":

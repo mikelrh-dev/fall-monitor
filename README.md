@@ -74,7 +74,7 @@ La comparación que introdujo la excepción SENTADO —medida antes del grupo to
 La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
 
 > [!NOTE]
-> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con `scripts/evaluar_replay_cache15.py`: `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
+> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con el evaluador de replay (hoy archivado en `archive/scripts/evaluar_replay_cache15.py`): `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
 
 - Regular, toda la caché: TP 330 y FP 20.
 - Retener uno de cada dos frames (stride2): TP 318.
@@ -188,7 +188,7 @@ Lo cerré también a la cadencia actual, como experimento nuevo y separado de lo
 
 ## Pruébalo
 
-Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor, la inferencia y la suite completa.
+Necesitas el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado. Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor y la inferencia.
 
 ```bat
 python -m venv .venv
@@ -196,18 +196,12 @@ python -m venv .venv
 rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
-La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Los demás lanzadores cubren variantes y conviene saber cuáles no son la ruta habitual.
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de cámara del móvil; el resto de variantes se archivó.
 
 | Lanzador | Qué abre | Perfil | imgsz |
 |---|---|---|---:|
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
-| `probar_camara.bat` | Webcam local en ventana | `motor_simple_v1` | 1280 |
 | `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
-| `probar_web_camara_local.bat` | Webcam local en navegador, puerto 8090 | `motor_simple_v1` | 1280 |
-| `probar_web_cacheado15.bat` | Caché de 15 FPS sin YOLO (requiere la caché local f2d423dc, no incluida) | `motor_simple_v1` | n/a |
-| `probar_web_cacheado.bat` | Caché clásica de 8 FPS sin YOLO | `motor_simple_v1` | n/a |
-| `probar_web.bat` | Vídeo web local | `motor_simple_v1` | 1280 |
-| `probar_web_red.bat` | Vídeo web en la red local | `motor_simple_v1` | 1280 |
 
 Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. El detalle está en `docs/entrega_academica/MEDICION_1280_V2.md`. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
@@ -219,14 +213,8 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. La plantilla `configs/s1280.json` declara 120 segundos de persistencia y 8 decisiones/s, pero en este árbol no hay una CLI activa que la consuma (quedó archivada); el camino operativo hoy es el visor con `motor_simple_v1`. La interfaz lo indica en pantalla.
+`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
 
-La suite activa se ejecuta con el entorno de dependencias de arriba: importar todos sus módulos pide `cv2` y compañía, y ejecutarla solo con la biblioteca estándar termina en errores de importación. Con ese entorno, la ejecución observada fue de 280 tests y 0 fallos. Los tests de las oleadas archivadas (acumulativo, CLI y experimentos, entre ellos los 4 rojos históricos de la familia cama) no forman parte de la suite activa.
-
-```powershell
-$env:PYTHONPATH = "src;scripts"
-python -m unittest discover -s tests
-```
 
 El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree. El registro de Fase 0 lista esos artefactos con tamaños y hashes.
 
@@ -238,12 +226,10 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada)
   reglas/               motor_simple, motor_sombra, filtro_estatico,
                         postura y permanencia
-scripts/                probar_web.py, probar_camara.py, visor_comun.py
+scripts/                probar_web.py, visor_comun.py
                         y motor_prueba.py con los perfiles
-lanzadores/             BAT de doble clic y configuración de cámara/red
-configs/                motor_simple_v1_experimental.json, s1280.json
-                        y candidatas experimentales
-tests/                  suite completa y fixtures
+lanzadores/             BAT de doble clic y config_camara.txt
+configs/                motor_simple_v1_experimental.json (único perfil activo)
 docs/entrega_academica/ registro Fase 0, diagnóstico Fase 2,
                         verificación T11, informe final, capturas
                         y animación de entrega
@@ -267,7 +253,7 @@ pyproject.toml          paquete sin dependencias declaradas; el
 - [`docs/entrega_academica/INFORME_FINAL.md`](docs/entrega_academica/INFORME_FINAL.md) consolida commits, inventario de archivado, métricas antes y después, limitaciones y rutas.
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
 - [`MOTOR_BASELINE.md`](MOTOR_BASELINE.md) conserva la baseline histórica del motor.
-- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando a `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
+- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay hoy archivado (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
 - `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
 - [`docs/MODELOS.md`](docs/MODELOS.md) separa el peso de esta entrega de los entrenamientos que quedaron fuera (fine-tune de pose y clasificadores de evento), con hashes y procedencia.

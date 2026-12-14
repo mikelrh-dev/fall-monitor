@@ -31,12 +31,11 @@ exit /b 0
 
 :elegir_python
 rem Prueba candidatos en orden y se queda con el primero que pueda importar
-rem ultralytics: %PYTHON%, entorno pia-gpu, .venv del paquete y PATH.
+rem ultralytics: %PYTHON%, .venv del paquete y PATH.
 set "PY="
 for %%C in (
     "%PYTHON%"
     "%~dp0..\.venv\Scripts\python.exe"
-    "C:\Users\mikel\anaconda3\envs\pia-gpu\python.exe"
     "python"
 ) do (
     if not defined PY call :probar_candidato %%C

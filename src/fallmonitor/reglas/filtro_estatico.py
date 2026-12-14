@@ -74,9 +74,11 @@ class FiltroEstaticoPistas:
 
     @property
     def activo(self) -> bool:
+        """True si el filtro está activo para este track."""
         return self._enabled
 
     def reset(self) -> None:
+        """Reinicia el estado del filtro (memoria de tracks)."""
         self._stats.clear()
         self.suppressed_total = 0
 

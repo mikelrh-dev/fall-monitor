@@ -2,7 +2,7 @@
 
 Estos visores **no son el runtime evaluado**: usan umbrales provisionales para
 poder ver la pose, la postura y el temporizador sin calibrar nada. El perfil de
-referencia es `configs/s1280.json`.
+referencia es la plantilla de perfil s1280 (archivada; ver tests/test_config.py).
 
 El suelo es siempre el fotograma completo: cualquier persona tumbada cuenta, no
 hay polígonos ni exclusiones de muebles.
@@ -42,6 +42,31 @@ from fallmonitor.reglas import (  # noqa: E402
 )
 from fallmonitor.reglas.permanencia_multi import PermanenciaMultiTrack  # noqa: E402
 from fallmonitor.reglas.rasgos_pose import extract_pose_features  # noqa: E402
+
+
+# Lector de caché de predicciones (antes en evaluar_reglas_cacheadas, archivado).
+def _read_event_cache(path: Path, *, cache_id: str, split: str) -> tuple[dict, list[dict]]:
+    """Valida cabecera/cierre de una caché de evento y devuelve sus frames."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if len(lines) < 3:
+        raise ValueError(f"caché de evento incompleta: {path}")
+    decoded = [json.loads(line) for line in lines]
+    header = decoded[0]
+    footer = decoded[-1]
+    if (
+        header.get("type") != "header"
+        or header.get("cache_id") != cache_id
+        or header.get("split") != split
+        or footer.get("type") != "complete"
+    ):
+        raise ValueError(f"cabecera o cierre inválido: {path}")
+    frames = [record for record in decoded[1:-1] if record.get("type") == "frame"]
+    if footer.get("frame_count") != len(frames):
+        raise ValueError(f"conteo de frames no coincide: {path}")
+    if any(record.get("split") != split for record in frames):
+        raise ValueError(f"split de frame no coincide: {path}")
+    return header, frames
+
 
 # Colores BGR de OpenCV.
 VERDE = (0, 200, 0)
@@ -609,15 +634,13 @@ def criterios_geometria_desde_args(args) -> GeometryCriteria:
     )
 
 
-RUTA_CONFIG_PERMANENCIA_EXPERIMENTAL = (
-    RAIZ_ENTREGA / "configs" / "permanencia_experimental.json"
-)
-
-
-def cargar_config_bilateral(ruta: Path = RUTA_CONFIG_PERMANENCIA_EXPERIMENTAL) -> dict:
-    """Lee la configuración experimental bilateral compartida por los visores."""
-    documento = json.loads(ruta.read_text(encoding="utf-8"))
-    valores = documento.get("bilateral_sombra") or {}
+def cargar_config_bilateral(ruta: Path | None = None) -> dict:
+    """Umbrales bilaterales experimentales: por defecto 35.0/0.4 si no se pasa un JSON."""
+    if ruta is None:
+        valores = {"tronco_min_deg": 35.0, "aspecto_min": 0.4}
+    else:
+        documento = json.loads(ruta.read_text(encoding="utf-8"))
+        valores = documento.get("bilateral_sombra") or {}
     tronco = float(valores.get("tronco_min_deg", 35.0))
     aspecto = float(valores.get("aspecto_min", 0.4))
     if not (0.0 < tronco <= 90.0 and aspecto > 0.0):
@@ -630,11 +653,11 @@ class EvaluadorPermanenciaBilateral(GeometryEvaluator):
 
     `FLOOR` si cualquier lado fiable muestra tronco ≥ umbral con aspecto ≥
     umbral (mismo criterio que la postura `LYING` del detector, por lado;
-    umbrales desde `configs/permanencia_experimental.json`). El resto de
+    umbrales por defecto 35/0,4). El resto de
     estados conserva la lógica original con los criterios de los visores
     (60°/1,1) como referencia. Ojo: esto acredita *horizontal persistente*;
     estar tumbado en cama o sofá también lo cumple — no es evidencia de
-    suelo literal (ver docs/DIAGNOSTICO_VISOR_WEB.md).
+    suelo literal.
     """
 
     def __init__(self, criterios, *, tronco_min_deg=35.0, aspecto_min=0.4):

@@ -19,9 +19,10 @@ VIDEO_SUFFIXES = (".mp4", ".avi", ".mov", ".mkv", ".mpg", ".mpeg", ".wmv", ".m4v
 
 @dataclass(frozen=True)
 class InferenceSettings:
+    """Ajustes de inferencia de una predicción cacheada."""
     weights_sha256: str
     imgsz: int = 1280
-    sample_fps: float = 8.0
+    sample_fps: float = 8.0  # régimen histórico de predicciones; el visor usa 15 FPS
     confidence: float = 0.25
     iou: float = 0.7
     device: str = "0"
@@ -76,6 +77,7 @@ class InferenceSettings:
 
 
 def sha256_file(path: str) -> str:
+    """Calcula el SHA-256 de un fichero por bloques."""
     digest = hashlib.sha256()
     with open(path, "rb") as source:
         for block in iter(lambda: source.read(1024 * 1024), b""):
@@ -84,6 +86,7 @@ def sha256_file(path: str) -> str:
 
 
 def cache_identity(settings: InferenceSettings, *, manifest_sha256: str) -> str:
+    """Deriva la identidad de la caché desde ajustes y manifiesto."""
     if (
         len(manifest_sha256) != 64
         or any(character not in "0123456789abcdef" for character in manifest_sha256)
@@ -107,6 +110,7 @@ def serialize_frame_prediction(
     timestamp_ns: int,
     detections: Sequence[Detection],
 ) -> dict[str, Any]:
+    """Serializa la predicción de un fotograma a un registro."""
     if frame_index < 0:
         raise ValueError("frame_index debe ser no negativo")
     if timestamp_ns < 0:

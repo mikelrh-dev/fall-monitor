@@ -1,9 +1,0 @@
-# Config del lanzador probar_web_red.bat (misma carpeta que el .bat).
-#
-# La IP de este equipo ya no se escribe a mano. Antes había aquí un IP= y era
-# la causa de un fallo real: apuntaba al móvil (IP Webcam) y el navegador
-# abría la página del teléfono en vez del visor. Ahora el visor detecta la IP
-# de esta máquina al arrancar y abre esa.
-#
-# Puerto del visor. Debe coincidir con el que se abre en el navegador.
-PUERTO=8080

@@ -18,6 +18,7 @@ from fallmonitor.reglas.seguimiento_postura import (
 
 
 class FallStatus(str, Enum):
+    """Estados posibles de una candidatura de caída."""
     NORMAL = "NORMAL"
     CANDIDATE = "CANDIDATE"
     CONFIRMED = "CONFIRMED"
@@ -75,6 +76,7 @@ class CandidateTrace:
 
 @dataclass(frozen=True)
 class FallUpdate:
+    """Actualización que emite el motor: estado y evento si confirma."""
     status: FallStatus
     event: FallEvent | None
     reason: str | None
@@ -108,6 +110,7 @@ class AbsentTrackTrace:
 
 @dataclass(frozen=True)
 class ShadowRuleUpdate:
+    """Actualización de las reglas sombra tras una observación."""
     tracking: TrackingResult
     raw_posture: PostureResult | None
     stabilized_posture: StabilizedPosture
