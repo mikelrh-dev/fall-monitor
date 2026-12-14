@@ -53,6 +53,7 @@ __pycache__/
 /experiments/
 /prueba/
 /logs/
+/odd/
 # Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
 /_recuperado-original/
 /.playwright-mcp/
