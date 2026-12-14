@@ -22,7 +22,7 @@ Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-se
 
 ## Pruébalo en 30 segundos
 
-La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el visor en el navegador con el motor simple, CUDA y el peso especializado, en el puerto 8765. Necesitas el entorno de `requirements.txt` y el peso local `models/best.pt`. La instalación completa, la tabla de lanzadores, el comando manual y los tests están en [Pruébalo](#pruébalo), al final.
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el visor en el navegador con el motor simple, CUDA y el peso especializado, en el puerto 8765. Necesitas el entorno de `requirements.txt` y el peso local `models/best.pt`. La instalación completa, la tabla de lanzadores y el comando manual están en [Pruébalo](#pruébalo), al final.
 
 ## Cómo decide
 
@@ -140,7 +140,7 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 |---|---|---|
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
-| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` que el runtime verifica antes de abrir la cámara | Sí: es el peso del replay y de los lanzadores, verificado por hash antes de abrir la cámara. En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` |
+| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` | Sí: es el peso del replay y de los lanzadores (el runtime solo comprueba que el fichero exista). En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` |
 
 En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo.
 
@@ -152,7 +152,7 @@ Recorte de métricas del run (precisión, recall y mAP50/mAP50-95 de caja y de p
 
 #### De dónde salen las etiquetas (y qué no fue destilación)
 
-El nano no se destiló con la pérdida oficial de Ultralytics. En los tres cuadernos de entrenamiento `distill_model` quedó apagada (`None`; el `args.yaml` del run canónico también dice `null`), y el propio cuaderno deja escrita la decisión: sin verificarla en precisión, no se activaba. Lo que sí transfirió conocimiento del profesor fueron las etiquetas: el `yolo26l-pose` grande generó los keypoints de entrenamiento (`data/keypoints_l1280_split_v4/`, script en `scripts/procedencia/extraer_keypoints.py`) y el nano a 1280 se ajustó contra ellas en el reparto `split_v4`.
+El nano no se destiló con la pérdida oficial de Ultralytics. En los tres cuadernos de entrenamiento `distill_model` quedó apagada (`None`; el `args.yaml` del run canónico también dice `null`), y el propio cuaderno deja escrita la decisión: sin verificarla en precisión, no se activaba. Lo que sí transfirió conocimiento del profesor fueron las etiquetas: el `yolo26l-pose` grande generó los keypoints de entrenamiento (`data/keypoints_l1280_split_v4/`, con el script de extracción archivado) y el nano a 1280 se ajustó contra ellas en el reparto `split_v4`.
 
 ```mermaid
 graph LR
@@ -226,8 +226,8 @@ El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché lo
 src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archivada)
   reglas/               motor_simple, motor_sombra, filtro_estatico,
                         postura y permanencia
-scripts/                probar_web.py, visor_comun.py
-                        y motor_prueba.py con los perfiles
+scripts/                visor web (probar_web, comunes y factoría del motor)
+  replay/               grabación y reproducción de sesiones
 lanzadores/             BAT de doble clic y config_camara.txt
 configs/                motor_simple_v1_experimental.json (único perfil activo)
 docs/entrega_academica/ capturas y animación de entrega
@@ -236,13 +236,14 @@ docs/readme-assets/     capturas del repositorio original que ilustran
 data/manifests/         manifiestos de eventos y splits
 models/                 LEEME y peso local, no versionado
 assets/web/             página del visor
-pyproject.toml          paquete sin dependencias declaradas; el
-                        entorno del visor vive en requirements.txt
+pyproject.toml          núcleo sin dependencias; extras runtime/dev
+                        alineados con requirements.txt
 ```
 
 ### Documentación
 
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
+- `notebooks/entrenar_pose_split_v4.ipynb` documenta el entrenamiento del peso de pose en el reparto split_v4.
 - `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay hoy archivado (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
 - `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
