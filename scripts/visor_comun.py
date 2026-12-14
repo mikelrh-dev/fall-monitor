@@ -107,7 +107,7 @@ TEXTO_CAIDA_POR_NIVEL = {
 TEXTO_PANEL_POR_NIVEL = {
     "caida": "CAIDA DETECTADA",
     "evaluando": "EVALUANDO MOVIMIENTO",
-    "permanencia": "PERMANENCIA EN SUELO",
+    "permanencia": "PERMANENCIA EN HORIZONTAL",
     "sin-evidencia": "SIN EVIDENCIA SUFICIENTE",
     "normal": "SIN CAIDA",
 }
@@ -808,7 +808,7 @@ class SuavizadorDibujo:
 def _texto_estado(actualizacion: TimerUpdate) -> str:
     estado = actualizacion.status.value
     acreditado = actualizacion.credited_ns / 1e9
-    return f"{estado}  {acreditado:5.1f} s en suelo"
+    return f"{estado}  {acreditado:5.1f} s en horizontal"
 
 
 def _postura_visible(track) -> Posture:
@@ -1069,7 +1069,7 @@ def dibujar_resultado(
         acreditado = actualizacion_panel.credited_ns / 1e9
         lineas_panel.append(
             (
-                f"PERMANENCIA EN SUELO  {acreditado:.1f} / {persistencia_s:.0f} s",
+                f"PERMANENCIA EN HORIZONTAL  {acreditado:.1f} / {persistencia_s:.0f} s",
                 0.6 * escala_texto,
                 max(1, round(2 * escala_texto)),
                 color_panel,
@@ -1121,7 +1121,7 @@ def dibujar_resultado(
         # La permanencia no es una caída: naranja salvo que ya haya una
         # caída confirmada, en cuyo caso manda el rojo.
         color_permanencia = ROJO if nivel_panel == "caida" else NARANJA
-        texto = "PERMANENCIA EN SUELO"
+        texto = "PERMANENCIA EN HORIZONTAL"
         tamanyo_alerta = 1.0 * max(0.6, min(1.2, ancho / 1280))
         (ancho_texto, _), _ = cv2.getTextSize(
             texto, cv2.FONT_HERSHEY_SIMPLEX, tamanyo_alerta, 3
