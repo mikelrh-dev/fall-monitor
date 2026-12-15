@@ -196,12 +196,12 @@ python -m venv .venv
 rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
-La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de cámara del móvil; el resto de variantes se archivó.
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de webcam local; el resto de variantes se archivó.
 
 | Lanzador | Qué abre | Perfil | imgsz |
 |---|---|---|---:|
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
-| `probar_web_camara.bat` | Cámara del móvil IP Webcam en navegador | `motor_simple_v1` | 1280 |
+| `probar_web_camara_local.bat` | Webcam local (índice 0) en el puerto 8090 | `motor_simple_v1` | 1280 |
 
 Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
@@ -228,7 +228,7 @@ src/fallmonitor/        runtime: contratos y reglas (antes entrega_v2; CLI archi
                         postura y permanencia
 scripts/                visor web (probar_web, comunes y factoría del motor)
   replay/               grabación y reproducción de sesiones
-lanzadores/             BAT de doble clic y config_camara.txt
+lanzadores/             BAT de doble clic
 configs/                motor_simple_v1_experimental.json (único perfil activo)
 docs/entrega_academica/ capturas y animación de entrega
 docs/readme-assets/     capturas del repositorio original que ilustran
