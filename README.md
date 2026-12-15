@@ -188,7 +188,7 @@ Lo cerré también a la cadencia actual, como experimento nuevo y separado de lo
 
 ## Pruébalo
 
-Necesitas **Python 3.12** (o superior; el entorno medido es 3.12.14, ver `pyproject.toml`) y el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado: descárgalo desde la [Release v0.1.0](https://github.com/mikelrh-dev/fall-monitor/releases/download/v0.1.0/best.pt), colócalo en `models/best.pt` y verifica su SHA-256 (`Get-FileHash models\best.pt -Algorithm SHA256` debe dar un hash que empieza por `62BB56EA`). Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor y la inferencia.
+Necesitas **Python 3.12** (o superior; el entorno medido es 3.12.14, ver `pyproject.toml`) en **Windows** (los lanzadores `.bat` y las rutas de esta guía son de Windows; en Linux/macOS usa el comando manual equivalente con rutas adaptadas) y el entorno con las dependencias de `requirements.txt` (índice cu132 incluido en ese fichero: ultralytics 8.4.218, torch 2.14.1+cu132, torchvision, opencv, numpy, PyYAML y pillow) y el peso local `models/best.pt`. El peso no está en git porque `*.pt` está ignorado: descárgalo desde la [Release v0.1.0](https://github.com/mikelrh-dev/fall-monitor/releases/download/v0.1.0/best.pt), colócalo en `models/best.pt` y verifica su SHA-256 (`Get-FileHash models\best.pt -Algorithm SHA256` debe dar un hash que empieza por `62BB56EA`). Sin ese fichero exacto, con ese hash, las cifras de arriba no se reproducen. `pyproject.toml` declara el núcleo sin dependencias y los extras `runtime`/`dev` con las mismas versiones base; el entorno CUDA medido es el de `requirements.txt` y lo necesitan el visor y la inferencia.
 
 ```bat
 python -m venv .venv
@@ -196,7 +196,7 @@ python -m venv .venv
 rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
-La suite de tests se ejecuta desde la raíz con `python -m pytest` tras instalar el extra de desarrollo (`pip install -e ".[dev]"`); `pyproject.toml` ya pone `src/` en la ruta de importación, sin variables de entorno.
+La suite de tests se ejecuta desde la raíz con `python -m pytest` tras instalar el extra de desarrollo (`pip install -e ".[dev]"`); `pyproject.toml` ya pone `src/` en la ruta de importación, sin variables de entorno. Instala primero `requirements.txt` (torch CUDA) y el extra `dev` después, o usa `uv`, para no pisar el torch CUDA con el de PyPI.
 
 La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de webcam local; el resto de variantes se archivó.
 

@@ -4,6 +4,11 @@ Aquí están las piezas que necesita el cuaderno `notebooks/entrenar_pose_split_
 Están copiadas en este repositorio para que el paquete no dependa de carpetas
 sueltas del repositorio padre.
 
+Ojo en un clon limpio: `keypoints_l1280_split_v4/` y `pose_split_v4/` **no están
+en git** (son material local ignorado, igual que `frozen/`). El cuaderno no es
+ejecutable en un clon hasta tener esas piezas en local; este documento describe
+el material de entrenamiento del autor, no el contenido del repositorio.
+
 ## Qué hay
 
 ```

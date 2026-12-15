@@ -73,4 +73,5 @@ excluidos de git (`.gitignore`): no se publican con el repositorio.
 En un clon limpio esta carpeta solo trae este README. Si quieres probar el
 visor, copia tus propios `.mp4` aquí dentro (también valen subcarpetas) y
 lánzalo sin rutas: los encuentra solos. Ningún vídeo se sube a git con el
-repositorio.
+repositorio. Ojo: si alguno de los 40 del manifiesto existe en disco, esa lista
+manda y los clips extra copiados no aparecen; usa `--carpeta` para forzar tu carpeta.

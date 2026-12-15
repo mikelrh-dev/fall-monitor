@@ -4,6 +4,8 @@
 > no el runtime vigente. Hoy el código vive en `src/fallmonitor/` y se ejecuta
 > con los visores de `scripts/` vía `lanzadores/`; no hay CLI activa.
 > Se conserva como referencia de cómo se componía la cadena original.
+> Los comandos de ejemplo que aparecen más abajo (`python -m entrega_v2 …`,
+> `models/pesos/…`) son del paquete legado y **no son ejecutables** en este árbol.
 
 Son 13 ficheros y 3.772 líneas.
 Ninguno importa nada del repositorio padre: solo la biblioteca estándar y, para
