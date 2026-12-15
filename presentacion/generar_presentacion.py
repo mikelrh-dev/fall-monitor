@@ -18,7 +18,7 @@ COPIAS = {
     "captura_fall07.png": ROOT / "docs/entrega_academica/capturas/manifest_caso_fall07_inicio_1280.png",
     "chart_mejora.png": ROOT / "memoria/assets-storytelling/mejora.png",
     "chart_cadencia.png": ROOT / "memoria/assets-storytelling/cadencia.png",
-    "entrenamiento_results.png": ROOT / "docs/readme-assets/entrenamiento_results.png",
+    "entrenamiento_results.gif": ROOT / "docs/readme-assets/entrenamiento_results.gif",
 }
 for nombre, origen in COPIAS.items():
     if not origen.exists():
@@ -261,7 +261,7 @@ slide(f"""
    <div class="stat reveal" style="margin-bottom:20px"><div class="n">0,7762</div><div class="l">mAP50-95 de pose máximo registrado, en la época 27</div></div>
    <div class="stat reveal"><div class="n">1280</div><div class="l">tamaño de entrada, con la proporción conservada</div></div>
   </div>
-  <div class="media reveal"><img src="assets/entrenamiento_results.png" alt="results.png de la corrida: pérdidas y métricas por época en train y validación"><p class="caption">La corrida completa en una imagen: pérdidas bajando en train y val, a la izquierda; precisión, recall y mAP subiendo hasta estabilizarse, a la derecha.</p></div>
+  <div class="media reveal"><img src="assets/entrenamiento_results.gif" alt="Animación por bloques del results.png de la corrida: primero la imagen completa, luego las pérdidas y al final las métricas ampliadas"><p class="caption">La corrida completa, por bloques: primero la imagen entera, después las pérdidas (train y val) y al final precisión/recall y mAP ampliados.</p></div>
  </div>
  <div class="callout reveal">En Windows subí los workers y el entrenamiento se quedaba sin memoria. Batch 5 y workers 0 lo hicieron viable. Y se guardó <b>best.pt</b>, el checkpoint elegido por validación, no necesariamente el último.</div>
  {pie(6)}
