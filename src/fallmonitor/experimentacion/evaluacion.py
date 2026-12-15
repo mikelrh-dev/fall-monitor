@@ -1,4 +1,4 @@
-"""Event-level metrics for clips with event labels (not posture frame labels)."""
+"""Métricas por evento para clips con etiquetas de evento (no etiquetas de postura por fotograma)."""
 
 from __future__ import annotations
 

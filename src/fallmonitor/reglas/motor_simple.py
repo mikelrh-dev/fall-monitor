@@ -141,7 +141,7 @@ def _extract_features(result: PostureResult) -> _Features | None:
 
 
 class SimpleRuleEngine:
-    """Minimal fall-episode engine over the shared observation layer."""
+    """Motor mínimo de episodios de caída sobre la capa compartida de observaciones."""
 
     def __init__(
         self,
@@ -274,7 +274,7 @@ class SimpleRuleEngine:
         event_ns: int,
         observed_ids: frozenset[int],
     ) -> _SimpleContext | None:
-        """Adopt a not-yet-expired context whose track was not observed."""
+        """Adopta un contexto aún no caducado cuyo track no fue observado."""
         settings = self._settings.tracking
         if not settings.episode_inheritance_enabled:
             return None
@@ -344,11 +344,11 @@ class SimpleRuleEngine:
         dt_prev_ns: int,
         prev_was_evidence: bool,
     ) -> FallUpdate | None:
-        """Accumulate FRESH raw-LYING evidence; confirm at threshold.
+        """Acumula evidencia FRESH de LYING cruda; confirma al alcanzar el umbral.
 
-        Only new raw-LYING observations credit time: a remembered
-        stabilized LYING with raw UNKNOWN pauses (never credits), and
-        only consecutive evidence frames add their (gap-capped) dt.
+        Solo las observaciones nuevas de LYING cruda acreditan tiempo: un LYING
+        estabilizado recordado con raw UNKNOWN pausa (nunca acredita), y
+        solo los fotogramas consecutivos de evidencia suman su dt (limitado por el hueco).
         """
         if ctx.state != "CANDIDATE" or raw_posture is not Posture.LYING:
             return None
@@ -382,13 +382,13 @@ class SimpleRuleEngine:
         feats: _Features,
         event_ns: int,
     ) -> bool:
-        """Motion/recumbent onset search over the window histories.
+        """Búsqueda del inicio por movimiento/posición tumbada sobre los historiales de ventana.
 
-        Transition requires a known governing posture; the recumbent
-        path keys on the RAW lying evidence so falls that start (or
-        are first seen) already recumbent under UNKNOWN stabilization
-        can still activate (chute05 live: edge fall, raw UNKNOWN-
-        dominant track).
+        La transición requiere una postura gobernante conocida; la ruta
+        tumbada se apoya en la evidencia LYING cruda para que las caídas que empiezan (o
+        se ven por primera vez) ya tumbadas bajo una estabilización UNKNOWN
+        puedan activarse igualmente (chute05 en vivo: caída de borde, track
+        dominado por raw UNKNOWN).
         """
         fall = self._settings.fall
         source: str | None = None

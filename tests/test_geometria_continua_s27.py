@@ -1,9 +1,9 @@
-"""Experimental continuous-score LYING and side-conflict flags.
+"""Flags experimentales de puntuación continua de LYING y de conflicto entre lados.
 
-All variants live behind PostureRuleSettings flags that default to off.
-With flags off, classify_posture must behave exactly as before this work.
-Thresholds in these unit tests mirror the C2 visor values (trunk 25 deg,
-bbox aspect 0.8) because classify_posture defaults differ (65 deg / 1.0).
+Todas las variantes viven tras flags de PostureRuleSettings desactivados por defecto.
+Con las flags desactivadas, classify_posture debe comportarse exactamente como antes de este trabajo.
+Los umbrales en estos tests unitarios reflejan los valores usados en el visor (tronco 25 deg,
+aspecto de bbox 0.8) porque los valores por defecto de classify_posture difieren (65 deg / 1.0).
 """
 
 import math
@@ -13,13 +13,13 @@ from fallmonitor.contracts import Detection, Keypoint
 from fallmonitor.reglas.clasificador_postura import Posture, classify_posture
 from fallmonitor.reglas.configuracion import PostureRuleSettings
 
-# COCO-17 indices used by rasgos_pose per side chain.
-_LEFT = (5, 11, 13, 15)   # shoulder, hip, knee, ankle
+# Índices COCO-17 usados por rasgos_pose en cada cadena lateral.
+_LEFT = (5, 11, 13, 15)   # hombro, cadera, rodilla, tobillo
 _RIGHT = (6, 12, 14, 16)
 
 
 def _straight_chain(x, trunk_deg):
-    """Shoulder->ankle collinear chain rotated trunk_deg from vertical."""
+    """Cadena colineal hombro->tobillo girada trunk_deg desde la vertical."""
     theta = math.radians(trunk_deg)
     dx, dy = math.sin(theta) * 40.0, math.cos(theta) * 40.0
     shoulder = (x, 100.0)
@@ -68,13 +68,13 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertFalse(settings.lying_wins_side_conflict)
 
     def test_sin_flag_el_casi_lying_no_es_lying(self):
-        # Trunk 22 deg (< 25) with passing aspect: straight chain reads STANDING.
+        # Tronco a 22 deg (< 25) con aspecto suficiente: la cadena recta se lee STANDING.
         det = _detection(_straight_chain(50, 22), _straight_chain(120, 22), 1.2)
         result = classify_posture(det, settings=_settings())
         self.assertIsNot(result.posture, Posture.LYING)
 
     def test_score_compensa_deficit_de_tronco(self):
-        # n_trunk=-0.12, n_aspect=+1.5 -> mean well above tau=0, floor ok.
+        # n_trunk=-0.12, n_aspect=+1.5 -> media muy por encima de tau=0, suelo correcto.
         det = _detection(_straight_chain(50, 22), _straight_chain(120, 22), 2.0)
         result = classify_posture(
             det, settings=_settings(lying_score_enabled=True)
@@ -82,7 +82,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertIs(result.posture, Posture.LYING)
 
     def test_score_suelo_bloquea_deficit_excesivo(self):
-        # n_trunk=-0.60 < floor -0.25 even with huge aspect surplus.
+        # n_trunk=-0.60 < suelo -0.25 incluso con un excedente de aspecto enorme.
         det = _detection(_straight_chain(50, 10), _straight_chain(120, 10), 2.0)
         result = classify_posture(
             det, settings=_settings(lying_score_enabled=True)
@@ -90,7 +90,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertIsNot(result.posture, Posture.LYING)
 
     def test_score_tau_bloquea_media_negativa(self):
-        # n_trunk=-0.12, n_aspect=+0.0625 -> mean < 0.
+        # n_trunk=-0.12, n_aspect=+0.0625 -> media < 0.
         det = _detection(_straight_chain(50, 22), _straight_chain(120, 22), 0.85)
         result = classify_posture(
             det, settings=_settings(lying_score_enabled=True)
@@ -98,7 +98,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertIsNot(result.posture, Posture.LYING)
 
     def test_score_compensa_deficit_de_aspecto(self):
-        # Pattern: trunk 80 deg (n=+2.2), aspect 0.65 (n=-0.1875 >= -0.25).
+        # Patrón: tronco a 80 deg (n=+2.2), aspecto 0.65 (n=-0.1875 >= -0.25).
         det = _detection(_straight_chain(50, 80), _straight_chain(120, 80), 0.65)
         result = classify_posture(
             det, settings=_settings(lying_score_enabled=True)
@@ -119,7 +119,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertIs(result.posture, Posture.LYING)
 
     def test_conflicto_margen_exigente_abstiene(self):
-        # Lying side trunk 30 deg -> normalized margin (30-25)/25 = 0.2 < 0.5.
+        # Lado LYING con tronco a 30 deg -> margen normalizado (30-25)/25 = 0.2 < 0.5.
         det = _detection(_straight_chain(50, 30), _straight_chain(120, 10), 1.6)
         result = classify_posture(
             det,
@@ -139,7 +139,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertEqual(result.reason, "lados_en_conflicto")
 
     def test_flags_off_equivalen_a_la_conjuncion_previa(self):
-        # Battery: explicit flags-off settings must match plain thresholds.
+        # Batería: los ajustes con las flags explícitamente desactivadas deben coincidir con los umbrales simples.
         for trunk in (5.0, 22.0, 25.0, 40.0, 70.0):
             for aspect in (0.3, 0.8, 1.2):
                 det = _detection(

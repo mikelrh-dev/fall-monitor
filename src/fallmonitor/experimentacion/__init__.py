@@ -1,1 +1,1 @@
-"""Reproducible video-prediction and evaluation helpers."""
+"""Helpers reproducibles de predicción de vídeo y evaluación."""

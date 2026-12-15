@@ -1,4 +1,4 @@
-"""Read-only projection of the shadow engine output for the web viewer."""
+"""Proyección de solo lectura de la salida del motor sombra para el visor web."""
 
 from fallmonitor.reglas.tipos_evento import ShadowRuleUpdate
 
@@ -13,7 +13,7 @@ def serializar_diagnostico(
     engine=None,
     permanencia_por_track=None,
 ) -> dict:
-    """Expose engine outputs and detector inputs without inventing track IDs."""
+    """Expone las salidas del motor y las entradas del detector sin inventar IDs de track."""
     track_by_detection = {
         id(track.detection): track for track in update.tracks
     }

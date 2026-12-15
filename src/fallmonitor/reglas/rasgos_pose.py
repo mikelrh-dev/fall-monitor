@@ -1,4 +1,4 @@
-"""Geometric pose features kept separate for each COCO-17 body side."""
+"""Características geométricas de pose separadas para cada lado corporal COCO-17."""
 
 from dataclasses import dataclass
 import math
@@ -13,7 +13,7 @@ _MIN_SEGMENT_LENGTH = 1e-6
 
 @dataclass(frozen=True)
 class SidePoseFeatures:
-    """Features derived only from one shoulder-hip-knee-ankle chain."""
+    """Características derivadas solo de una cadena hombro-cadera-rodilla-tobillo."""
 
     shoulder: tuple[float, float] | None
     hip: tuple[float, float] | None
@@ -28,7 +28,7 @@ class SidePoseFeatures:
 
 @dataclass(frozen=True)
 class PoseFeatures:
-    """Per-side pose features plus detector-box measurements."""
+    """Características de pose por lado más mediciones de la caja del detector."""
 
     left: SidePoseFeatures
     right: SidePoseFeatures
@@ -113,10 +113,10 @@ def extract_pose_features(
     *,
     confidence_threshold: float = 0.5,
 ) -> PoseFeatures:
-    """Extract scale-aware 2D features without borrowing points across sides.
+    """Extrae características 2D sensibles a la escala sin tomar puntos prestados entre lados.
 
-    Angles are invariant to image translation and uniform scale. Pixel lengths
-    remain available for normalization of later temporal measurements.
+    Los ángulos son invariantes a la traslación de la imagen y a la escala uniforme. Las longitudes en píxeles
+    siguen disponibles para normalizar mediciones temporales posteriores.
     """
     if (
         isinstance(confidence_threshold, bool)

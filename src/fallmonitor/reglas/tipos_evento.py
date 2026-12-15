@@ -26,7 +26,7 @@ class FallStatus(str, Enum):
 
 @dataclass(frozen=True)
 class FallEvent:
-    """Confirmed event time and approximate onset from prior observed sample."""
+    """Tiempo de evento confirmado e inicio aproximado desde la muestra observada previa."""
 
     event_ns: int
     onset_estimate_ns: int
@@ -35,15 +35,15 @@ class FallEvent:
 
 @dataclass(frozen=True)
 class CandidateTrace:
-    """Additive snapshot of a fall candidate, captured for diagnosis only.
+    """Instantánea aditiva de un candidato de caída, capturada solo para diagnóstico.
 
-    Built from values already computed by the detector at its existing
-    return points; it never feeds back into any decision. Accepted blind
-    spot: absent tracks emit no update and ``observe_missing`` results
-    discarded by the caller stay invisible in traces, so a preserved
-    candidate simply reappears with its onset intact on the next present
-    frame. Tri-state fired flags use ``None`` when a cue was not evaluated
-    (for example on the recumbent path).
+    Se construye desde valores ya calculados por el detector en sus puntos de retorno
+    existentes; nunca realimenta ninguna decisión. Punto ciego aceptado: los tracks
+    ausentes no emiten actualización y los resultados de ``observe_missing``
+    descartados por el llamante quedan invisibles en las trazas, así que un candidato
+    preservado simplemente reaparece con su inicio intacto en el siguiente fotograma
+    presente. Las flags disparadas tri-estado usan ``None`` cuando una señal no fue evaluada
+    (por ejemplo en la ruta tumbada).
     """
 
     activation_source: str | None = None
@@ -85,7 +85,7 @@ class FallUpdate:
 
 @dataclass(frozen=True)
 class TrackRuleUpdate:
-    """Per-person rule output when independent tracking is enabled."""
+    """Salida de reglas por persona cuando el seguimiento independiente está activado."""
 
     track_id: int
     detection: Detection
@@ -98,10 +98,10 @@ class TrackRuleUpdate:
 
 @dataclass(frozen=True)
 class AbsentTrackTrace:
-    """Read-only candidate snapshot of a track absent in this frame.
+    """Instantánea de solo lectura del candidato de un track ausente en este fotograma.
 
-    Diagnostic only: it carries no decision and lives only in the returned
-    per-frame update, never inside the engine across frames.
+    Es solo de diagnóstico: no lleva ninguna decisión y vive únicamente en la
+    actualización por fotograma devuelta, nunca dentro del motor entre fotogramas.
     """
 
     track_id: int

@@ -1,4 +1,4 @@
-"""Compare rule ablations on cached predictions without running YOLO."""
+"""Compara ablaciones de reglas sobre predicciones cacheadas sin ejecutar YOLO."""
 
 from __future__ import annotations
 

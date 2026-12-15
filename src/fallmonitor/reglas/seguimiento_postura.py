@@ -1,4 +1,4 @@
-"""Single-person association and causal posture stabilization."""
+"""Asociación de una sola persona y estabilización causal de postura."""
 
 from dataclasses import dataclass, replace
 import math
@@ -42,7 +42,7 @@ def _has_reliable_body_pose(
     keypoint_confidence_threshold: float,
     minimum_body_keypoints: int,
 ) -> bool:
-    """Shared pose-eligibility check for the single and multi trackers."""
+    """Comprobación compartida de elegibilidad de pose para los trackers individual y múltiple."""
     reliable_keypoints = sum(
         detection.keypoints[index].confidence >= keypoint_confidence_threshold
         for index in _BODY_KEYPOINT_INDICES
@@ -70,11 +70,11 @@ def _normalized_center_shift(
 
 
 class SinglePersonTracker:
-    """Conservative one-person tracker; ambiguous frames break continuity.
+    """Tracker conservador de una sola persona; los fotogramas ambiguos rompen la continuidad.
 
-    Continuity requires both sufficient box overlap and bounded center motion
-    normalized by person height. This deliberately favors abstention over
-    carrying one person's temporal history into another.
+    La continuidad exige suficiente solape de cajas y movimiento del centro acotado
+    normalizado por la altura de la persona. Esto favorece deliberadamente la abstención frente a
+    llevar el historial temporal de una persona al de otra.
     """
 
     def __init__(
@@ -211,11 +211,11 @@ class SinglePersonTracker:
     def _bootstrap_candidate(
         self, candidates: tuple[Detection, ...]
     ) -> Detection | None:
-        """Pick a clearly dominant target when no continuity exists yet.
+        """Elige un objetivo claramente dominante cuando aún no existe continuidad.
 
-        This only resolves the case where one candidate is markedly larger than
-        every other plausible body; comparable candidates still abstain so one
-        person's history is never carried into another.
+        Esto solo resuelve el caso en que un candidato es notablemente mayor que
+        cualquier otro cuerpo plausible; los candidatos comparables siguen absteniéndose para que el
+        historial de una persona nunca se lleve a otra.
         """
         if self._settings.bootstrap_selection_mode != "dominant":
             return None
@@ -249,7 +249,7 @@ def _same_target(
     min_iou: float,
     max_center_shift: float,
 ) -> bool:
-    """Shared identity criterion: enough overlap and bounded center motion."""
+    """Criterio de identidad compartido: suficiente solape y movimiento del centro acotado."""
     return (
         _intersection_over_union(previous.bbox, current.bbox) >= min_iou
         and _normalized_center_shift(previous, current) <= max_center_shift
@@ -258,7 +258,7 @@ def _same_target(
 
 @dataclass(frozen=True)
 class TrackObservation:
-    """One person's detection for this frame, with its persistent ID."""
+    """Detección de una persona para este fotograma, con su ID persistente."""
 
     track_id: int
     detection: Detection
@@ -275,14 +275,14 @@ class _TrackState:
 
 
 class MultiPersonTracker:
-    """Independent per-person tracks with greedy IoU association.
+    """Tracks independientes por persona con asociación voraz por IoU.
 
-    Identity continuity comes from one-to-one matching on box overlap plus a
-    bound on center motion, so two people cannot claim the same track in one
-    frame. A track survives brief misses (occlusions) up to ``max_gap_ns`` and
-    accumulates ``hits``; the fall rules only evaluate tracks that reach
-    ``multi_track_min_hits``, so a one-frame spurious detection cannot raise
-    an alarm. Nothing here depends on a particular dataset.
+    La continuidad de identidad viene del emparejamiento uno a uno por solape de cajas más una
+    cota al movimiento del centro, de modo que dos personas no pueden reclamar el mismo track en un
+    fotograma. Un track sobrevive a ausencias breves (oclusiones) hasta ``max_gap_ns`` y
+    acumula ``hits``; las reglas de caída solo evalúan tracks que alcanzan
+    ``multi_track_min_hits``, así que una detección espuria de un solo fotograma no puede disparar
+    una alarma. Nada aquí depende de un dataset concreto.
     """
 
     def __init__(
@@ -324,7 +324,7 @@ class MultiPersonTracker:
 
     @property
     def last_reason(self) -> str | None:
-        """Why this frame produced no observation, if it produced none."""
+        """Por qué este fotograma no produjo observación, si no produjo ninguna."""
         return self._last_reason
 
     def update(
@@ -447,7 +447,7 @@ class MultiPersonTracker:
 
 
 class PostureStabilizer:
-    """Confirm a posture only after causal persistence in one session."""
+    """Confirma una postura solo tras persistencia causal en una sesión."""
 
     def __init__(
         self,

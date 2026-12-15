@@ -1,4 +1,4 @@
-"""Stable identities and lossless JSON records for video predictions."""
+"""Identidades estables y registros JSON sin pérdida para predicciones de vídeo."""
 
 from __future__ import annotations
 
@@ -262,7 +262,7 @@ def load_video_events(
 
 
 def manifest_events_sha256(events: Sequence[Mapping[str, Any]]) -> str:
-    """Hash only the selected authorized train/val event assignments."""
+    """Aplica hash solo a las asignaciones train/val de eventos seleccionadas y autorizadas."""
     rows = [
         {
             field: event.get(field)
@@ -290,7 +290,7 @@ def sampled_frames(
     *,
     sample_fps: float,
 ) -> Iterator[tuple[int, int, Any]]:
-    """Select existing frames on an output time grid without interpolation."""
+    """Selecciona fotogramas existentes en una rejilla temporal de salida sin interpolación."""
     if not math.isfinite(sample_fps) or sample_fps <= 0:
         raise ValueError("sample_fps debe ser finito y positivo")
     interval_ns = 1_000_000_000 / sample_fps

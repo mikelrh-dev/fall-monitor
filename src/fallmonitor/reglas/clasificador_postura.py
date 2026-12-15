@@ -29,7 +29,7 @@ class PostureResult:
 
 
 def _relative_margin(value: float, minimum: float) -> float | None:
-    """(value-minimum)/minimum, or None when the threshold cannot scale."""
+    """(valor-mínimo)/mínimo, o None cuando el umbral no puede escalar."""
     if minimum <= 0:
         return None
     return (value - minimum) / minimum
@@ -38,12 +38,12 @@ def _relative_margin(value: float, minimum: float) -> float | None:
 def _lying_matches(
     trunk: float, bbox_aspect_ratio: float, settings: PostureRuleSettings
 ) -> bool:
-    """LYING gate for one side.
+    """Puerta LYING para un lado.
 
-    Default (score disabled): hard conjunction of both thresholds.
-    Experimental score: relative margins may compensate each other
-    (mean >= tau) as long as neither falls below the floor. With tau=0 the
-    score is a superset of the conjunction bounded by the floor.
+    Por defecto (puntuación desactivada): conjunción estricta de ambos umbrales.
+    Con la puntuación experimental: los márgenes relativos pueden compensarse entre sí
+    (media >= tau) siempre que ninguno caiga por debajo del suelo. Con tau=0 la
+    puntuación es un superconjunto de la conjunción acotada por el suelo.
     """
     if settings.lying_score_enabled:
         trunk_margin = _relative_margin(trunk, settings.lying_trunk_min_deg)
@@ -63,12 +63,12 @@ def _lying_matches(
 
 
 def _is_bent_over(side: SidePoseFeatures, settings: PostureRuleSettings) -> bool:
-    """Bent-over signature: vertical thigh, straight knee, flexed hip.
+    """Firma de inclinación hacia delante: muslo vertical, rodilla recta, cadera flexionada.
 
-    Reuses existing thresholds (standing thigh/knee, sitting hip max): a
-    person pitched forward over their legs passes the LYING trunk gate but
-    is not lying. A measurement found this signature in 4.7% of
-    LYING-classified detections in not-fallen events.
+    Reutiliza los umbrales existentes (muslo/rodilla de pie, máximo de cadera sentado): una
+    persona inclinada hacia delante sobre sus piernas supera la puerta de tronco LYING pero
+    no está tumbada. Una medición encontró esta firma en el 4,7 % de las
+    detecciones clasificadas LYING en eventos sin caída.
     """
     if None in (side.thigh_angle_deg, side.knee_angle_deg, side.hip_angle_deg):
         return False
@@ -120,10 +120,10 @@ def classify_posture(
     confidence_threshold: float | None = None,
     settings: PostureRuleSettings | None = None,
 ) -> PostureResult:
-    """Classify a single pose; uncertain or conflicting evidence abstains.
+    """Clasifica una sola pose; la evidencia incierta o en conflicto se abstiene.
 
-    Initial thresholds are conservative hypotheses, not calibrated operating
-    limits. A LYING result is not evidence of floor contact or a fall event.
+    Los umbrales iniciales son hipótesis conservadoras, no límites operativos
+    calibrados. Un resultado LYING no es evidencia de contacto con el suelo ni de un evento de caída.
     """
     active_settings = settings or PostureRuleSettings()
     if confidence_threshold is not None:
@@ -155,9 +155,9 @@ def classify_posture(
         )
         return PostureResult(Posture.UNKNOWN, reason, features)
     if len(set(side_results)) != 1:
-        # Opt-in tie-break: a LYING side with enough trunk margin wins over
-        # a conflicting STANDING/SITTING side. Off by default; margin
-        # unmeasurable abstains as before.
+        # Desempate opt-in: un lado LYING con margen de tronco suficiente gana a
+        # un lado STANDING/SITTING en conflicto. Desactivado por defecto; si el margen
+        # no se puede medir, se abstiene como antes.
         if (
             active_settings.lying_wins_side_conflict
             and Posture.LYING in side_results

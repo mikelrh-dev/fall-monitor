@@ -1,4 +1,4 @@
-"""Model-independent settings for posture, tracking and fall rules."""
+"""Ajustes independientes del modelo para las reglas de postura, seguimiento y caída."""
 
 from dataclasses import dataclass, field, fields, replace
 import json
@@ -37,9 +37,9 @@ class PostureRuleSettings:
     keypoint_confidence_threshold: float = 0.5
     lying_trunk_min_deg: float = 65.0
     lying_bbox_aspect_min: float = 1.0
-    # Experimental variants, off by default (off == current behaviour):
-    # continuous compensatory LYING score over relative margins, and
-    # LYING-wins tie-break for conflicting sides. See clasificador_postura.
+    # Variantes experimentales, desactivadas por defecto (desactivado == comportamiento actual):
+    # puntuación continua compensatoria de LYING sobre márgenes relativos, y
+    # desempate LYING-gana para lados en conflicto. Ver clasificador_postura.
     lying_score_enabled: bool = False
     lying_score_tau: float = 0.0
     lying_score_floor: float = -0.25
@@ -322,9 +322,9 @@ class FallRuleSettings:
     min_shoulder_speed_ratio_per_s: float = 0.35
     min_trunk_rotation_deg: float = 30.0
     min_compression_ratio: float = 0.30
-    # Experimental transition-sequence confirmation, off by default:
-    # confirm from accumulated raw LYING samples inside the candidate
-    # window instead of requiring uninterrupted lying continuity.
+    # Confirmación experimental por secuencia de transición, desactivada por defecto:
+    # confirmar desde muestras LYING crudas acumuladas dentro de la ventana del
+    # candidato en lugar de exigir continuidad LYING sin interrupción.
     transition_sequence_enabled: bool = False
     transition_min_lying_samples: int = 2
     transition_min_lying_span_ns: int = 125_000_000
