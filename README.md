@@ -46,6 +46,10 @@ flowchart TD
     E --> F["También salta durmiendo en una cama"]
 ```
 
+![Visor real reproduciendo Fall_03: la persona pasa de pie a tumbada en el suelo y el aviso de caída confirmada aparece al completarse el recorrido](docs/entrega_academica/capturas/visor_caida_fall03.gif)
+
+El mismo momento en movimiento, recortado del visor real con el modelo cargado (4,9 s): el aviso salta al llegar al suelo y quedar tumbado, no ante un fotograma suelto.
+
 Estas dos capturas son del visor real, con inferencia CUDA a 1280, confianza 0,10 y objetivo de 15 FPS, abierto con la lista por defecto del manifiesto de diagnóstico. La cadencia de proceso que muestra la interfaz varía con la escena.
 
 ![Persona tumbada en una esterilla en el suelo con el esqueleto dibujado y el aviso de caída confirmada](docs/entrega_academica/capturas/manifest_caida_gmdcsa3_fall05_1280.png)
