@@ -1,35 +1,29 @@
 # Pesos
 
-Hay cuatro ficheros y no son intercambiables.
+El runtime usa un único peso: `models/best.pt` (7.922.734 bytes). Es el checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35) y es el que usan los visores y con el que se midieron las cifras del README.
 
-| Fichero | Tamaño | Para qué |
-|---|---|---|
-| `models/best.pt` | 7,6 MB | **El modelo canónico único.** Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` (mejor época 27, parada anticipada en la 35). Es el que usan la evaluación (caché definitiva), `camera`, `bench`, `doctor` y los visores. |
-| `models/pesos/yolo26s-pose.pt` | 24 MB | Peso anterior del perfil `s1280`. Ya no es el canónico; su hash quedó sustituido en el perfil. |
-| `models/pesos/yolo26l-pose.pt` | 56 MB | El modelo grande. No lo usa el runtime; sirve para regenerar las etiquetas de `data/keypoints_l1280_v3/`. |
-| `models/yolo26n-pose.pt` | 7,6 MB | El peso base del cuaderno de entrenamiento. No es el modelo del producto. |
+## Dónde conseguirlo
 
-## Por qué el hash importa
+El peso **no está en git** (`.gitignore` excluye `*.pt`). Descárgalo desde la Release v0.1.0 del repositorio y colócalo en `models/best.pt`:
 
-`configs/s1280.json` declara:
+https://github.com/mikelrh-dev/fall-monitor/releases/download/v0.1.0/best.pt
 
+## Verificar que es el fichero exacto
+
+Las cifras del proyecto se midieron con este fichero y no con otro. Comprueba su SHA-256 antes de usarlo:
+
+```powershell
+Get-FileHash models\best.pt -Algorithm SHA256
 ```
-"sha256": "62bb56ea4d5c3d2969bb4418ccfb99cb705412f8b87eff5b1fa260e8494e855d"
-```
-
-Ese hash es el de `models/best.pt`, idéntico al `weights/best.pt` de la corrida
-`runs/pose_split_v4/n1280_split_v4_lr001_final`. El runtime lo verifica antes de
-abrir la cámara y se niega a arrancar si no coincide. No se puede sustituir por
-otro fichero del mismo nombre sin cambiar también el perfil.
-
-Para comprobarlo:
 
 ```bash
 sha256sum models/best.pt
 ```
 
-## Rutas
+SHA-256 esperado: `62BB56EA4D5C3D2969BB4418CCFB99CB705412F8B87EFF5B1FA260E8494E855D`
 
-Las rutas documentadas (`--pesos models/best.pt`) funcionan tanto desde la
-raíz del repositorio como desde dentro de `entrega_v2`, porque la estructura
-`models/` se repite en los dos sitios.
+El visor solo comprueba que el fichero existe; la verificación del hash, cuando aplica, está en los evaluadores del replay. No lo sustituyas por otro `best.pt` con el mismo nombre: los resultados dejarían de ser los medidos.
+
+## Otros pesos históricos
+
+Durante el proyecto existieron otros pesos (`yolo26s-pose.pt`, `yolo26l-pose.pt`, el peso base del cuaderno de entrenamiento). Ninguno está en este repositorio ni lo usa el runtime actual; quedan fuera a propósito.
