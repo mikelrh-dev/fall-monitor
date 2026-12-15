@@ -33,6 +33,7 @@ Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-se
 - [Referencia](#referencia)
   - [Estructura del repo](#estructura-del-repo)
   - [Documentación](#documentación)
+  - [Fuentes de los datos e imágenes](#fuentes-de-los-datos-e-imágenes)
 
 ## Pruébalo en 30 segundos
 
@@ -266,3 +267,16 @@ pyproject.toml          núcleo sin dependencias; extras runtime/dev
 - `notebooks/reproducir_replay.ipynb` (nuclear) reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
 - `notebooks/laboratorio/experimentos_fallidos.ipynb` (laboratorio, histórico) documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas. No es ejecutable desde un clon limpio: sus salidas registradas no viajan en GitHub.
 - `notebooks/laboratorio/experimentos_15fps.ipynb` (laboratorio, histórico) es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces. No es ejecutable desde un clon limpio.
+
+### Fuentes de los datos e imágenes
+
+El proyecto se midió sobre eventos de estos datasets (detalle y reparto en [Procedencia e historia](#procedencia-e-historia)):
+
+- **GMDCSA-24** — Alam et al. (2024), «GMDCSA-24: A dataset for human fall detection in videos», *Data in Brief*. DOI: [10.1016/j.dib.2024.110892](https://doi.org/10.1016/j.dib.2024.110892). De aquí salen el GIF del visor y varias capturas de esta página (caídas y ADL de los sujetos 1 y 3).
+- **FallVision** — Rahman et al. (2025), «FallVision: A benchmark video dataset for fall detection». [PMC11950752](https://pmc.ncbi.nlm.nih.gov/articles/PMC11950752/).
+- **MCFD** — Auvinet et al. (2011), *Multiple Cameras Fall Dataset*: 24 escenarios grabados con 8 cámaras.
+- **Le2i** — dataset de detección de caídas de la Université de Bourgogne Franche-Comté ([página oficial](https://search-data.ubfc.fr/imvia/FR-13002091000019-2024-04-09_Fall-Detection-Dataset.html)). La captura de la oficina flexionada procede de sus escenarios.
+- **URFall** — Universidad de Rzeszów ([página del dataset](https://fenix.ur.edu.pl/mkepski/ds/uf.html)), con licencia académica no comercial: no se redistribuye.
+- **EDF** — escenas de caída del conjunto EDF presentes en el manifiesto (6 eventos del replay binario).
+
+Las capturas y el GIF del visor son frames de clips de GMDCSA24 y Le2i ya incluidos en el diagnóstico, reproducidos aquí como ilustración del prototipo. Los datasets completos no se redistribuyen en este repositorio (los vídeos quedan fuera de git) y su uso sigue sujeto a las condiciones de cada publicación; OmniSyn, el sintético del manifiesto, quedó fuera del entrenamiento final y del replay.
