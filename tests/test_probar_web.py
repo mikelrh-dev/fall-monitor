@@ -414,7 +414,7 @@ class LanzadoresInferenciaBATest(unittest.TestCase):
     """Los 2 BAT de inferencia que quedan usan el especializado en CUDA."""
 
     BAT_INFERENCIA = (
-        "probar_web_camara.bat",
+        "probar_web_camara_local.bat",
         "probar_web_simple.bat",
     )
 
