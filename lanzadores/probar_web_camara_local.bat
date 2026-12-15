@@ -1,7 +1,6 @@
 @echo off
-rem Visor web con webcam local: la MISMA pagina que probar_web_camara.bat
-rem (oscura, con tarjetas y banner), pero con la camara del PC por indice
-rem en vez del movil por IP Webcam. Para que la UI no duela a la vista.
+rem Visor web con webcam local: la misma pagina del visor web de video,
+rem pero con la camara del PC por indice en vez de un fichero de video.
 rem Mismos umbrales que el resto de lanzadores: la decision es la misma;
 rem solo cambia la fuente (indice local) y la presentacion (web).
 cd /d "%~dp0.."

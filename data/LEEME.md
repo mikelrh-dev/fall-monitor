@@ -1,8 +1,8 @@
 # Datos de entrenamiento de pose
 
-Aquí están las piezas que necesita el cuaderno `notebooks/entrenar_pose_split_v4_estandar.ipynb`.
-Están copiadas dentro de `entrega_v2` para que el paquete no dependa de carpetas
-sueltas del repositorio.
+Aquí están las piezas que necesita el cuaderno `notebooks/entrenar_pose_split_v4.ipynb`.
+Están copiadas en este repositorio para que el paquete no dependa de carpetas
+sueltas del repositorio padre.
 
 ## Qué hay
 
@@ -79,11 +79,12 @@ Las imágenes de entrenamiento ya están copiadas en `data/pose_split_v4/`
 (19.473 en `train` y 6.789 en `val`, con sus etiquetas). Lo que no viaja es
 `frozen/`, de donde salieron.
 
-El cuaderno exige `frozen/` como **carpeta hermana** de `entrega_v2`, no como
-carpeta hija, y lo comprueba al arrancar. Mientras el dataset esté completo no
-se lee: solo se usaría para reconstruirlo si se borrase o se pidiese
-`RECREAR_DATA`. Si el paquete se entrega suelto, deja `frozen/` al lado y
-ajusta `FUENTE_IMAGENES` solo si cambia de sitio.
+El cuaderno lee las imágenes de `frozen/` en la raíz del proyecto
+(`FUENTE_IMAGENES = ENTREGA / "frozen"`) y lo comprueba al arrancar. Mientras
+el dataset esté completo no se lee: solo se usaría para reconstruirlo si se
+borrase `data/pose_split_v4/` o se pidiese `RECREAR_DATA`. Si el paquete se
+entrega suelto, deja `frozen/` en su raíz y ajusta `FUENTE_IMAGENES` solo si
+cambia de sitio.
 
 ## Cómo se regenera
 

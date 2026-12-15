@@ -1,10 +1,11 @@
 # Clips de prueba
 
-Ocho copias locales de clips de `data/GMDCSA24`, elegidas **midiendo** una a una
+Ocho copias históricas de clips de `data/GMDCSA24`, elegidas **midiendo** una a una
 con `yolo26s-pose@1280` y los umbrales provisionales del visor (3 s de
 permanencia). Cuatro son caídas y cuatro son actividades cotidianas; en los ocho
 el modelo se comporta como se espera. No son datos de evaluación ni de
-aceptación.
+aceptación. Esos nombres antiguos ya no están en esta carpeta: la copia actual
+contiene la selección diagnóstica de 40 de abajo, con los nombres del manifiesto.
 
 | Archivo | Tipo | Origen | Resolución | Duración | Detección | `FLOOR` máx. | Aviso (3 s) |
 |---|---|---|---|---|---|---|---|
@@ -36,7 +37,7 @@ los incluya. No se han extraído fotogramas ni transformado los vídeos.
 
 ## Selección de diagnóstico train (40 vídeos, por dataset)
 
-Además de los 8 clips históricos de GMDCSA24, esta carpeta contiene los 40
+Esta carpeta contiene los 40
 eventos seleccionados a partir del diagnóstico de la caché train
 (`data/manifests/diagnostico_train.csv`), organizados por dataset en
 subcarpetas `gmdcsa24/ fallvision/ mcfd/ le2i/ urfall/ edf/`, con nombre
@@ -44,10 +45,12 @@ subcarpetas `gmdcsa24/ fallvision/ mcfd/ le2i/ urfall/ edf/`, con nombre
 rutas relativas a la raíz del repo, así que el proyecto se puede trasladar a
 otro ordenador conservando la estructura.
 
-- 6 clips GMDCSA24 ya presentes en la raíz se movieron a `gmdcsa24/` tras
-  verificar SHA-256 (sin duplicados). Los otros 2 clips históricos de la raíz
-  (`gmdsca24_s2_adl_06.mp4`, `gmdsca24_s4_adl_18.mp4`) **no** forman parte de
-  la selección de 40 y se conservan fuera de ella.
+- En su día, 6 clips GMDCSA24 presentes en la raíz se movieron a `gmdcsa24/`
+  tras verificar SHA-256 (sin duplicados); en la copia actual esa subcarpeta
+  contiene los clips de la selección de 40, con nombres de manifiesto. Los
+  otros 2 clips históricos (`gmdsca24_s2_adl_06.mp4`,
+  `gmdsca24_s4_adl_18.mp4`) **no** forman parte de la selección de 40 y no
+  están en esta carpeta en la copia actual.
 - El resto se copió desde los orígenes indicados en `video_original`
   (verificado por SHA-256) sin modificar los originales.
 - Los 6 de UR Fall no existían como MP4: se generaron desde sus secuencias

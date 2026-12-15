@@ -196,6 +196,8 @@ python -m venv .venv
 rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]"
 ```
 
+La suite de tests se ejecuta desde la raíz con `python -m pytest` tras instalar el extra de desarrollo (`pip install -e ".[dev]"`); `pyproject.toml` ya pone `src/` en la ruta de importación, sin variables de entorno.
+
 La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de webcam local; el resto de variantes se archivó.
 
 | Lanzador | Qué abre | Perfil | imgsz |
@@ -244,6 +246,6 @@ pyproject.toml          núcleo sin dependencias; extras runtime/dev
 
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
 - `notebooks/entrenar_pose_split_v4.ipynb` documenta el entrenamiento del peso de pose en el reparto split_v4.
-- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay hoy archivado (330/20/63/239 asertados en el cuaderno; sus salidas quedan por re-ejecutar tras la restauración).
+- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
 - `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
