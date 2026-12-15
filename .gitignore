@@ -32,6 +32,8 @@ __pycache__/
 
 # Generated model weights and training trackers
 *.pt
+# El peso necesario para ejecutar sí se versiona:
+!/models/best.pt
 /runs/
 /notebooks/mlflow.db
 
