@@ -20,8 +20,12 @@ def primer_indice_con_frame(maximo=3, abrir=None, intentos=3):
     """
     if abrir is None:
         import cv2
+        import sys
 
-        abrir = cv2.VideoCapture
+        if sys.platform == "win32":
+            abrir = lambda indice: cv2.VideoCapture(indice, cv2.CAP_DSHOW)
+        else:
+            abrir = cv2.VideoCapture
     for indice in range(maximo + 1):
         captura = abrir(indice)
         try:

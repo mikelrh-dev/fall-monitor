@@ -302,6 +302,13 @@ def _fuente_camara(args) -> str | int | None:
     return getattr(args, "camara_indice", None)
 
 
+def _abrir_captura_camara(camara: str | int):
+    """Abre webcam local con DirectShow en Windows; mantiene backend automático para URL/IP."""
+    if isinstance(camara, int) and sys.platform == "win32":
+        return cv2.VideoCapture(camara, cv2.CAP_DSHOW)
+    return cv2.VideoCapture(camara)
+
+
 def _dispositivo_con_margen(dispositivo: str) -> str:
     """CUDA preferente: sin GPU usable, o con la GPU casi llena (cuaderno entrenando), avisa y baja a CPU en vez de fallar la prueba."""
     if not dispositivo.startswith("cuda"):
@@ -613,7 +620,7 @@ class Reproductor:
             # de FFMPEG no se puede limitar, y entregar cada seleccionado una vez
             # evita huecos en el tracking (si no da abasto, descarta los viejos y los cuenta).
             lector = LectorEnCola(
-                lambda: cv2.VideoCapture(self._camara),
+                lambda: _abrir_captura_camara(self._camara),
                 max_frames=60,
                 fps_objetivo=float(
                     getattr(self._args, "fps_objetivo", 15.0) or 15.0),
