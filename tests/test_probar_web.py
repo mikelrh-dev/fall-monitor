@@ -473,6 +473,26 @@ class DispositivoConMargenTest(unittest.TestCase):
             self.assertEqual(probar_web._dispositivo_con_margen("cpu"), "cpu")
 
 
+class DescubrirVideosTest(unittest.TestCase):
+    """Copiar vídeos en la carpeta basta: raíz y subcarpetas cuentan."""
+
+    def test_encuentra_mp4_en_raiz_y_subcarpetas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "raiz.mp4").touch()
+            (base / "sub" / "otra").mkdir(parents=True)
+            (base / "sub" / "otra" / "profundo.mp4").touch()
+            (base / "sub" / "apuntes.txt").touch()
+            self.assertEqual(
+                probar_web.descubrir_videos(base),
+                [base / "raiz.mp4", base / "sub" / "otra" / "profundo.mp4"],
+            )
+
+    def test_carpeta_inexistente_no_devuelve_nada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(probar_web.descubrir_videos(Path(tmp) / "nope"), [])
+
+
 class MuestreadorVideoTest(unittest.TestCase):
     """Rejilla de 8 FPS al leer: misma selección que `sampled_frames`."""
 

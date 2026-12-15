@@ -157,6 +157,18 @@ def cargar_videos_del_manifiesto(manifiesto=DIAGNOSTICO_CSV):
     return rutas
 
 
+def descubrir_videos(carpeta: Path) -> list[Path]:
+    """MP4 bajo una carpeta, también en subcarpetas (copiar y pegar vídeos).
+
+    En un clon limpio no viene ningún clip: quien prueba el visor deja sus
+    vídeos en `assets/videos/` (o pasa su carpeta con `--carpeta`) y se
+    reproducen todos los `.mp4` que haya, estén donde estén dentro.
+    """
+    if not carpeta.is_dir():
+        return []
+    return sorted(carpeta.glob("**/*.mp4"))
+
+
 def _iter_cache_frames(ruta_cache, cache_id=CACHE_ID):
     """Valida la caché con el lector común y devuelve {ts: (índice, detecciones)}; no repara nada."""
     header, registros = _read_event_cache(
@@ -1798,7 +1810,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         rutas = list(args.rutas)
         if args.carpeta is not None:
-            rutas.extend(sorted(args.carpeta.glob("*.mp4")))
+            rutas.extend(descubrir_videos(args.carpeta))
         if not rutas and args.modo == "inferencia":
             # Sin rutas pedidas: los 40 vídeos del manifiesto; con rutas o --carpeta
             # se respeta lo pedido, y sin manifiesto utilizable manda el glob histórico.
@@ -1809,7 +1821,7 @@ def main(argv: list[str] | None = None) -> int:
             if rutas:
                 print(f"  vídeos del manifiesto: {len(rutas)} ({args.manifiesto})", flush=True)
         if not rutas:
-            rutas = sorted(DIRECTORIO_VIDEOS.glob("*.mp4"))
+            rutas = descubrir_videos(DIRECTORIO_VIDEOS)
         rutas = [ruta for ruta in rutas if ruta.is_file()]
         if not rutas:
             print("error: no hay vídeos que reproducir", file=sys.stderr)

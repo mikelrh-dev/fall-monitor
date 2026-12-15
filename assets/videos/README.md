@@ -66,3 +66,8 @@ Uso: `scripts/probar_web.py --pesos <cualquier-peso>.pt` sin rutas posicionales
 ni `--carpeta` reproduce estos 40 en inferencia real; `--modo cacheado` sigue
 siendo la herramienta interna de diagnóstico/calibración. Los `.mp4` están
 excluidos de git (`.gitignore`): no se publican con el repositorio.
+
+En un clon limpio esta carpeta solo trae este README. Si quieres probar el
+visor, copia tus propios `.mp4` aquí dentro (también valen subcarpetas) y
+lánzalo sin rutas: los encuentra solos. Ningún vídeo se sube a git con el
+repositorio.

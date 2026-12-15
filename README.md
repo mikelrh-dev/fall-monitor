@@ -213,7 +213,7 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
-`assets/videos` no trae clips en este worktree. Apunta `--carpeta` a tus vídeos. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
+`assets/videos` no trae clips en un clon limpio (los `.mp4` están fuera de git a propósito): **copia tus vídeos en esa carpeta** —en la raíz o en subcarpetas— y el visor los encuentra solo al lanzarlo. Alternativamente, apunta `--carpeta` a la carpeta donde los tengas. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
 
 
 El replay de los 670 no se reproduce desde un clon limpio. Necesita la caché local de 201,7 MB, los vídeos de expansion120 (547,8 MB) y el scratch de regresión, todos fuera de git y preservados en el worktree.
