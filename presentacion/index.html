@@ -167,10 +167,13 @@ src,href{font-family:inherit}
 <section class="slide ">
 <div class="pad">
  <div class="kicker">02 · Aprender a ver</div><h2>Entrenar también fue experimentar</h2><p class="lead">La primera corrida perdió calidad de pose en sus tres primeras épocas. La reinicié desde el preentrenado con otra receta (lr0=0,001, MuSGD, warmup de sesgo a 0) en vez de insistir.</p>
- <div class="stats">
-  <div class="stat reveal"><div class="n">27<span style="font-size:34px"> / 35</span></div><div class="l">mejor época y parada anticipada (40 previstas, paciencia 8)</div></div>
-  <div class="stat reveal"><div class="n">0,7762</div><div class="l">mAP50-95 de pose máximo registrado, en la época 27</div></div>
-  <div class="stat reveal"><div class="n">1280</div><div class="l">tamaño de entrada, con la proporción conservada</div></div>
+ <div class="cols wide" style="margin-top:26px">
+  <div>
+   <div class="stat reveal" style="margin-bottom:20px"><div class="n">27<span style="font-size:34px"> / 35</span></div><div class="l">mejor época y parada anticipada (40 previstas, paciencia 8)</div></div>
+   <div class="stat reveal" style="margin-bottom:20px"><div class="n">0,7762</div><div class="l">mAP50-95 de pose máximo registrado, en la época 27</div></div>
+   <div class="stat reveal"><div class="n">1280</div><div class="l">tamaño de entrada, con la proporción conservada</div></div>
+  </div>
+  <div class="media reveal"><img src="assets/entrenamiento_results.png" alt="results.png de la corrida: pérdidas y métricas por época en train y validación"><p class="caption">La corrida completa en una imagen: pérdidas bajando en train y val, a la izquierda; precisión, recall y mAP subiendo hasta estabilizarse, a la derecha.</p></div>
  </div>
  <div class="callout reveal">En Windows subí los workers y el entrenamiento se quedaba sin memoria. Batch 5 y workers 0 lo hicieron viable. Y se guardó <b>best.pt</b>, el checkpoint elegido por validación, no necesariamente el último.</div>
  <div class="foot"><span>FALL MONITOR · DEFENSA</span><span>06 / 20</span></div>

@@ -18,6 +18,7 @@ COPIAS = {
     "captura_fall07.png": ROOT / "docs/entrega_academica/capturas/manifest_caso_fall07_inicio_1280.png",
     "chart_mejora.png": ROOT / "memoria/assets-storytelling/mejora.png",
     "chart_cadencia.png": ROOT / "memoria/assets-storytelling/cadencia.png",
+    "entrenamiento_results.png": ROOT / "docs/readme-assets/entrenamiento_results.png",
 }
 for nombre, origen in COPIAS.items():
     if not origen.exists():
@@ -254,10 +255,13 @@ slide(f"""
 slide(f"""
 <div class="pad">
  {cabecera("02 · Aprender a ver", "Entrenar también fue experimentar", "La primera corrida perdió calidad de pose en sus tres primeras épocas. La reinicié desde el preentrenado con otra receta (lr0=0,001, MuSGD, warmup de sesgo a 0) en vez de insistir.")}
- <div class="stats">
-  <div class="stat reveal"><div class="n">27<span style="font-size:34px"> / 35</span></div><div class="l">mejor época y parada anticipada (40 previstas, paciencia 8)</div></div>
-  <div class="stat reveal"><div class="n">0,7762</div><div class="l">mAP50-95 de pose máximo registrado, en la época 27</div></div>
-  <div class="stat reveal"><div class="n">1280</div><div class="l">tamaño de entrada, con la proporción conservada</div></div>
+ <div class="cols wide" style="margin-top:26px">
+  <div>
+   <div class="stat reveal" style="margin-bottom:20px"><div class="n">27<span style="font-size:34px"> / 35</span></div><div class="l">mejor época y parada anticipada (40 previstas, paciencia 8)</div></div>
+   <div class="stat reveal" style="margin-bottom:20px"><div class="n">0,7762</div><div class="l">mAP50-95 de pose máximo registrado, en la época 27</div></div>
+   <div class="stat reveal"><div class="n">1280</div><div class="l">tamaño de entrada, con la proporción conservada</div></div>
+  </div>
+  <div class="media reveal"><img src="assets/entrenamiento_results.png" alt="results.png de la corrida: pérdidas y métricas por época en train y validación"><p class="caption">La corrida completa en una imagen: pérdidas bajando en train y val, a la izquierda; precisión, recall y mAP subiendo hasta estabilizarse, a la derecha.</p></div>
  </div>
  <div class="callout reveal">En Windows subí los workers y el entrenamiento se quedaba sin memoria. Batch 5 y workers 0 lo hicieron viable. Y se guardó <b>best.pt</b>, el checkpoint elegido por validación, no necesariamente el último.</div>
  {pie(6)}
