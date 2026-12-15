@@ -20,6 +20,24 @@ Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-se
 > - Todo lo medido es **replay sobre train cacheado y verificación en vídeo**. No hay recall de aceptación ni métricas de campo.
 > - Las cifras solo se reproducen con el **`models/best.pt` exacto** (SHA-256 `62bb56ea…e855d`), local y no versionado, más la caché y los vídeos fuera de git que se listan en [Pruébalo](#pruébalo).
 
+## Índice
+
+- [Pruébalo en 30 segundos](#pruébalo-en-30-segundos)
+- [Cómo decide](#cómo-decide)
+- [Qué muestra la evidencia](#qué-muestra-la-evidencia)
+  - [Y si faltan frames](#y-si-faltan-frames)
+- [Qué se le escapa todavía](#qué-se-le-escapa-todavía)
+  - [Casos que lo enseñan](#casos-que-lo-enseñan)
+- [Procedencia e historia](#procedencia-e-historia)
+  - [De dónde vienen los datos](#de-dónde-vienen-los-datos)
+  - [El peso y las etiquetas](#el-peso-y-las-etiquetas)
+    - [De dónde salen las etiquetas (y qué no fue destilación)](#de-dónde-salen-las-etiquetas-y-qué-no-fue-destilación)
+  - [Cómo llegué hasta aquí](#cómo-llegué-hasta-aquí)
+- [Pruébalo](#pruébalo)
+- [Referencia](#referencia)
+  - [Estructura del repo](#estructura-del-repo)
+  - [Documentación](#documentación)
+
 ## Pruébalo en 30 segundos
 
 La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el visor en el navegador con el motor simple, CUDA y el peso especializado, en el puerto 8765. Necesitas el entorno de `requirements.txt` y el peso local `models/best.pt`. La instalación completa, la tabla de lanzadores y el comando manual están en [Pruébalo](#pruébalo), al final.
