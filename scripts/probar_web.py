@@ -291,12 +291,19 @@ def _fuente_camara(args) -> str | int | None:
 
 
 def _dispositivo_con_margen(dispositivo: str) -> str:
-    """Con la GPU casi llena (cuaderno entrenando), avisa y baja a CPU en vez de fallar a mitad de la prueba."""
-    if dispositivo != "cuda":
+    """CUDA preferente: sin GPU usable, o con la GPU casi llena (cuaderno entrenando), avisa y baja a CPU en vez de fallar la prueba."""
+    if not dispositivo.startswith("cuda"):
         return dispositivo
     try:
         import torch  # solo se importa si de verdad se va a usar la GPU
 
+        if not torch.cuda.is_available():
+            print(
+                f"AVISO: se pidió {dispositivo} pero no hay ninguna GPU CUDA "
+                "disponible; se usa CPU (la inferencia irá más lento).",
+                flush=True,
+            )
+            return "cpu"
         libre, _ = torch.cuda.mem_get_info()
     except Exception:
         return dispositivo

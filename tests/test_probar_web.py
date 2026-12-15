@@ -1,7 +1,9 @@
 import sys
 import time
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ_ENTREGA = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ_ENTREGA / "src"))
@@ -435,6 +437,41 @@ class LanzadoresInferenciaBATest(unittest.TestCase):
                     l for l in texto.splitlines() if "%*" in l
                 ][-1]
                 self.assertTrue(linea_pct.rstrip().endswith("%*"), linea_pct)
+
+def _torch_falso(disponible: bool, libre_bytes: int):
+    torch = types.ModuleType("torch")
+    torch.cuda = types.SimpleNamespace(
+        is_available=lambda: disponible,
+        mem_get_info=lambda: (libre_bytes, libre_bytes),
+    )
+    return torch
+
+
+class DispositivoConMargenTest(unittest.TestCase):
+    """El dispositivo pedido se degrada a CPU si no hay GPU usable."""
+
+    LIBRE_DE_SOBRA = 8 * 2**30
+
+    def test_cuda_sin_gpu_baja_a_cpu(self):
+        with mock.patch.dict(sys.modules, {"torch": _torch_falso(False, self.LIBRE_DE_SOBRA)}):
+            self.assertEqual(probar_web._dispositivo_con_margen("cuda"), "cpu")
+
+    def test_cuda_indexado_sin_gpu_baja_a_cpu(self):
+        with mock.patch.dict(sys.modules, {"torch": _torch_falso(False, self.LIBRE_DE_SOBRA)}):
+            self.assertEqual(probar_web._dispositivo_con_margen("cuda:0"), "cpu")
+
+    def test_cuda_con_gpu_y_memoria_se_mantiene(self):
+        with mock.patch.dict(sys.modules, {"torch": _torch_falso(True, self.LIBRE_DE_SOBRA)}):
+            self.assertEqual(probar_web._dispositivo_con_margen("cuda"), "cuda")
+
+    def test_cuda_con_gpu_casi_llena_baja_a_cpu(self):
+        with mock.patch.dict(sys.modules, {"torch": _torch_falso(True, 100 * 2**20)}):
+            self.assertEqual(probar_web._dispositivo_con_margen("cuda"), "cpu")
+
+    def test_cpu_se_respeta(self):
+        with mock.patch.dict(sys.modules, {"torch": _torch_falso(False, 0)}):
+            self.assertEqual(probar_web._dispositivo_con_margen("cpu"), "cpu")
+
 
 class MuestreadorVideoTest(unittest.TestCase):
     """Rejilla de 8 FPS al leer: misma selección que `sampled_frames`."""
