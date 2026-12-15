@@ -262,7 +262,7 @@ pyproject.toml          núcleo sin dependencias; extras runtime/dev
 
 ### Documentación
 
-- `notebooks/entrenar_pose_split_v4.ipynb` documenta el entrenamiento del peso de pose en el reparto split_v4.
-- `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
-- `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
-- `notebooks/experimentos_15fps.ipynb` es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces.
+- `notebooks/entrenar_pose_split_v4.ipynb` (nuclear) documenta el entrenamiento del peso de pose en el reparto split_v4.
+- `notebooks/reproducir_replay.ipynb` (nuclear) reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
+- `notebooks/laboratorio/experimentos_fallidos.ipynb` (laboratorio, histórico) documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas. No es ejecutable desde un clon limpio: sus salidas registradas no viajan en GitHub.
+- `notebooks/laboratorio/experimentos_15fps.ipynb` (laboratorio, histórico) es la extensión ejecutada de MIL y GRU a 15 FPS con el motor anterior al grupo total, incluida la comparativa operativa contra los 352 TP del motor de entonces. No es ejecutable desde un clon limpio.
