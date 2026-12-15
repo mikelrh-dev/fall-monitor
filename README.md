@@ -159,7 +159,7 @@ Entrenar un modelo propio fue una de las primeras ideas del proyecto, y también
 |---|---|---|
 | `yolo26n_pose_ft_n640.pt` | Fine-tune de `yolo26n-pose` entrenado el 2026-12-03: 40 epochs, 283 imágenes de train y 59 de validación en 421 s; generó `keypoints_ft_train_v3` | No. Su train contiene un 45,6 % de sintético `omnisyn` y etiquetas pseudo, y no se ha medido bajo el contrato de esta entrega |
 | Clasificadores de evento GRU y logísticos (`v6b_*`) | Entrenados sobre 224 eventos de `train` con validación OOF, en otro experimento | No |
-| `models/best.pt` (local, no versionado) | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` | Sí: es el peso del replay y de los lanzadores (el runtime solo comprueba que el fichero exista). En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia completa en `models/LEEME.md` |
+| `models/best.pt` | Checkpoint definitivo de la corrida `n1280_split_v4_lr001_final` de YOLO26n-pose a 1280 (mejor época 27, parada anticipada en la 35), con el SHA `62bb56ea…e855d` | Sí: es el peso del replay y de los lanzadores (el runtime solo comprueba que el fichero exista). En la Fase 4 (S24) no batió al provisional en el detector con el motor congelado (comparativa justo debajo); es resultado en train, no generalización. Procedencia de la corrida en `models/procedencia/results_n1280_split_v4_lr001_final.csv` |
 
 En validación del propio reparto (época 27 de 35), la pose llega a precisión 0,932, recall 0,905 y mAP50 0,939 (mAP50-95: 0,776). Son métricas del modelo de pose, no del detector de caídas: miden si encuentra los puntos del cuerpo; aguas abajo decide el motor. No existe una comparación medida contra el `yolo26n-pose` preentrenado original en este mismo protocolo, así que no afirmo una mejora frente a ese modelo.
 
@@ -255,7 +255,7 @@ docs/entrega_academica/ capturas y animación de entrega
 docs/readme-assets/     capturas del repositorio original que ilustran
                         los casos límite de este README
 data/manifests/         manifiestos de eventos y splits
-models/                 LEEME y peso local, no versionado
+models/                 peso versionado y procedencia del entrenamiento
 assets/web/             página del visor
 pyproject.toml          núcleo sin dependencias; extras runtime/dev
                         alineados con requirements.txt
