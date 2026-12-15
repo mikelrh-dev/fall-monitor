@@ -19,6 +19,7 @@ class LanzadoresInferencia1280Test(unittest.TestCase):
     """S1/S5: todo lanzador de inferencia usa imgsz 1280 y motor_simple_v1."""
 
     INFERENCIA = (
+        "probar_web_camara_auto.bat",
         "probar_web_camara_local.bat",
         "probar_web_simple.bat",
     )

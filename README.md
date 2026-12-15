@@ -217,12 +217,15 @@ rem Alternativa sin builds CUDA (torch de PyPI, CPU): pip install -e ".[runtime]
 
 La suite de tests se ejecuta desde la raíz con `python -m pytest` tras instalar el extra de desarrollo (`pip install -e ".[dev]"`); `pyproject.toml` ya pone `src/` en la ruta de importación, sin variables de entorno. Instala primero `requirements.txt` (torch CUDA) y el extra `dev` después, o usa `uv`, para no pisar el torch CUDA con el de PyPI.
 
-La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Solo quedan dos lanzadores: el de vídeo local y el de webcam local; el resto de variantes se archivó.
+La ruta habitual es un doble clic: `lanzadores\probar_web_simple.bat` abre el vídeo en el navegador con el motor simple, CUDA y el peso especializado. Quedan tres lanzadores: el de vídeo local y dos de webcam local —el de índice 0 para un PC ya verificado y el automático para uno desconocido—; el resto de variantes se archivó.
 
 | Lanzador | Qué abre | Perfil | imgsz |
 |---|---|---|---:|
 | `probar_web_simple.bat` | Vídeo web local en el puerto 8765 | `motor_simple_v1` | 1280 |
 | `probar_web_camara_local.bat` | Webcam local (índice 0) en el puerto 8090 | `motor_simple_v1` | 1280 |
+| `probar_web_camara_auto.bat` | Webcam local (índice auto-sondeado) en el puerto 8090 | `motor_simple_v1` | 1280 |
+
+El automático sondea los índices 0–3 y usa el primero que entregue frames; si ninguno funciona, avisa y no abre el visor. Ante la duda en un PC nuevo, usa el automático: el 0 fijo solo está verificado en el PC donde ya se probó.
 
 Todas las rutas de inferencia usan ahora 1280, también las de cámara. Medimos los costes por etapa en cinco vídeos y el resultado en vivo antes de cambiarlo: a 1280 el proceso se mantiene entre 14 y 20 fps según la escena, sin cuello de botella demostrado, y el motor recibe la misma distribución de detecciones con la que se midió el replay. 960 y 768 quedan descartados hasta que exista un cuello de botella real. Lo que sigue sin medir en igualdad de escenas es el efecto del encuadre.
 
