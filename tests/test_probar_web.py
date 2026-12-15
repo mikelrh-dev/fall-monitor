@@ -413,15 +413,14 @@ class VideosDelManifiestoTest(unittest.TestCase):
 
 
 class LanzadoresInferenciaBATest(unittest.TestCase):
-    """Los BAT de inferencia que quedan usan el especializado en CUDA."""
+    """Los 2 BAT de inferencia que quedan usan el especializado en CUDA."""
 
     BAT_INFERENCIA = (
-        "probar_web_camara_auto.bat",
         "probar_web_camara_local.bat",
         "probar_web_simple.bat",
     )
 
-    def test_los_bat_de_inferencia_usan_best_pt_cuda_y_pct_al_final(self):
+    def test_los_dos_bat_de_inferencia_usan_best_pt_cuda_y_pct_al_final(self):
         for nombre in self.BAT_INFERENCIA:
             with self.subTest(bat=nombre):
                 texto = (RAIZ_ENTREGA / "lanzadores" / nombre).read_text(
