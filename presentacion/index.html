@@ -144,7 +144,7 @@ src,href{font-family:inherit}
   <div class="stat reveal"><div class="n">670</div><div class="l">eventos en el replay con caché (652 binarios)</div></div>
   <div class="stat reveal"><div class="n">8</div><div class="l">fuentes: FallVision, MCFD, Le2i, GMDCSA24, URFall, EDF…</div></div>
  </div>
- <div class="callout warn reveal">Train y val sirven para desarrollar; <b>test, holdout y test_real quedan reservados</b> y no se usaron para ajustar nada. El replay es sobre train: mide comportamiento en datos conocidos, no generalización.</div>
+ <div class="callout warn reveal">Esa separación por evento se combina, según el dataset, con separación por sujeto (GMDCSA24, EDF), por sala (Le2i) o por fold (URFall), y en MCFD el chute entero nunca se reparte. <b>Train y val sirven para desarrollar; test, holdout y test_real quedan reservados</b> y no se usaron para ajustar nada. El replay es sobre train: mide comportamiento en datos conocidos, no generalización. Excepción declarada: URFall comparte grupos entre train y val porque solo tiene dos escenarios.</div>
  <div class="flow" style="margin-top:40px">
   <div class="box reveal"><div class="t">Cam 1</div><div class="s">misma caída, mismo segundo</div></div><div class="arr">+</div>
   <div class="box reveal"><div class="t">Cam 2</div><div class="s">otro ángulo del mismo suceso</div></div><div class="arr">→</div>
@@ -245,11 +245,11 @@ src,href{font-family:inherit}
 <div class="pad">
  <div class="kicker">03 · Interpretar / 5</div><h2>Tres maneras de abrir una candidatura</h2><p class="lead">Activar no es confirmar: es sospechar. Y la misma señal significa cosas distintas según la postura de partida.</p>
  <div class="grid3">
-  <div class="card reveal"><h3>Desde de pie</h3><p><span class="big">O</span>Descenso de cadera **o** velocidad de hombro. Basta una de las dos señales, contra referencias recientes normalizadas por el tamaño del cuerpo.</p></div>
+  <div class="card reveal"><h3>Desde de pie</h3><p><span class="big">O</span>Descenso de cadera <b>o</b> velocidad de hombro. Basta una de las dos señales, contra referencias recientes normalizadas por el tamaño del cuerpo.</p></div>
   <div class="card reveal"><h3>Desde sentado</h3><p><span class="big">Y</span>Reclinarse baja el hombro sin bajar la cadera. Exigir ambas señales intenta no confundir tumbarse con rodar al suelo.</p></div>
   <div class="card reveal"><h3>Vía recumbente</h3><p>Si nunca hubo transición vertical válida, una lectura tumbada con descenso sobre referencias ya tumbadas también abre la candidatura.</p></div>
  </div>
- <div class="callout warn reveal">La excepción de sentado, en su comparativa aislada, eliminó <b>6 falsas alarmas</b> y perdió <b>7 caídas</b>. La mantuve porque en webcam el cambio fue visible: tumbarse despacio en una cama dejó de confirmar. Después hay una segunda puerta, el veto de 1 s, que retiene la emisión si la rodilla sigue flexionada como al sentarse.</div>
+ <div class="callout warn reveal">Las señales van normalizadas por el tamaño aparente del cuerpo: si la cadera baja 60 px sobre una referencia de 400 px, el descenso relativo es <b>0,15</b>; si el hombro baja 120 px en 0,5 s, su velocidad relativa es <b>0,60/s</b>. Esos son los umbrales de activación del perfil activo. Después hay una segunda puerta, el veto de 1 s, que retiene la emisión si la rodilla sigue flexionada como al sentarse.</div>
  <div class="foot"><span>FALL MONITOR · DEFENSA</span><span>13 / 20</span></div>
 </div></section>
 <section class="slide ">
@@ -283,7 +283,7 @@ src,href{font-family:inherit}
  <div class="kicker">04 · El laboratorio</div><h2>Probar cien ideas sin repetir cien inferencias</h2><p class="lead">Guardé las detecciones una vez (caché JSONL por evento, con sus tiempos) y desde entonces cada variante de reglas se compara sobre exactamente la misma entrada.</p>
  <div class="cols wide" style="margin-top:16px">
   <div class="media reveal"><img src="assets/chart_cadencia.png" alt="TP por cadencia en el replay"></div>
-  <div><ul class="dots"><li class="reveal">Conservar los tiempos y entregar menos observaciones: a 7,5 FPS caen 12 TP; quitando el segundo central de cada evento, <b>89 TP</b>. </li><li class="reveal">Un hueco de un segundo supera las tolerancias de tracking y estabilización. El daño depende de <b>dónde</b> falta el frame, no solo de cuántos faltan.</li><li class="reveal">Esto explica parte de la brecha entre vídeo y cámara, y obligó a dar a ambos la misma rejilla temporal de selección.</li></ul></div>
+  <div><ul class="dots"><li class="reveal">La caché guarda, por evento, las detecciones de YOLO con su tiempo (JSONL), vinculada por ID a los pesos y ajustes que la generaron. Cada variante de reglas se ejecuta sobre esa misma entrada, sin volver a inferir.</li><li class="reveal">Un evento cuenta como predicho si cualquier track emite una caída en algún fotograma. Sobre 670 eventos hay 652 binarios y 18 mixtos que se informan aparte.</li><li class="reveal">Conservar los tiempos y entregar menos observaciones: a 7,5 FPS caen 12 TP; quitando el segundo central de cada evento, <b>89 TP</b>. Un hueco de un segundo supera las tolerancias de tracking y estabilización: el daño depende de <b>dónde</b> falta el frame, no solo de cuántos faltan.</li><li class="reveal">Esto explica parte de la brecha entre vídeo y cámara, y obligó a dar a ambos la misma rejilla temporal de selección.</li></ul></div>
  </div>
  <div class="foot"><span>FALL MONITOR · DEFENSA</span><span>16 / 20</span></div>
 </div></section>
@@ -302,7 +302,7 @@ src,href{font-family:inherit}
  <div class="kicker">05 · Salir del laboratorio</div><h2>Los vídeos funcionaban. La webcam, no tanto.</h2><p class="lead">El problema también estaba en cómo llegaban las imágenes: negociación a 480p, cola de 60 frames sin cota de edad e inferencia atada a las peticiones del navegador.</p>
  <div class="grid2">
   <div class="card reveal"><h3>Antes</h3><p>480p negociado. Cola larga con frames viejos. La inferencia solo avanzaba si el navegador pedía el stream, y cada sumidero de la cadena marcaba su propio ritmo.</p></div>
-  <div class="card reveal"><h3>Después</h3><p><b>720p @ 30</b> nativo, muestreo a la misma rejilla de 15 FPS que el vídeo, cota de edad inicial de 200 ms y <b>worker único</b> que infiere sin clientes conectados. En sesión medida: intervalo p50 de 63 ms entre observaciones.</p></div>
+  <div class="card reveal"><h3>Después</h3><p><b>720p @ 30</b> nativo, muestreo a la misma rejilla de 15 FPS que el vídeo, cota de edad inicial de 200 ms y <b>worker único</b> que infiere sin clientes conectados. En la sesión documentada en la memoria (logs del visor): intervalo p50 de 63 ms entre observaciones.</p></div>
  </div>
  <div class="callout reveal">La webcam mejoró de forma visible, pero siguieron apareciendo observaciones incompletas: más resolución no garantiza una pose fiable si el encuadre o la oclusión no acompañan. Vídeo y directo no son equivalentes por defecto; hubo que igualarlos.</div>
  <div class="foot"><span>FALL MONITOR · DEFENSA</span><span>18 / 20</span></div>
