@@ -62,3 +62,5 @@ __pycache__/
 # Animación y presentación de defensa: se conservan en local, fuera de GitHub
 /docs/entrega_academica/animacion/
 /presentacion/
+# Mapa histórico de entrega_v2: se conserva en local, fuera de la entrega
+/src/LEEME.md
