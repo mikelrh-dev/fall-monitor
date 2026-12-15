@@ -234,6 +234,15 @@ python scripts\probar_web.py --carpeta <carpeta-con-mp4> --pesos models\best.pt 
   --fps-objetivo 15 --tolerar-huecos --puerto 8765 --abrir
 ```
 
+Por CMD, la webcam se puede lanzar forzando DirectShow por entorno —sin cambiar código— cuando el backend por defecto abre la cámara pero no entrega frames. Desde la raíz del repo, con el `.venv` creado:
+
+```bat
+set OPENCV_VIDEOIO_PRIORITY_DSHOW=9999
+.venv\Scripts\python.exe scripts\probar_web.py --pesos models\best.pt --dispositivo cuda --perfil motor_simple_v1 --conf 0.10 --fps-objetivo 15 --imgsz 1280 --camara-indice 0 --tolerar-huecos --abrir --puerto 8090
+```
+
+El índice es el 0 de ese equipo; cámbialo si en el tuyo la webcam enumera en otro índice, y cierra antes cualquier otra aplicación que la esté usando.
+
 `assets/videos` no trae clips en un clon limpio (los `.mp4` están fuera de git a propósito): **copia tus vídeos en esa carpeta** —en la raíz o en subcarpetas— y el visor los encuentra solo al lanzarlo. Alternativamente, apunta `--carpeta` a la carpeta donde los tengas. Los visores usan una permanencia demo de 3 segundos para que los clips cortos lleguen a avisar. El camino operativo hoy es el visor con `motor_simple_v1`; la plantilla de perfil s1280 (120 segundos y 8 decisiones/s) quedó archivada y no la consume ninguna CLI activa. La interfaz lo indica en pantalla.
 
 
