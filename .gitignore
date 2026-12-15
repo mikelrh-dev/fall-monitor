@@ -57,3 +57,5 @@ __pycache__/
 # Recuperado del worktree original para trazabilidad de laboratorio; no es entrega
 /_recuperado-original/
 /.playwright-mcp/
+/vault-fallmonitor/
+/memoria/

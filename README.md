@@ -74,7 +74,7 @@ La comparación que introdujo la excepción SENTADO —medida antes del grupo to
 La otra sorpresa llegó al simular la cámara. Cogimos las mismas detecciones del replay y entregamos menos frames al motor, conservando los timestamps originales de cada frame retenido. Nada más cambió.
 
 > [!NOTE]
-> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con el evaluador de replay (hoy archivado en `archive/scripts/evaluar_replay_cache15.py`): `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
+> Simulación remedida con el motor actual (grupo total, veto de sentado activo) con el evaluador de replay en `scripts/evaluar_replay_cache15.py` —reproducibilidad paso a paso en `docs/REPRODUCIR_REPLAY.md`: `random20` usa semilla 12345 y `burst1s` quita la ventana central de 1 s de cada evento, conservando los timestamps del resto.
 
 - Regular, toda la caché: TP 330 y FP 20.
 - Retener uno de cada dos frames (stride2): TP 318.
