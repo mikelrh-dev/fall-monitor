@@ -16,7 +16,7 @@ class EntregaSinArchiveTest(unittest.TestCase):
 
 
 class LanzadoresInferencia1280Test(unittest.TestCase):
-    """S1/S5: todo lanzador de inferencia usa imgsz 1280 y motor_simple_v1."""
+    """Todo lanzador de inferencia usa imgsz 1280 y motor_simple_v1."""
 
     INFERENCIA = (
         "probar_web_camara_local.bat",

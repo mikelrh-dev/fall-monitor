@@ -1,4 +1,4 @@
-"""Temporizador causal de permanencia en suelo (S4).
+"""Temporizador causal de permanencia en suelo.
 
 Sin OpenCV, GPU ni reloj global: solo recibe `Observation` ya interpretadas
 y marcas enteras de nanosegundos. Acumula únicamente intervalos entre
@@ -209,7 +209,7 @@ class FloorTimer:
             return self._update(None, "postura no en suelo")
 
         if observation.state is not State.CLEAR_UPRIGHT:
-            # S3.1/S4: CLEAR_OTHER no acredita postura erguida ni rearma.
+            # CLEAR_OTHER no acredita postura erguida ni rearma.
             self._rearm_credited_ns = 0
             self._last_clear_event_ns = None
             self._last_state = observation.state
@@ -270,7 +270,7 @@ class FloorTimer:
             if delta <= self._max_gap_ns:
                 self._credited_ns += delta
             else:
-                # S4.5: a 8 Hz un tick perdido da 250 ms; el perfil base
+                # A 8 Hz un tick perdido da 250 ms; el perfil base
                 # reinicia la acumulación en ese caso.
                 self._credited_ns = 0
                 self._last_floor_event_ns = observation.event_ns

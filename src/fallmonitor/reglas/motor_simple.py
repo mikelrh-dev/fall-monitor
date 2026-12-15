@@ -226,7 +226,7 @@ class SimpleRuleEngine:
             FallUpdate(FallStatus.NORMAL, None, reason),
         )
 
-    # -- herencia episódica (I5) -------------------------------------------
+    # -- herencia episódica -------------------------------------------
     def _inherit(
         self, bbox: tuple[float, float, float, float], *, event_ns: int
     ) -> _SimpleContext | None:

@@ -1,4 +1,4 @@
-"""Pruebas del temporizador causal (S4) con reloj inyectado.
+"""Pruebas del temporizador causal con reloj inyectado.
 
 No usan `sleep`, cámara, pesos ni GPU: solo `Observation` con marcas
 enteras de nanosegundos. El perfil base de 120 s se prueba con su valor

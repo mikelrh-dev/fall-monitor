@@ -1,4 +1,4 @@
-"""Grabación/replay sincronizado de sesiones (T4 v2): roundtrip sin modelo real."""
+"""Grabación/replay sincronizado de sesiones: roundtrip sin modelo real."""
 
 import json
 import sys

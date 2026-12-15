@@ -55,8 +55,8 @@ PAGINA = RAIZ_ENTREGA / "assets" / "web" / "prueba.html"
 DIRECTORIO_VIDEOS = RAIZ_ENTREGA / "assets" / "videos"
 DIAGNOSTICO_CSV = RAIZ_ENTREGA / "data" / "manifests" / "diagnostico_train.csv"
 CACHE_ID = "b2c1b714c9664fb466d63c0454589ae4d30a14e0470eca5e36310f883724eb96"
-# Modo cacheado15 (H6): cache derivada entera <=30 FPS (f2d423dc...), mismos
-# eventos train que el replay H6; imagenes desde los videos originales.
+# Modo cacheado15: cache derivada entera <=30 FPS (f2d423dc...), mismos
+# eventos train que el replay de referencia a 15 FPS; imagenes desde los videos originales.
 # La caché no se entrega (202 MB locales); si falta, el modo avisa y sale.
 CACHE15_ID = "f2d423dc8e375529cba9dfe7b392ac10b193b988973daee55611b670a592333a"
 CACHE15_ROOT = (RAIZ_ENTREGA / "experiments/h6_alta_frecuencia/cache15"
@@ -240,7 +240,7 @@ class _MuestreadorVideo:
             fps = 0.0
         self._fps_video = fps if math.isfinite(fps) and fps > 0 else 25.0
         # Rejilla racional exacta: el paso flotante acumulaba deriva y
-        # seleccionaba de más en bordes exactos (mismo defecto que en H6).
+        # seleccionaba de más en bordes exactos.
         from fractions import Fraction
         self._intervalo_ns = Fraction(1_000_000_000, 1) / Fraction(str(fps_objetivo))
         self._siguiente_ns = Fraction(0)

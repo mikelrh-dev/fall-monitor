@@ -1,4 +1,4 @@
-"""S27/F5: experimental continuous-score LYING and side-conflict flags.
+"""Experimental continuous-score LYING and side-conflict flags.
 
 All variants live behind PostureRuleSettings flags that default to off.
 With flags off, classify_posture must behave exactly as before this work.
@@ -98,7 +98,7 @@ class TestGeometriaContinuaS27(unittest.TestCase):
         self.assertIsNot(result.posture, Posture.LYING)
 
     def test_score_compensa_deficit_de_aspecto(self):
-        # A2 pattern: trunk 80 deg (n=+2.2), aspect 0.65 (n=-0.1875 >= -0.25).
+        # Pattern: trunk 80 deg (n=+2.2), aspect 0.65 (n=-0.1875 >= -0.25).
         det = _detection(_straight_chain(50, 80), _straight_chain(120, 80), 0.65)
         result = classify_posture(
             det, settings=_settings(lying_score_enabled=True)

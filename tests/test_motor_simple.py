@@ -307,7 +307,7 @@ class BatReversibleSimpleTest(unittest.TestCase):
 
 
 class HuecoToleranciaTest(unittest.TestCase):
-    """Un hueco de 900 ms no debe matar una caida en curso (T3 v2)."""
+    """Un hueco de 900 ms no debe matar una caida en curso."""
 
     def _settings_tol(self, gap_ns):
         s = settings()
@@ -341,7 +341,7 @@ class HuecoToleranciaTest(unittest.TestCase):
         )
         self.assertEqual(s.tracking.max_gap_ns, 1_000_000_000)
         self.assertEqual(s.stabilization.max_gap_ns, 1_000_000_000)
-        # La ablacion T3 mostro que las tolerancias de candidata no aportan:
+        # La ablacion mostro que las tolerancias de candidata no aportan:
         # se quedan en 750 ms (subirlas costaba +1 FP sin recuperar caidas).
         self.assertEqual(s.fall.pose_gap_tolerance_ns, 750_000_000)
         self.assertEqual(s.fall.max_gap_ns, 750_000_000)

@@ -158,10 +158,10 @@ class TrackingRuleSettings:
     # es LYING al confirmar; si no llega en plazo, se descarta.
     fall_confirm_require_stabilized_lying: bool = False
     fall_confirm_stabilized_timeout_ns: int = 1_000_000_000
-    # Motor simplificado S1 (opt-in): el detector recibe la postura
+    # Motor simplificado (opt-in): el detector recibe la postura
     # ESTABILIZADA en vez de la cruda (una sola verdad temporal por track).
     detector_use_stabilized_posture: bool = False
-    # Continuidad episódica opt-in (I5): un ID nuevo en la misma zona hereda
+    # Continuidad episódica opt-in: un ID nuevo en la misma zona hereda
     # el contexto del track expirado en vez de empezar de cero.
     episode_inheritance_enabled: bool = False
     episode_inheritance_window_ns: int = 15_000_000_000
@@ -305,7 +305,7 @@ class FallRuleSettings:
     max_motion_window_ns: int = 1_200_000_000
     max_gap_ns: int = 350_000_000
     candidate_unknown_tolerance_ns: int = 0
-    # Corrección C2 (opt-in): si >0, una racha UNKNOWN más larga que este
+    # Corrección (opt-in): si >0, una racha UNKNOWN más larga que este
     # umbral caduca el candidato (la continuidad física no se acredita a
     # través de la incertidumbre). 0 = comportamiento actual.
     candidate_unknown_expiry_ns: int = 0

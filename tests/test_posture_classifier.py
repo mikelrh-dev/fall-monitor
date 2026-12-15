@@ -129,8 +129,8 @@ class StaticPostureClassifierTest(unittest.TestCase):
         self.assertEqual(result.reason, "lados_en_conflicto")
 
     def test_flexionado_sin_optin_sigue_siendo_lying(self):
-        # Control por defecto: el flexionado pasa el gate LYING (comportamiento
-        # actual C2); la abstención solo actúa con el flag activo.
+        # Control por defecto: el flexionado pasa el gate LYING;
+        # la abstención solo actúa con el flag activo.
         detection = pose_detection(BENT_POINTS, bbox=(0.0, 0.0, 200.0, 190.0))
 
         result = classify_posture(detection)
