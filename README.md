@@ -4,10 +4,6 @@ Mira cómo llega el cuerpo al suelo, no un fotograma suelto: pose a 1280 y regla
 
 Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
-![Animación de la entrega: métricas del replay, simulación de cadencia y capturas reales del visor](docs/entrega_academica/animacion/detector-caidas.gif)
-
-La animación resume el proyecto en 26 segundos. El resto de esta página cuenta lo mismo con números y código.
-
 670 eventos · 652 binarios · TP 330 / FP 20 · precisión 0,943 · recall de campo: todavía no
 
 Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-segundos). Si quieres entender la decisión, sigue [Cómo decide](#cómo-decide). Y si quieres auditar cada cifra, el detalle está en [Procedencia e historia](#procedencia-e-historia).
@@ -266,7 +262,6 @@ pyproject.toml          núcleo sin dependencias; extras runtime/dev
 
 ### Documentación
 
-- [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
 - `notebooks/entrenar_pose_split_v4.ipynb` documenta el entrenamiento del peso de pose en el reparto split_v4.
 - `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.

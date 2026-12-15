@@ -59,3 +59,6 @@ __pycache__/
 /.playwright-mcp/
 /vault-fallmonitor/
 /memoria/
+# Animación y presentación de defensa: se conservan en local, fuera de GitHub
+/docs/entrega_academica/animacion/
+/presentacion/
