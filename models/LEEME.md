@@ -4,7 +4,7 @@ El runtime usa un único peso: `models/best.pt` (7.922.734 bytes). Es el checkpo
 
 ## Dónde conseguirlo
 
-El peso **no está en git** (`.gitignore` excluye `*.pt`). Descárgalo desde la Release v0.1.0 del repositorio y colócalo en `models/best.pt`:
+El peso **está versionado en git** en esta ruta (el `.gitignore` lo exceptúa expresamente de excluir `*.pt`); también está como asset en la Release v0.1.0:
 
 https://github.com/mikelrh-dev/fall-monitor/releases/download/v0.1.0/best.pt
 
@@ -23,6 +23,10 @@ sha256sum models/best.pt
 SHA-256 esperado: `62BB56EA4D5C3D2969BB4418CCFB99CB705412F8B87EFF5B1FA260E8494E855D`
 
 El visor solo comprueba que el fichero existe; la verificación del hash, cuando aplica, está en los evaluadores del replay. No lo sustituyas por otro `best.pt` con el mismo nombre: los resultados dejarían de ser los medidos.
+
+## Procedencia
+
+La evidencia de la corrida que produjo este peso está en [`procedencia/results_n1280_split_v4_lr001_final.csv`](procedencia/results_n1280_split_v4_lr001_final.csv): métricas por época (1–35) sobre `val`, con el máximo de `mAP50-95(P)` en la época 27 (0,7762), coherente con la parada anticipada en la 35. Es seguimiento del entrenamiento, no evaluación final; las cifras de resultado del proyecto están en el README.
 
 ## Otros pesos históricos
 
