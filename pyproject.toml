@@ -31,6 +31,7 @@ dev = [
     "torch==2.14.1",
     "torchvision==0.29.2",
     "ultralytics==8.4.218",
+    "pytest==9.2.0",
 ]
 
 [tool.uv.sources]
@@ -49,3 +50,9 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# La suite se ejecuta desde la raíz sin pip install ni PYTHONPATH:
+# `python -m pytest` encuentra fallmonitor en src/ directamente.
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
