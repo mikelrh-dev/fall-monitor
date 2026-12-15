@@ -245,7 +245,6 @@ pyproject.toml          núcleo sin dependencias; extras runtime/dev
 ### Documentación
 
 - [`docs/entrega_academica/animacion/index.html`](docs/entrega_academica/animacion/index.html) es la fuente editable del GIF y del MP4 de arriba.
-- [`docs/demo.md`](docs/demo.md) describe la selección demo guiada (`data/manifests/demo_seleccion.csv`, lanzador `probar_web_demo.bat`): éxitos primero y los dos fallos conocidos medidos al final. Es una muestra de presentación, no una evaluación; el diagnóstico honesto sigue en `diagnostico_train.csv`.
 - `notebooks/entrenar_pose_split_v4.ipynb` documenta el entrenamiento del peso de pose en el reparto split_v4.
 - `notebooks/reproducir_replay.ipynb` reproduce las métricas actuales llamando al evaluador de replay en `scripts/evaluar_replay_cache15.py` (330/20/63/239 asertados en el cuaderno; sin la caché local no es ejecutable desde un clon limpio, ver `docs/REPRODUCIR_REPLAY.md`).
 - `notebooks/experimentos_fallidos.ipynb` documenta los experimentos ML/RNN descartados sin reentrenar nada, con las comparativas dibujadas desde sus salidas registradas.
