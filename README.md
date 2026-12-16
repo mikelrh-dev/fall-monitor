@@ -4,6 +4,8 @@ Mira cómo llega el cuerpo al suelo, no un fotograma suelto: pose a 1280 y regla
 
 Una caída no cabe en un fotograma. Una persona tumbada en el suelo puede haberse caído, dormir, estirarse o estar en una cama, y los cuatro casos se parecen en una sola imagen. Entrené un modelo de pose y lo uní a un motor de reglas temporales que mira cuánto dura cada postura y cómo se ha llegado a ella. Este documento cuenta cómo funciona, qué medí, qué casos de cama y sofá distingue ya y cuáles se le siguen escapando.
 
+![Animación del detector de caídas: pose YOLO y reglas temporales, replay de 652 eventos binarios con grupo total (330 TP y 20 FP), sensibilidad a huecos de frames e inferencia real en el visor](docs/entrega_academica/animacion/detector-caidas.gif)
+
 670 eventos · 652 binarios · TP 330 / FP 20 · precisión 0,943 · recall de campo: todavía no
 
 Si vienes a correrlo, empieza por [Pruébalo en 30 segundos](#pruébalo-en-30-segundos). Si quieres entender la decisión, sigue [Cómo decide](#cómo-decide). Y si quieres auditar cada cifra, el detalle está en [Procedencia e historia](#procedencia-e-historia).
